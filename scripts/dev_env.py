@@ -27,12 +27,26 @@ PASSWORDS = [
     *(f"{s.upper()}_DB_PASSWORD" for s in SERVICES),
 ]
 
+BY_HAND = [
+    "GOOGLE_CLIENT_ID",
+    "GOOGLE_CLIENT_SECRET",
+    "R2_ENDPOINT",
+    "R2_ACCESS_KEY_ID",
+    "R2_SECRET_ACCESS_KEY",
+    "R2_PUBLIC_URL",
+    "R2_TEST_ACCESS_KEY_ID",
+    "R2_TEST_SECRET_ACCESS_KEY",
+    "R2_TEST_PUBLIC_URL",
+    "GOOGLE_VISION_KEY",
+]
+
 
 def main() -> None:
     wanted = {name: secrets.token_hex(16) for name in PASSWORDS}
     wanted["AUTH_FLOW_KEY"] = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode()
-    # Filled in by hand. Without them everything runs except the real Google sign-in.
-    wanted |= {"GOOGLE_CLIENT_ID": "", "GOOGLE_CLIENT_SECRET": ""}
+    # Filled in by hand. Without them everything runs except the real Google sign-in,
+    # and uploads. The README says where each one comes from.
+    wanted |= dict.fromkeys(BY_HAND, "")
 
     path = ROOT / ".env"
     if not path.exists():

@@ -3,7 +3,7 @@ name = "frikkinwave"
 version = "0.0.0"
 description = "Musician social platform, built to learn and prove distributed-system scaling"
 requires-python = ">=3.13,<3.14"
-dependencies = ["auth-service", "frikkinwave-contracts", "frikkinwave-service", "outbox-relay", "profile-service"]
+dependencies = ["auth-service", "frikkinwave-contracts", "frikkinwave-service", "media-worker", "outbox-relay", "profile-service"]
 
 [tool.uv]
 package = false
@@ -15,6 +15,7 @@ members = ["libs/*", "services/*"]
 auth-service = { workspace = true }
 frikkinwave-contracts = { workspace = true }
 frikkinwave-service = { workspace = true }
+media-worker = { workspace = true }
 outbox-relay = { workspace = true }
 profile-service = { workspace = true }
 
@@ -56,12 +57,12 @@ ignore = ["N818"]  # Problem and Unavailable read better without "Error"
 [tool.mypy]
 strict = true
 python_version = "3.13"
-files = ["libs/service/src", "services/auth/src", "services/outbox-relay/src", "services/profile/src", "tests", "scripts"]
+files = ["libs/service/src", "services/auth/src", "services/media-worker/src", "services/outbox-relay/src", "services/profile/src", "tests", "scripts"]
 
 [[tool.mypy.overrides]]
-module = ["testcontainers.*", "confluent_kafka.*", "grpc_tools.*"]
+module = ["boto3.*", "botocore.*", "testcontainers.*", "confluent_kafka.*", "grpc_tools.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-testpaths = ["tests/contracts", "tests/service", "tests/auth", "tests/profile"]
+testpaths = ["tests/contracts", "tests/service", "tests/auth", "tests/profile", "tests/media"]
 addopts = "--strict-markers --strict-config -ra"

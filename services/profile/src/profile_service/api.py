@@ -13,14 +13,16 @@ from frikkinwave_service.http import (
     recently_wrote,
     signed_in,
 )
+from frikkinwave_service.storage import Storage
 from frikkinwave_service.tokens import TokenVerifier, User
 
-from profile_service import blocks, members, profiles, requests, videos
+from profile_service import avatars, blocks, members, profiles, requests, videos
 from profile_service.models import (
     AcceptRequest,
     AddVideo,
     CreateProfile,
     CreateRequest,
+    ImageUpload,
     RequestStatus,
     UpdateMember,
     UpdateProfile,
@@ -36,7 +38,7 @@ def not_pending() -> Problem:
     return Problem(409, "not_pending", "This was already answered, or has expired")
 
 
-def create(database: Database, verifier: TokenVerifier) -> FastAPI:
+def create(database: Database, verifier: TokenVerifier, storage: Storage | None) -> FastAPI:
     app = create_app("profile")
     SignedIn = Annotated[User, Depends(signed_in(verifier))]  # noqa: N806 - a type
     Viewer = Annotated[User | None, Depends(maybe_signed_in(verifier))]  # noqa: N806
@@ -95,6 +97,23 @@ def create(database: Database, verifier: TokenVerifier) -> FastAPI:
         async with database.transaction() as conn:
             await profiles.update(conn, user.id, profile_id, body)
             return JSONResponse(await profiles.show(conn, profile_id, user.id))
+
+    # --- Avatars ---
+
+    @app.post("/v1/profiles/{profile_id}/avatar-uploads")
+    async def start_avatar_upload(
+        profile_id: UUID, user: SignedIn, body: ImageUpload
+    ) -> JSONResponse:
+        if storage is None:
+            raise Problem(503, "try_again", "Uploads are not set up here")
+        async with database.transaction() as conn:
+            return JSONResponse(await avatars.start(conn, storage, user.id, profile_id, body), 201)
+
+    @app.post("/v1/profiles/{profile_id}/avatar-uploads/{upload_id}/complete")
+    async def complete_avatar_upload(profile_id: UUID, upload_id: UUID, user: SignedIn) -> Response:
+        async with database.transaction() as conn:
+            await avatars.complete(conn, user.id, profile_id, upload_id)
+        return Response(status_code=202)
 
     # --- Videos ---
 

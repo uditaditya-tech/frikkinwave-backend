@@ -28,8 +28,9 @@ message MediaApproved {
   // Images: a prefix in the public bucket. Each size is "<key>/<width>.webp".
   // PDFs: the full key in the private bucket. Must not be logged.
   string key = 4;
-  // Images only: the sizes that exist, smallest first. Never enlarged, so a
-  // small original has fewer.
+  // Images only: the sizes that exist, smallest first.
+  // Post images are never enlarged, so a small original has fewer. Avatars are
+  // square and always 64, 256 and 512, because many services know only their key.
   repeated int32 widths = 5;
   // Images only: the size of the largest version.
   int32 width = 6;

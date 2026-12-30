@@ -637,6 +637,18 @@ components:
               type: boolean
               description: Whether this user owns or administers the profile.
             created_at: { type: string, format: date-time }
+            avatar_upload:
+              description: >
+                The newest avatar upload, until it is approved. Only for those who
+                can edit the profile.
+              oneOf:
+                - type: 'null'
+                - type: object
+                  required: [upload_id, status, reject_reason]
+                  properties:
+                    upload_id: { $ref: 'common.yaml#/components/schemas/Id' }
+                    status: { enum: [uploading, processing, rejected] }
+                    reject_reason: { enum: [invalid_file, moderation, null] }
             musician:
               type: object
               required: [experience_years, instruments]

@@ -1,10 +1,12 @@
 """Checks the running Compose setup. Start it first with `make up`."""
 
 import asyncio
+import io
 import json
 import random
 import subprocess
 import time
+import urllib.error
 import urllib.request
 import uuid
 from pathlib import Path
@@ -20,6 +22,7 @@ from frikkinwave.events.v1.auth_pb2 import AuthEvent, UserDeletionRequested
 from frikkinwave.events.v1.metadata_pb2 import EventMetadata
 from frikkinwave.events.v1.profile_pb2 import ProfileEvent
 from frikkinwave_service.database import Database
+from PIL import Image
 from qdrant_client import QdrantClient
 
 ROOT = Path(__file__).parent.parent.parent
@@ -138,7 +141,7 @@ def send(user: dict[str, str], url: str, body: object = None) -> dict[str, Any]:
         },
     )
     with urllib.request.urlopen(request, timeout=10) as answer:  # noqa: S310
-        found: dict[str, Any] = json.load(answer)
+        found: dict[str, Any] = json.loads(answer.read() or b"{}")
         return found
 
 
@@ -195,3 +198,39 @@ def test_profile_trusts_auth_and_hears_from_it() -> None:
     while send(user, "http://127.0.0.1:18002/v1/me/profiles")["items"]:
         assert time.monotonic() < deadline, "Profile never hid the deleted account"
         time.sleep(0.2)
+
+
+def test_an_avatar_goes_from_the_browser_to_the_public_address() -> None:
+    """Profile, R2, Kafka and media-worker together."""
+    user = make_fake_user()
+    profiles = "http://127.0.0.1:18002/v1/profiles"
+    profile = {
+        "type": "musician",
+        "handle": uuid.uuid4().hex[:20],
+        "display_name": "Stack test",
+        "city": "Noida",
+        "country": "IN",
+        "share_to_feed": False,
+    }
+    me = send(user, profiles, profile)["id"]
+    photo = io.BytesIO()
+    Image.new("RGB", (900, 600), "teal").save(photo, "JPEG")
+    wanted = {"content_type": "image/jpeg", "size_bytes": len(photo.getvalue())}
+    try:
+        link = send(user, f"{profiles}/{me}/avatar-uploads", wanted)
+    except urllib.error.HTTPError as error:
+        if error.code != 503:
+            raise
+        pytest.skip("R2 is not set up, so uploads were not tested")
+    upload = urllib.request.Request(  # noqa: S310
+        link["upload_url"], photo.getvalue(), link["headers"], method="PUT"
+    )
+    with urllib.request.urlopen(upload, timeout=30) as answer:  # noqa: S310
+        assert answer.status == 200
+    send(user, f"{profiles}/{me}/avatar-uploads/{link['upload_id']}/complete", {})
+    deadline = time.monotonic() + 60
+    while (address := send(user, f"{profiles}/{me}")["avatar_url"]) is None:
+        assert time.monotonic() < deadline, "the avatar was never approved"
+        time.sleep(0.5)
+    with urllib.request.urlopen(address, timeout=30) as answer:  # noqa: S310
+        assert Image.open(io.BytesIO(answer.read())).size == (256, 256)

@@ -316,6 +316,7 @@ Every service that publishes events also has an `outbox_events` table. Every con
 | `search.reindex` | ID of the thing | `search-indexer` |
 | `moderation.events` | User or profile ID | Auth, Profile |
 | `media.uploads` | File ID | `media-worker` |
+| `media.deletions` | Post or profile ID | `media-worker` |
 | `media.events` | File ID | Profile, Social, Opportunity |
 
 - Each consumer has its own dead-letter topic.

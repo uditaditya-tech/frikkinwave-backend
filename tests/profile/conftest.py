@@ -22,6 +22,7 @@ from profile_service.reactions import react
 
 from tests import conftest
 from tests.api import Contract
+from tests.media.memory import MemoryStorage
 from tests.service.conftest import anyio_backend, ask, free_port, kafka
 from tests.service.test_tokens import CSRF, Auth, token, verifier
 
@@ -152,7 +153,9 @@ class World:
 
     def events(self, profile_id: object) -> list[ProfileEvent]:
         rows = self.db.rows(
-            "SELECT payload FROM outbox_events WHERE key = %s ORDER BY position", str(profile_id)
+            "SELECT payload FROM outbox_events WHERE topic = 'profile.events' AND key = %s"
+            " ORDER BY position",
+            str(profile_id),
         )
         events = [ProfileEvent.FromString(row[0]) for row in rows]
         versions = [event.metadata.aggregate_version for event in events]
@@ -170,7 +173,9 @@ async def world(db: conftest.Database) -> AsyncIterator[World]:
     async with Database(db.dsn, connections=20) as database:
         service = ProfileService(database)
         rpc = GrpcServer(lambda s: add_ProfileServiceServicer_to_server(service, s), port=0)
-        rest = HttpServer(api.create(database, verifier(Auth())), port=port, host="127.0.0.1")
+        rest = HttpServer(
+            api.create(database, verifier(Auth()), MemoryStorage()), port=port, host="127.0.0.1"
+        )
         parts: Sequence[HttpServer | GrpcServer] = (rest, rpc)
         tasks = [asyncio.create_task(part.run(stop)) for part in parts]
         for part in parts:

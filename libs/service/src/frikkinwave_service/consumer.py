@@ -61,11 +61,8 @@ class _Event[M: Message]:
         return {"traceparent": self.message.metadata.traceparent}  # type: ignore[attr-defined]
 
 
-class EventConsumer[M: Message]:
-    """handle(conn, events) makes its changes through conn and nothing else, so
-    that they are saved or undone together with the record that they happened.
-
-    - The system is down: waits, for as long as it takes.
+class _Consumer[M: Message]:
+    """- The system is down: waits, for as long as it takes.
     - The event itself fails: after a few attempts it moves to
       <topic>.<name>.dlq, and later events continue without it.
     """
@@ -74,9 +71,7 @@ class EventConsumer[M: Message]:
         self,
         name: str,
         topics: Mapping[str, type[M]],
-        handle: Handler[M],
         *,
-        database: Database,
         bootstrap: str,
         batch: int = 1,
         attempts: int = 5,
@@ -85,8 +80,6 @@ class EventConsumer[M: Message]:
         self.started = asyncio.Event()
         self._name = name
         self._topics = topics
-        self._handle = handle
-        self._database = database
         self._batch = batch
         self._attempts = attempts
         self._keep_alive_every = keep_alive_every
@@ -107,9 +100,11 @@ class EventConsumer[M: Message]:
         self._paused = False
 
     async def run(self, stop: asyncio.Event) -> None:
-        async with asyncio.TaskGroup() as tasks:
-            tasks.create_task(repeat_hourly(self._database, CLEAN, stop))
-            tasks.create_task(self._consume_until(stop))
+        await self._consume_until(stop)
+
+    async def _effect(self, events: Sequence[_Event[M]]) -> int:
+        """Returns how many of them were new."""
+        raise NotImplementedError
 
     async def _in_thread[T](self, function: Callable[[], T]) -> T:
         return await asyncio.get_running_loop().run_in_executor(self._thread, function)
@@ -296,16 +291,11 @@ class EventConsumer[M: Message]:
             links=[] if one else [event.trace for event in events],
             attributes={"messaging.consumer.group.name": self._name, "events": len(events)},
         ):
-            async with self._database.transaction() as conn:
-                found = await conn.execute(REMEMBER, (self._name, [e.id for e in events]))
-                new = {row[0] for row in await found.fetchall()}
-                fresh = {event.id: event for event in events if event.id in new}
-                if fresh:
-                    await self._handle(conn, [event.message for event in fresh.values()])
+            new = await self._effect(events)
         DURATION.labels(self._name).observe(perf_counter() - started)
         topic = events[0].raw.topic
-        HANDLED.labels(self._name, topic, "handled").inc(len(fresh))
-        HANDLED.labels(self._name, topic, "repeat").inc(len(events) - len(fresh))
+        HANDLED.labels(self._name, topic, "handled").inc(new)
+        HANDLED.labels(self._name, topic, "repeat").inc(len(events) - new)
 
     async def _bury(self, raw: _Raw, error: Exception, stop: asyncio.Event) -> bool:
         topic = raw.topic
@@ -342,3 +332,72 @@ class EventConsumer[M: Message]:
             offset=raw.offset,
         )
         return True
+
+
+class EventConsumer[M: Message](_Consumer[M]):
+    """handle(conn, events) makes its changes through conn and nothing else, so
+    that they are saved or undone together with the record that they happened.
+    """
+
+    def __init__(
+        self,
+        name: str,
+        topics: Mapping[str, type[M]],
+        handle: Handler[M],
+        *,
+        database: Database,
+        bootstrap: str,
+        batch: int = 1,
+        attempts: int = 5,
+        keep_alive_every: float = 10.0,
+    ) -> None:
+        super().__init__(
+            name,
+            topics,
+            bootstrap=bootstrap,
+            batch=batch,
+            attempts=attempts,
+            keep_alive_every=keep_alive_every,
+        )
+        self._handle = handle
+        self._database = database
+
+    async def run(self, stop: asyncio.Event) -> None:
+        async with asyncio.TaskGroup() as tasks:
+            tasks.create_task(repeat_hourly(self._database, CLEAN, stop))
+            tasks.create_task(self._consume_until(stop))
+
+    async def _effect(self, events: Sequence[_Event[M]]) -> int:
+        async with self._database.transaction() as conn:
+            found = await conn.execute(REMEMBER, (self._name, [e.id for e in events]))
+            new = {row[0] for row in await found.fetchall()}
+            fresh = {event.id: event for event in events if event.id in new}
+            if fresh:
+                await self._handle(conn, [event.message for event in fresh.values()])
+        return len(fresh)
+
+
+class JobConsumer[M: Message](_Consumer[M]):
+    """For a program without a database, so nothing remembers what was done. After a
+    crash a job runs again, and running it twice must give the same result.
+    """
+
+    def __init__(
+        self,
+        name: str,
+        topics: Mapping[str, type[M]],
+        handle: Callable[[M], Awaitable[None]],
+        *,
+        bootstrap: str,
+        attempts: int = 5,
+        keep_alive_every: float = 10.0,
+    ) -> None:
+        super().__init__(
+            name, topics, bootstrap=bootstrap, attempts=attempts, keep_alive_every=keep_alive_every
+        )
+        self._handle = handle
+
+    async def _effect(self, events: Sequence[_Event[M]]) -> int:
+        for event in events:
+            await self._handle(event.message)
+        return len(events)

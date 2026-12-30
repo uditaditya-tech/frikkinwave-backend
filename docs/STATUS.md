@@ -1,8 +1,8 @@
 # Status
 
-**Current step:** 4, Auth and Profile (see Build order in `PLAN.md`)
+**Current step:** 5, Social and media (see Build order in `PLAN.md`)
 
-**Next action:** Udit reviews both pull requests (Auth first, then Profile, which builds on it) and creates the Google sign-in client. Then plan step 5.
+**Next action:** build step 5 in three stacked pull requests: files, Social, reporting. Udit sets up R2 (steps in the README) and tests one real Google sign-in.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
@@ -15,6 +15,13 @@
 - [ ] One real Google sign-in
 - [x] Profile: all four types, bands, requests, blocks, gRPC answers, and reactions to Auth, Social and Opportunity
 - [x] First k6 numbers: about 1,000 requests per second from one container. See `MEASUREMENTS.md`.
+
+## Step 5 checklist
+- [x] Files: upload links, `media-worker`, deletion, avatars
+- [ ] R2 account, buckets and keys, then the real storage tests
+- [ ] Google Vision switched on, and one real check
+- [ ] Social and `counter-worker`
+- [ ] Reporting
 
 ## Decisions made since the plan
 All 2026-12-30:
@@ -47,6 +54,12 @@ All 2026-12-30:
 - **People see their own changes** through a 5-second cookie that sends their reads to the primary. See decision 0021.
 - **`unavailable_users` table added to Profile,** so a banned person cannot create a profile while their token still works. See decision 0021.
 - **Some error answers added to `profile.yaml`** (400 and 403) that its rules already implied.
+- **Step 5, image checks:** Google Vision, behind a common interface. Tests and load runs use a stand-in. Turning Vision on, with one key limited to it, is an exception to creating nothing in Google Cloud before step 13. Ask Udit right before doing it.
+- **Step 5, storage:** real Cloudflare R2 from now on, with no local storage server. Four buckets: private and public, for the app and for tests. The two keys reach only their own buckets, and GitHub gets only the test key.
+- **Step 5, packages:** Pillow in `media-worker`, and boto3 there and in services that hand out upload links.
+- **Step 5, deleting files:** a new `media.deletions` topic, handled by `media-worker`. A deleted post's images go at once, unless a report is open; then they go once a moderator decides. Erasing an account always deletes them. Raw uploads are deleted after a day.
+- **Step 5, likes, comments and follows on concerts and news:** Social keeps a list of valid IDs from `concert.events` and `news.events`. Unknown IDs get "not found".
+- **`avatar_upload` added to a profile's own view,** so people learn why an avatar was refused. Avatars always have the widths 64, 256 and 512. See decision 0022.
 - **Build order unchanged.**
 
 ## Known gaps
@@ -54,4 +67,4 @@ All 2026-12-30:
 - Profile's reaction to audition results is tested with made-up events until Opportunity exists (step 6).
 
 ## Waiting for a decision
-- Image moderation needs a provider by step 5, but the plan chooses model providers at steps 8 and 9.
+- Nothing.

@@ -2,7 +2,7 @@
 
 A social platform for musicians, built to learn and prove how distributed systems scale.
 
-**Now:** the contracts, local infrastructure, automatic checks and shared libraries are done. Auth and Profile are the first finished services. See [docs/STATUS.md](docs/STATUS.md).
+**Now:** the contracts, local infrastructure, automatic checks and shared libraries are done. Auth, Profile and file uploads are finished. See [docs/STATUS.md](docs/STATUS.md).
 
 ## Run it
 You need Docker, [uv](https://docs.astral.sh/uv/) and Make.
@@ -23,6 +23,17 @@ Everything else works without it.
 3. Put its ID and secret in `.env`, as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Git ignores this file.
 4. There is no website yet, so send the browser to the API afterwards: `WEB_URL=http://localhost:18001 make up`
 5. Open `http://localhost:18001/v1/auth/google/start?return_to=/v1/me`
+
+### Uploads (optional)
+Files live in [Cloudflare R2](https://developers.cloudflare.com/r2/). Without it, only uploads are off.
+1. Create four buckets: `frikkinwave-dev-private`, `frikkinwave-dev-public`, `frikkinwave-test-private` and `frikkinwave-test-public`.
+2. Give both public ones an `r2.dev` address.
+3. Add rules that delete after one day: `uploads/` in `dev-private`, and everything in both test buckets.
+4. Let `http://localhost:3000` send `PUT` with `Content-Type` to both private ones (CORS).
+5. Create two keys with "Object Read & Write": one for the `dev` buckets, one for the `test` buckets.
+6. Fill in the `R2_` lines in `.env`. The endpoint is `https://<account ID>.r2.cloudflarestorage.com`. GitHub needs `R2_ENDPOINT` and the `R2_TEST_` values as secrets, never the `dev` key.
+
+Images are not really checked until `.env` has `CONTENT_CHECK=google` and a `GOOGLE_VISION_KEY`. Until then a stand-in allows all of them.
 
 ## Find your way around
 

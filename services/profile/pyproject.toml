@@ -3,7 +3,7 @@ name = "profile-service"
 version = "0.0.0"
 description = "Musicians, bands, jam pads, venues, membership and blocks"
 requires-python = ">=3.13,<3.14"
-dependencies = ["fastapi", "frikkinwave-contracts", "frikkinwave-service", "grpcio", "pydantic"]
+dependencies = ["fastapi", "frikkinwave-contracts", "frikkinwave-service[storage]", "grpcio", "pydantic"]
 
 [tool.uv.sources]
 frikkinwave-contracts = { workspace = true }

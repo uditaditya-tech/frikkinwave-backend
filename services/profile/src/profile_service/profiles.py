@@ -15,8 +15,9 @@ from frikkinwave.events.v1.profile_pb2 import (
 )
 from frikkinwave_service.database import Connection, fetch_all, fetch_one
 from frikkinwave_service.http import Problem, invalid
+from frikkinwave_service.storage import public_url
 
-from profile_service import access
+from profile_service import access, avatars
 from profile_service.events import publish, publish_new, snapshot
 from profile_service.models import (
     BandInput,
@@ -38,7 +39,7 @@ def summary(row: dict[str, Any]) -> dict[str, Any]:
         "status": row["status"],
         "handle": row["handle"],
         "display_name": row["display_name"],
-        "avatar_url": None,  # uploads arrive with media-worker in step 5
+        "avatar_url": public_url(row["avatar_key"], 256) if row["avatar_key"] else None,
         "city": row["city"],
         "country": row["country"],
     }
@@ -47,7 +48,7 @@ def summary(row: dict[str, Any]) -> dict[str, Any]:
 async def summaries(conn: Connection, ids: Iterable[UUID]) -> dict[UUID, dict[str, Any]]:
     rows = await fetch_all(
         conn,
-        """SELECT id, type, status, handle, display_name, city, country FROM profiles
+        """SELECT id, type, status, handle, display_name, avatar_key, city, country FROM profiles
            WHERE id = ANY(%(ids)s) AND status IN ('active', 'inactive')""",
         ids=list(set(ids)),
     )
@@ -57,7 +58,7 @@ async def summaries(conn: Connection, ids: Iterable[UUID]) -> dict[UUID, dict[st
 async def list_mine(conn: Connection, user_id: UUID) -> list[dict[str, Any]]:
     rows = await fetch_all(
         conn,
-        """SELECT id, type, status, handle, display_name, city, country FROM profiles p
+        """SELECT id, type, status, handle, display_name, avatar_key, city, country FROM profiles p
            WHERE status IN ('active', 'inactive') AND (
                owner_user_id = %(user)s
                OR id IN (SELECT m.band_id FROM band_members m
@@ -98,6 +99,7 @@ async def show(conn: Connection, profile_id: UUID, viewer: UUID | None) -> dict[
         "version": row["version"],
         "can_edit": can_edit,
         "created_at": row["created_at"].isoformat(),
+        **({"avatar_upload": avatars.show(row)} if can_edit else {}),
         row["type"]: await _show_details(conn, profile_id, row["type"], can_edit=can_edit),
     }
 

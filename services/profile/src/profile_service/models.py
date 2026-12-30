@@ -217,6 +217,11 @@ class AcceptRequest(Input):
     share_to_feed: bool
 
 
+class ImageUpload(Input):
+    content_type: Literal["image/jpeg", "image/png", "image/webp"]
+    size_bytes: Annotated[int, Field(ge=1, le=10_485_760)]
+
+
 class AddVideo(Input):
     url: Annotated[str, StringConstraints(max_length=200)]
     title: Title

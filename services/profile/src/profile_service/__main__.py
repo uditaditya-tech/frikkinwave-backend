@@ -14,6 +14,7 @@ from frikkinwave_service.http import HttpServer
 from frikkinwave_service.logs import Log
 from frikkinwave_service.program import admin_port, program
 from frikkinwave_service.rpc import GrpcServer
+from frikkinwave_service.storage import R2, R2Settings
 from frikkinwave_service.tokens import KeySet, TokenVerifier
 
 from profile_service import api
@@ -35,8 +36,14 @@ async def serve() -> bool:
             KeySet(settings.auth_keys_url), issuer=settings.issuer, audience=settings.audience
         )
         grpc_api = ProfileService(database)
+        r2 = R2Settings.from_environment()
+        if r2 is None:
+            log.warning("Uploads are off, because R2 is not set up")
         return await runtime.run(
-            HttpServer(api.create(database, verifier), port=int(os.environ.get("PORT", "8000"))),
+            HttpServer(
+                api.create(database, verifier, R2(r2) if r2 else None),
+                port=int(os.environ.get("PORT", "8000")),
+            ),
             GrpcServer(
                 lambda server: add_ProfileServiceServicer_to_server(grpc_api, server),
                 port=int(os.environ.get("GRPC_PORT", "50051")),

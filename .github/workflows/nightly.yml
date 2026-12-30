@@ -27,6 +27,13 @@ jobs:
     name: Start everything and test it
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_TEST_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_TEST_SECRET_ACCESS_KEY }}
+      R2_PUBLIC_URL: ${{ secrets.R2_TEST_PUBLIC_URL }}
+      R2_PRIVATE_BUCKET: frikkinwave-test-private
+      R2_PUBLIC_BUCKET: frikkinwave-test-public
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }

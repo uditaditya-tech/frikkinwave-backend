@@ -20,6 +20,10 @@ dependencies = [
     "uvicorn",
 ]
 
+[project.optional-dependencies]
+# For services that hand out upload links, and media-worker.
+storage = ["boto3"]
+
 [tool.uv.sources]
 frikkinwave-contracts = { workspace = true }
 

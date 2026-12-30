@@ -20,10 +20,14 @@ topics:
   notify.sms:          { partitions: 3, retention_hours: 24 }
   notify.push:         { partitions: 6, retention_hours: 24 }
   media.uploads:       { partitions: 6, retention_hours: 72 }
+  media.deletions:     { partitions: 3, retention_hours: 168 }
   search.reindex:      { partitions: 6, retention_hours: 24 }
 
   # Dead letters. Kept longer than their topic, so there is time to look at them.
   auth.events.profile.dlq:        { partitions: 1, retention_hours: 96 }  # may hold an email address
+  media.events.profile.dlq:       { partitions: 1, retention_hours: 312 }
+  media.uploads.media-worker.dlq: { partitions: 1, retention_hours: 312 }
+  media.deletions.media-deleter.dlq: { partitions: 1, retention_hours: 312 }
   moderation.events.auth.dlq:     { partitions: 1, retention_hours: 312 }
   moderation.events.profile.dlq:  { partitions: 1, retention_hours: 312 }
   opportunity.events.profile.dlq: { partitions: 1, retention_hours: 312 }

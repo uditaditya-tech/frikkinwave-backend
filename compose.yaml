@@ -32,6 +32,15 @@ x-auth: &auth
     GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
   volumes: ["./.secrets/signing-keys.json:/run/keys/signing-keys.json:ro"]
 
+# Empty settings mean that uploads are off. Everything else still works.
+x-storage: &storage
+  R2_ENDPOINT: ${R2_ENDPOINT:-}
+  R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+  R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+  R2_PRIVATE_BUCKET: ${R2_PRIVATE_BUCKET:-frikkinwave-dev-private}
+  R2_PUBLIC_BUCKET: ${R2_PUBLIC_BUCKET:-frikkinwave-dev-public}
+  MEDIA_URL: ${R2_PUBLIC_URL:-}
+
 x-profile: &profile
   image: frikkinwave/profile
   build: { context: ., args: { SERVICE: profile } }
@@ -41,6 +50,7 @@ x-profile: &profile
     TOKEN_ISSUER: frikkinwave-local
     TOKEN_AUDIENCE: frikkinwave
     AUTH_KEYS_URL: http://auth:8000/.well-known/jwks.json
+    <<: *storage
 
 x-health: &health
   interval: 3s
@@ -243,6 +253,20 @@ services:
     depends_on:
       profile-migrate: { condition: service_completed_successfully }
       pgbouncer-core: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  media-worker:
+    <<: *service
+    image: frikkinwave/media-worker
+    build: { context: ., args: { SERVICE: media-worker } }
+    environment:
+      KAFKA_BOOTSTRAP: kafka:9092
+      # stand-in allows every image. Set it to google, with a key, for real checks.
+      CONTENT_CHECK: ${CONTENT_CHECK:-stand-in}
+      GOOGLE_VISION_KEY: ${GOOGLE_VISION_KEY:-}
+      <<: *storage
+    mem_limit: 512m
+    depends_on:
       kafka: { condition: service_healthy }
 
 volumes:

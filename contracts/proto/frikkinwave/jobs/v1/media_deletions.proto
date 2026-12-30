@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+package frikkinwave.jobs.v1;
+
+import "frikkinwave/events/v1/metadata.proto";
+
+// Topic: media.deletions. Key: the post or profile the files belonged to. Read by
+// media-worker. Sent by the owning service, through its outbox, once nothing shows
+// the files any more. Repeating it is harmless.
+message MediaDeletionJob {
+  frikkinwave.events.v1.EventMetadata metadata = 1;
+  // MediaApproved.key of each image. Every size is deleted.
+  repeated string image_keys = 2;
+  // MediaApproved.key of each PDF. Must not be logged.
+  repeated string pdf_keys = 3;
+}

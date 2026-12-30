@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from uuid import UUID
 
 from frikkinwave.events.v1.auth_pb2 import AuthEvent
+from frikkinwave.events.v1.media_pb2 import MediaEvent
 from frikkinwave.events.v1.moderation_pb2 import ModerationEvent
 from frikkinwave.events.v1.opportunity_pb2 import OpportunityEvent
 from frikkinwave.events.v1.profile_pb2 import MemberLeftReason
@@ -11,7 +12,7 @@ from frikkinwave_service.database import Connection, fetch_all, fetch_one
 from frikkinwave_service.errors import Unavailable
 from google.protobuf.message import Message
 
-from profile_service import access, members
+from profile_service import access, avatars, members
 from profile_service.closing import cancel_for_musician
 from profile_service.events import publish_status
 from profile_service.requests import invite_from_audition
@@ -20,6 +21,7 @@ TOPICS: dict[str, type[Message]] = {
     "auth.events": AuthEvent,
     "moderation.events": ModerationEvent,
     "opportunity.events": OpportunityEvent,
+    "media.events": MediaEvent,
 }
 
 
@@ -31,6 +33,8 @@ async def react(conn: Connection, events: Sequence[Message]) -> None:
             await _moderation(conn, event)
         elif isinstance(event, OpportunityEvent) and event.HasField("application_selected"):
             await invite_from_audition(conn, event.application_selected)
+        elif isinstance(event, MediaEvent):
+            await avatars.checked(conn, event)
 
 
 async def _auth(conn: Connection, event: AuthEvent) -> None:
@@ -169,6 +173,7 @@ async def _erase_user(conn: Connection, user_id: UUID) -> None:
         conn, user_id, "owner_deleting", MemberLeftReason.MEMBER_LEFT_REASON_ACCOUNT_DELETED
     )
     for profile_id, _ in owned:
+        await avatars.erase(conn, profile_id)
         for statement in (
             "DELETE FROM profile_videos WHERE profile_id = %(id)s",
             "DELETE FROM profile_genres WHERE profile_id = %(id)s",
@@ -189,7 +194,7 @@ async def _erase_user(conn: Connection, user_id: UUID) -> None:
             """UPDATE profiles
                SET status = 'deleted', hidden_reasons = '{}', display_name = 'Deleted', bio = '',
                    handle = 'deleted_' || left(replace(id::text, '-', ''), 22),
-                   avatar_key = NULL, pending_avatar_id = NULL, city = '', country = 'ZZ'
+                   city = '', country = 'ZZ'
                WHERE id = %(id)s""",
         ):
             await conn.execute(statement, {"id": profile_id})

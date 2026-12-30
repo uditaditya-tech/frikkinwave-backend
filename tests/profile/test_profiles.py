@@ -22,12 +22,8 @@ pytestmark = pytest.mark.anyio
 
 
 def test_every_endpoint_in_the_contract_exists(db: conftest.Database) -> None:
-    app = api.create(Database(db.dsn), verifier(Auth()))
-    assert CONTRACT.missing_or_extra(app) == {
-        # Step 5, with file storage and media-worker.
-        ("POST", "/v1/profiles/{profile_id}/avatar-uploads"),
-        ("POST", "/v1/profiles/{profile_id}/avatar-uploads/{upload_id}/complete"),
-    }
+    app = api.create(Database(db.dsn), verifier(Auth()), None)
+    assert CONTRACT.missing_or_extra(app) == set()
 
 
 async def catalog(world: World, name: str) -> list[str]:
@@ -270,7 +266,7 @@ async def test_people_see_their_own_changes_although_the_replica_lags(
     upgrade(replica, MIGRATIONS)
     async with Database(db.dsn, replica=replica) as database:
         stop = asyncio.Event()
-        app = api.create(database, verifier(Auth()))
+        app = api.create(database, verifier(Auth()), None)
         server = HttpServer(app, port=port, host="127.0.0.1")
         running = asyncio.create_task(server.run(stop))
         await server.started.wait()
