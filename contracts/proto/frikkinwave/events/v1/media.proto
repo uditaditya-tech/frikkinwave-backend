@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+package frikkinwave.events.v1;
+
+import "frikkinwave/common/v1/types.proto";
+import "frikkinwave/events/v1/metadata.proto";
+
+// Topic: media.events. Key: file ID.
+//
+// Published by media-worker, which has no database and so no outbox. It writes
+// its files, publishes, and only then commits its Kafka offset. metadata.event_id
+// is derived from the file ID, so a repeated job produces the same event.
+//
+// Each reader skips purposes that are not its own.
+message MediaEvent {
+  EventMetadata metadata = 1;
+
+  oneof payload {
+    MediaApproved media_approved = 10;
+    MediaRejected media_rejected = 11;
+  }
+}
+
+message MediaApproved {
+  string file_id = 1;
+  frikkinwave.common.v1.MediaPurpose purpose = 2;
+  string owner_id = 3;
+  // Images: a prefix in the public bucket. Each size is "<key>/<width>.webp".
+  // PDFs: the full key in the private bucket. Must not be logged.
+  string key = 4;
+  // Images only: the sizes that exist, smallest first. Never enlarged, so a
+  // small original has fewer.
+  repeated int32 widths = 5;
+  // Images only: the size of the largest version.
+  int32 width = 6;
+  int32 height = 7;
+}
+
+enum MediaRejectedReason {
+  MEDIA_REJECTED_REASON_UNSPECIFIED = 0;
+  // Missing, damaged, too large, or not the declared type.
+  MEDIA_REJECTED_REASON_INVALID_FILE = 1;
+  MEDIA_REJECTED_REASON_MODERATION = 2;
+}
+
+// The raw upload has been deleted.
+message MediaRejected {
+  string file_id = 1;
+  frikkinwave.common.v1.MediaPurpose purpose = 2;
+  string owner_id = 3;
+  MediaRejectedReason reason = 4;
+}

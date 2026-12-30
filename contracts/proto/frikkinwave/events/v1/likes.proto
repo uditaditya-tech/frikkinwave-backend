@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package frikkinwave.events.v1;
+
+import "frikkinwave/common/v1/types.proto";
+import "frikkinwave/events/v1/metadata.proto";
+
+// Topic: social.likes. Key: target ID plus "#" and a random number from 0 to 11,
+// so one viral post is spread over every partition. Read by counter-worker only.
+//
+// Order is therefore not guaranteed: an unlike can arrive before its like. That
+// is safe because the worker only adds up the changes.
+message LikeEvent {
+  EventMetadata metadata = 1;
+  frikkinwave.common.v1.Target target = 2;
+  // +1 for a like, -1 for removing one. Sent only when a row really changed.
+  sint32 delta = 3;
+}

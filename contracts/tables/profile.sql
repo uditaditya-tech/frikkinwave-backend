@@ -12,7 +12,8 @@ CREATE TABLE profiles (
     owner_user_id     uuid,
     display_name      text        NOT NULL CHECK (char_length(display_name) BETWEEN 1 AND 80),
     bio               text        NOT NULL DEFAULT '' CHECK (char_length(bio) <= 2000),
-    -- Set only after media-worker approves the image.
+    -- Set only after media-worker approves the image. A prefix: each size is
+    -- "<avatar_key>/<width>.webp".
     avatar_key        text,
     -- The newest upload still being checked. A result for any other upload is
     -- ignored, so late or repeated results cannot replace a newer avatar.

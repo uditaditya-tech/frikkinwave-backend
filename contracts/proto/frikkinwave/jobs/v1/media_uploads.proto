@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package frikkinwave.jobs.v1;
+
+import "frikkinwave/common/v1/types.proto";
+import "frikkinwave/events/v1/metadata.proto";
+
+// Topic: media.uploads. Key: file ID. Read by media-worker.
+// Sent by the owning service, through its outbox, once the browser says the
+// upload is complete.
+message MediaUploadJob {
+  frikkinwave.events.v1.EventMetadata metadata = 1;
+  string file_id = 2;
+  frikkinwave.common.v1.MediaPurpose purpose = 3;
+  // The profile, post or application the file belongs to.
+  string owner_id = 4;
+  // Where the raw upload is, in the private bucket. Must not be logged for
+  // application PDFs.
+  string source_key = 5;
+  // What the browser claimed. The worker checks the real bytes.
+  string declared_content_type = 6;
+}

@@ -1,0 +1,71 @@
+syntax = "proto3";
+
+package frikkinwave.events.v1;
+
+import "frikkinwave/common/v1/types.proto";
+import "frikkinwave/events/v1/metadata.proto";
+import "google/protobuf/timestamp.proto";
+
+// Topic: social.events.
+// Key: the post for post facts; the target for follow and comment facts.
+message SocialEvent {
+  EventMetadata metadata = 1;
+
+  oneof payload {
+    PostPublished post_published = 10;
+    PostDeleted post_deleted = 11;
+    FollowAdded follow_added = 12;
+    FollowRemoved follow_removed = 13;
+    CommentAdded comment_added = 14;
+    CommentDeleted comment_deleted = 15;
+  }
+}
+
+// Sent once every image has been approved, never before.
+message PostPublished {
+  string post_id = 1;
+  string author_profile_id = 2;
+  string caption = 3;
+  // In display order.
+  repeated PublishedImage images = 4;
+  google.protobuf.Timestamp published_at = 5;
+}
+
+message PublishedImage {
+  // Each size is "<key>/<width>.webp".
+  string key = 1;
+  repeated int32 widths = 2;
+  int32 width = 3;
+  int32 height = 4;
+}
+
+// Feed and Search must remove their copies.
+message PostDeleted {
+  string post_id = 1;
+  string author_profile_id = 2;
+}
+
+message FollowAdded {
+  string follower_profile_id = 1;
+  frikkinwave.common.v1.Target target = 2;
+}
+
+message FollowRemoved {
+  string follower_profile_id = 1;
+  frikkinwave.common.v1.Target target = 2;
+}
+
+message CommentAdded {
+  string comment_id = 1;
+  frikkinwave.common.v1.Target target = 2;
+  string author_profile_id = 3;
+  string body = 4;
+  // The post's author, so Notification knows whom to tell. Empty for concerts
+  // and news.
+  string target_owner_profile_id = 5;
+}
+
+message CommentDeleted {
+  string comment_id = 1;
+  frikkinwave.common.v1.Target target = 2;
+}

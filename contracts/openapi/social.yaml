@@ -1,0 +1,423 @@
+openapi: 3.1.0
+info:
+  title: Frikkinwave Social API
+  version: 1.0.0
+  description: >
+    Image posts, follows, likes and comments. Every write names the acting
+    profile. If Profile cannot confirm permission or blocks in time, the write
+    returns 503 and changes nothing. Posts and comments by hidden or deleted
+    profiles are left out everywhere.
+security:
+  - accessCookie: []
+
+paths:
+  /v1/posts:
+    get:
+      operationId: listPosts
+      summary: A profile's published posts
+      security: [{}, { accessCookie: [] }]
+      parameters:
+        - name: author_profile_id
+          in: query
+          required: true
+          schema: { $ref: 'common.yaml#/components/schemas/Id' }
+        - $ref: 'common.yaml#/components/parameters/Cursor'
+        - $ref: 'common.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Post' }
+                  next_cursor: { type: [string, 'null'] }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+    post:
+      operationId: createPost
+      summary: Start a post and get an upload URL for each image
+      description: >
+        Upload every image, then call complete. The post stays invisible to
+        others until every image has passed its checks.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePost' }
+      responses:
+        '201':
+          description: PUT each file to its upload_url with exactly these headers.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [post, uploads]
+                properties:
+                  post: { $ref: '#/components/schemas/Post' }
+                  uploads:
+                    type: array
+                    description: Same order as the images in the request.
+                    items: { $ref: 'common.yaml#/components/schemas/Upload' }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/posts/{post_id}:
+    parameters:
+      - $ref: '#/components/parameters/PostId'
+    get:
+      operationId: getPost
+      description: An unpublished post is returned only to those who run its author profile.
+      security: [{}, { accessCookie: [] }]
+      responses:
+        '200':
+          description: The post
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Post' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+    delete:
+      operationId: deletePost
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/posts/{post_id}/complete:
+    parameters:
+      - $ref: '#/components/parameters/PostId'
+    post:
+      operationId: completePost
+      summary: Say every image is uploaded, so they can be checked
+      description: Repeating the call is harmless.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      responses:
+        '202':
+          description: Queued for checking
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Post' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/follows:
+    get:
+      operationId: listFollowing
+      summary: What the acting profile follows
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+        - name: target_type
+          in: query
+          schema: { $ref: '#/components/schemas/FollowTargetType' }
+        - $ref: 'common.yaml#/components/parameters/Cursor'
+        - $ref: 'common.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: IDs only, in no meaningful order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [target_type, target_id]
+                      properties:
+                        target_type: { $ref: '#/components/schemas/FollowTargetType' }
+                        target_id: { $ref: 'common.yaml#/components/schemas/Id' }
+                  next_cursor: { type: [string, 'null'] }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+
+  /v1/follows/{target_type}/{target_id}:
+    parameters:
+      - name: target_type
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/FollowTargetType' }
+      - $ref: '#/components/parameters/TargetId'
+    put:
+      operationId: follow
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      responses:
+        '204': { description: Following. Repeating is harmless. }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/NotAllowed' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+    delete:
+      operationId: unfollow
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      responses:
+        '204': { description: Not following. Repeating is harmless. }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/likes/{target_type}/{target_id}:
+    parameters:
+      - $ref: '#/components/parameters/ReactTargetType'
+      - $ref: '#/components/parameters/TargetId'
+    put:
+      operationId: like
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      responses:
+        '204': { description: Liked. Repeating is harmless. The count follows within seconds. }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/NotAllowed' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+    delete:
+      operationId: unlike
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      responses:
+        '204': { description: Not liked. Repeating is harmless. }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/comments:
+    get:
+      operationId: listComments
+      security: [{}, { accessCookie: [] }]
+      parameters:
+        - name: target_type
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/ReactTargetType' }
+        - name: target_id
+          in: query
+          required: true
+          schema: { $ref: 'common.yaml#/components/schemas/Id' }
+        - $ref: 'common.yaml#/components/parameters/Cursor'
+        - $ref: 'common.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Comment' }
+                  next_cursor: { type: [string, 'null'] }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+    post:
+      operationId: addComment
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [client_comment_id, target_type, target_id, body]
+              properties:
+                client_comment_id:
+                  $ref: 'common.yaml#/components/schemas/Id'
+                  description: New for each comment, the same for each retry.
+                target_type: { $ref: '#/components/schemas/ReactTargetType' }
+                target_id: { $ref: 'common.yaml#/components/schemas/Id' }
+                body: { type: string, minLength: 1, maxLength: 2000, pattern: '\S' }
+      responses:
+        '201':
+          description: Added. A retry returns the same comment.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Comment' }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/NotAllowed' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/comments/{comment_id}:
+    parameters:
+      - name: comment_id
+        in: path
+        required: true
+        schema: { $ref: 'common.yaml#/components/schemas/Id' }
+    delete:
+      operationId: deleteComment
+      summary: By the comment's author, or the author of the post it is on
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/engagement:
+    get:
+      operationId: getEngagement
+      summary: Counts for up to 50 things, for pages other than the feed
+      description: >
+        Send X-Acting-Profile-Id to fill liked and followed. Without it both are
+        false.
+      security: [{}, { accessCookie: [] }]
+      parameters:
+        - name: X-Acting-Profile-Id
+          in: header
+          schema: { $ref: 'common.yaml#/components/schemas/Id' }
+        - name: target
+          in: query
+          required: true
+          description: 'Repeated, as type:id, such as target=concert:<uuid>.'
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 50
+            items: { type: string, pattern: '^(profile|post|concert|news_story):[0-9a-f-]{36}$' }
+      responses:
+        '200':
+          description: Same order as the request
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Engagement' }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+
+components:
+  securitySchemes:
+    accessCookie:
+      $ref: 'common.yaml#/components/securitySchemes/accessCookie'
+
+  parameters:
+    PostId:
+      name: post_id
+      in: path
+      required: true
+      schema: { $ref: 'common.yaml#/components/schemas/Id' }
+    TargetId:
+      name: target_id
+      in: path
+      required: true
+      schema: { $ref: 'common.yaml#/components/schemas/Id' }
+    ReactTargetType:
+      name: target_type
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/ReactTargetType' }
+
+  responses:
+    NotAllowed:
+      description: 'Code: not_allowed. Includes blocks, and does not say so.'
+      content:
+        application/problem+json:
+          schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+
+  schemas:
+    FollowTargetType:
+      enum: [profile, concert]
+    ReactTargetType:
+      enum: [post, concert, news_story]
+    CreatePost:
+      type: object
+      additionalProperties: false
+      required: [images]
+      properties:
+        caption: { type: string, maxLength: 2000, default: '' }
+        images:
+          type: array
+          minItems: 1
+          maxItems: 10
+          description: In display order.
+          items: { $ref: 'common.yaml#/components/schemas/ImageUploadRequest' }
+    Post:
+      type: object
+      required: [id, author_profile_id, caption, status, images, created_at, published_at]
+      properties:
+        id: { $ref: 'common.yaml#/components/schemas/Id' }
+        author_profile_id: { $ref: 'common.yaml#/components/schemas/Id' }
+        caption: { type: string }
+        status:
+          enum: [uploading, processing, published, rejected]
+          description: Everyone but the author sees only published posts.
+        images:
+          type: array
+          items: { $ref: '#/components/schemas/PostImage' }
+        created_at: { type: string, format: date-time }
+        published_at: { type: [string, 'null'], format: date-time }
+    PostImage:
+      type: object
+      required: [id, status, reject_reason, sizes, width, height]
+      properties:
+        id: { $ref: 'common.yaml#/components/schemas/Id' }
+        status: { enum: [pending, approved, rejected] }
+        reject_reason: { enum: [invalid_file, moderation, null] }
+        sizes:
+          type: array
+          description: Smallest first. Empty until approved.
+          items:
+            type: object
+            required: [width, url]
+            properties:
+              width: { type: integer }
+              url: { type: string, format: uri }
+        width: { type: [integer, 'null'] }
+        height: { type: [integer, 'null'] }
+    Comment:
+      type: object
+      required: [id, author_profile_id, body, created_at]
+      properties:
+        id: { $ref: 'common.yaml#/components/schemas/Id' }
+        author_profile_id: { $ref: 'common.yaml#/components/schemas/Id' }
+        body: { type: string }
+        created_at: { type: string, format: date-time }
+    Engagement:
+      type: object
+      required: [target, like_count, comment_count, follower_count, liked, followed]
+      properties:
+        target: { type: string, description: As sent in the request. }
+        like_count: { type: integer, minimum: 0 }
+        comment_count: { type: integer, minimum: 0, maximum: 1000, description: 1000 means 1000 or more. }
+        follower_count: { type: integer, minimum: 0 }
+        liked: { type: boolean }
+        followed: { type: boolean }

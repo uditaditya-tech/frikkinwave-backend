@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+package frikkinwave.social.v1;
+
+import "frikkinwave/common/v1/types.proto";
+import "google/protobuf/timestamp.proto";
+
+// Internal only; never routed through the API gateway. Used by Feed.
+//
+// Batch requests accept 1 to 200 entries, otherwise INVALID_ARGUMENT. Callers
+// set a deadline of about 200 ms. Everything here may be served from a replica
+// or the cache. Fallback: the caller's cached copy.
+service SocialService {
+  rpc BatchGetPosts(BatchGetPostsRequest) returns (BatchGetPostsResponse);
+
+  // Counts, and whether the viewer has liked or followed each target.
+  // Fallback: show the feed item without counts.
+  rpc BatchGetEngagement(BatchGetEngagementRequest) returns (BatchGetEngagementResponse);
+
+  // Decides whether an author fans out or is merged on read.
+  rpc BatchGetFollowerCounts(BatchGetFollowerCountsRequest) returns (BatchGetFollowerCountsResponse);
+
+  // For fan-out. A follower added while paging may be missed or included;
+  // nobody is returned twice.
+  rpc ListFollowers(ListFollowersRequest) returns (ListFollowersResponse);
+
+  // For fan-in.
+  rpc ListFollowing(ListFollowingRequest) returns (ListFollowingResponse);
+}
+
+message BatchGetPostsRequest {
+  repeated string post_ids = 1;
+}
+
+message BatchGetPostsResponse {
+  // In no particular order. Posts that are unpublished, deleted, or by a hidden
+  // profile are left out, so a caller must handle a missing ID.
+  repeated Post posts = 1;
+}
+
+message Post {
+  string id = 1;
+  string author_profile_id = 2;
+  string caption = 3;
+  repeated PostImage images = 4;
+  google.protobuf.Timestamp published_at = 5;
+}
+
+message PostImage {
+  // Each size is "<key>/<width>.webp".
+  string key = 1;
+  repeated int32 widths = 2;
+  int32 width = 3;
+  int32 height = 4;
+}
+
+message BatchGetEngagementRequest {
+  // Empty for a visitor who is not signed in.
+  string viewer_profile_id = 1;
+  repeated frikkinwave.common.v1.Target targets = 2;
+}
+
+message BatchGetEngagementResponse {
+  // Same length and order as the request.
+  repeated Engagement results = 1;
+}
+
+message Engagement {
+  // Updated in batches, so it can be a few seconds behind.
+  int64 like_count = 1;
+  // Counted up to 1000. 1000 means "1000 or more".
+  int32 comment_count = 2;
+  bool liked_by_viewer = 3;
+  bool followed_by_viewer = 4;
+}
+
+message BatchGetFollowerCountsRequest {
+  repeated frikkinwave.common.v1.Target targets = 1;
+}
+
+message BatchGetFollowerCountsResponse {
+  // Same length and order as the request.
+  repeated int64 counts = 1;
+}
+
+message ListFollowersRequest {
+  frikkinwave.common.v1.Target target = 1;
+  // 1 to 5000.
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListFollowersResponse {
+  repeated string follower_profile_ids = 1;
+  // Empty on the last page.
+  string next_page_token = 2;
+}
+
+message ListFollowingRequest {
+  string follower_profile_id = 1;
+  // 1 to 5000.
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListFollowingResponse {
+  repeated frikkinwave.common.v1.Target targets = 1;
+  // Empty on the last page.
+  string next_page_token = 2;
+}

@@ -170,7 +170,7 @@ Ten services run as 19 workloads: 16 long-running containers and 3 scheduled job
 | Shared | Image checks and resizing; event publishing | `media-worker`, `outbox-relay` |
 
 - **`account-erasure-job`** runs daily and erases accounts whose 30-day deletion period is over.
-- **`counter-worker`** batches likes so a viral post does not queue thousands of updates on one row.
+- **`counter-worker`** batches likes and follower counts so a viral post does not queue thousands of updates on one row.
 - **`notify-sender`** runs per channel, so slow email never delays browser alerts.
 - **`media-worker`** checks type and size, removes location data, creates thumbnails and runs moderation before an image is shown.
 - **`outbox-relay`** is one image with a small instance for each service that publishes events.
@@ -273,7 +273,7 @@ Postgres is the source of truth. Redis, Qdrant and precomputed feeds can all be 
 | --- | --- |
 | Auth | `users`, `identities`, `sessions` |
 | Profile | `profiles`, `musicians`, `bands`, `jampads`, `venues`, `band_members`, `band_member_instruments`, `membership_requests`, `instruments`, `genres`, `musician_instruments`, `profile_genres`, `profile_videos`, `blocks` |
-| Social | `posts`, `post_images`, `follows`, `follower_counts`, `likes`, `like_counts`, `comments` |
+| Social | `posts`, `post_images`, `follows`, `follower_counts`, `likes`, `like_counts`, `comments`, `unavailable_profiles` |
 | Concert | `concerts`, `concert_performers` |
 | Opportunity | `opportunities`, `applications`, `application_attachments` |
 | Feed | `feed_items`, `feed_item_audiences`, `feed_entries` |
@@ -305,7 +305,7 @@ Every service that publishes events also has an `outbox_events` table. Every con
 | --- | --- | --- |
 | `auth.events` | User ID | Profile, Notification |
 | `profile.events` | Profile ID | Feed, Search, Notification, Chat, Social, Concert, Opportunity |
-| `social.events` | Post or profile ID | Feed, Search, Notification |
+| `social.events` | Post or profile ID | Feed, Search, Notification, `counter-worker` |
 | `social.likes` | Post ID plus a random suffix | `counter-worker` |
 | `concert.events` | Concert ID | Feed, Search, Notification |
 | `opportunity.events` | Opportunity ID | Feed, Search, Notification, Profile |

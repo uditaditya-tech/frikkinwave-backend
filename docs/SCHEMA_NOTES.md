@@ -73,6 +73,7 @@ WHERE id = :id AND status = 'pending' AND expires_at > now();
 Take the band lock first, and add the member in the same transaction. Expired rows still marked pending must be closed before a new request is created, or the unique index blocks it.
 
 ## Social
+The final design is `contracts/tables/social.sql`, which replaces this listing.
 ```sql
 posts       (id PK, author_profile_id, caption, created_at, deleted_at)
 post_images (post_id FK, image_key, position)

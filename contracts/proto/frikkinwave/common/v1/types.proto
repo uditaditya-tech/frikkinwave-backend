@@ -39,3 +39,27 @@ message PublicLocation {
   optional double latitude = 3;
   optional double longitude = 4;
 }
+
+// Something people can follow, like or comment on.
+enum TargetType {
+  TARGET_TYPE_UNSPECIFIED = 0;
+  TARGET_TYPE_PROFILE = 1;
+  TARGET_TYPE_POST = 2;
+  TARGET_TYPE_CONCERT = 3;
+  TARGET_TYPE_NEWS_STORY = 4;
+}
+
+message Target {
+  TargetType type = 1;
+  string id = 2;
+}
+
+enum MediaPurpose {
+  MEDIA_PURPOSE_UNSPECIFIED = 0;
+  // Owner: a profile. Read by Profile.
+  MEDIA_PURPOSE_AVATAR = 1;
+  // Owner: a post. Read by Social.
+  MEDIA_PURPOSE_POST_IMAGE = 2;
+  // Owner: an application. Read by Opportunity.
+  MEDIA_PURPOSE_APPLICATION_PDF = 3;
+}

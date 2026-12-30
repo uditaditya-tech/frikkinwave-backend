@@ -2,19 +2,19 @@
 
 **Current step:** 1, Contracts (see Build order in `PLAN.md`)
 
-**Next action:** write the Social and media contracts. The writing order after that is Concert and Opportunity, Feed, Notification and Chat, Search and News.
+**Next action:** write the Concert and Opportunity contracts. The writing order after that is Feed, Notification and Chat, Search and News.
 
 ## Step 1 checklist
 - [x] Monorepo layout
-- [ ] gRPC definitions: Profile (done), Social
-- [ ] Event envelope (done) and event schemas for every Kafka topic: `profile.events` and `auth.events` done, the rest to do
-- [ ] REST API definitions for all services: Profile and Auth done
-- [ ] Table designs for all services: shared tables, Profile and Auth done
-- [ ] Decision records for the major choices: 0001 to 0006 written. To do: hybrid feed, two database instances, Qdrant, US home region
+- [x] gRPC definitions: Profile, Social
+- [ ] Event envelope (done) and event schemas for every Kafka topic: auth, profile, social, likes and media topics done; the rest to do
+- [ ] REST API definitions for all services: Auth, Profile and Social done
+- [ ] Table designs for all services: shared tables, Auth, Profile and Social done
+- [ ] Decision records for the major choices: 0001 to 0008 written. To do: hybrid feed, two database instances, Qdrant, US home region
 - [ ] Confirm the open decisions listed at the end of `PLAN.md`
 
 ## Done
-- 2026-12-30: Profile and Auth contracts approved.
+- 2026-12-30: Profile, Auth, Social and media contracts approved.
 
 ## Decisions made since the plan
 All 2026-12-30:
@@ -26,7 +26,10 @@ All 2026-12-30:
 - **Google Cloud account opened early,** at step 1 instead of step 13. The `gcloud` configuration is named `frikkinwave`. Nothing has been created in the account. If the 90-day trial began that day, it ends around 2027-03-30; confirm the exact date on the Billing page.
 - **Social, Concert and Opportunity read `profile.events`,** so blocks cancel pending jam requests, and hidden or erased profiles disappear there too.
 - **`account-erasure-job` added to Auth,** the 19th workload. It runs daily, because nothing in the plan erased accounts after 30 days.
+- **`counter-worker` also reads `social.events`,** to keep `follower_counts` in batches.
+- **`unavailable_profiles` table added to Social,** so hiding a profile changes one row.
 - **Build order unchanged,** accepting that the trial and its credit may expire before launch.
 
 ## Waiting for a decision
+- Image moderation needs a provider by step 5, but the plan chooses model providers at steps 8 and 9.
 - uv as the package manager (step 2) and Alembic for migrations (by step 4). Neither is in the plan.
