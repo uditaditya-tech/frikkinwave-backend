@@ -2,7 +2,7 @@
 
 **Current step:** 5, Social and media (see Build order in `PLAN.md`)
 
-**Next action:** review and merge the three step 5 pull requests, in order: files (#6), Social (#7), reporting. Before that, Udit sets up R2 (steps in the README), and we switch on Google Vision together. One real Google sign-in is still untested.
+**Next action:** review and merge the three step 5 pull requests, in order: files (#6), Social (#7), reporting. Before that, the R2 test key goes to GitHub, and we switch on Google Vision together. One real Google sign-in is still untested.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
@@ -18,7 +18,8 @@
 
 ## Step 5 checklist
 - [x] Files: upload links, `media-worker`, deletion, avatars
-- [ ] R2 account, buckets and keys, then the real storage tests
+- [x] R2 account, buckets and keys, and the real storage tests
+- [ ] The R2 test key as GitHub secrets
 - [ ] Google Vision switched on, and one real check
 - [x] Social and `counter-worker`
 - [x] Reporting: cases, decisions, undo, permanent record
