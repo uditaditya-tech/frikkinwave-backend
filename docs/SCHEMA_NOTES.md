@@ -12,7 +12,7 @@ sessions    (id PK, user_id FK, refresh_token_hash, expires_at, revoked_at)
 Identify people by Google's `sub`, never by email.
 
 ## Profile
-The final design is `contracts/tables/profile.sql`, which replaces the table listing below. The two transactions that follow it still apply.
+The final design is `services/profile/src/profile_service/migrations/versions/v0001_tables.sql`, which replaces the table listing below. The two transactions that follow it still apply.
 ```sql
 profiles    (id PK, type, handle UNIQUE, owner_user_id NULL, display_name, bio,
              avatar_key, city, country, status, version, created_at)

@@ -34,24 +34,28 @@ def upgrade(address: str, folder: Path) -> None:
     scripts = ScriptDirectory(str(folder))
     engine = create_engine("postgresql+psycopg://", creator=connect, poolclass=NullPool)
     with (
-        engine.connect() as connection,
+        engine.connect() as bind,
         EnvironmentContext(
             Config(), scripts, fn=lambda now, _: scripts._upgrade_revs("head", now)
         ) as environment,
     ):
-        environment.configure(connection=connection, transaction_per_migration=True)
+        environment.configure(connection=bind, transaction_per_migration=True)
         with environment.begin_transaction():
             environment.run_migrations()
 
 
-def run_sql(*files: Path) -> None:
+def connection() -> psycopg.Connection:
     """For use in a migration. Goes straight to the driver, because SQLAlchemy would
     read a colon in a comment as a parameter.
     """
     driver = op.get_bind().connection.driver_connection
     assert isinstance(driver, psycopg.Connection)  # noqa: S101
+    return driver
+
+
+def run_sql(*files: Path) -> None:
     for file in files:
-        driver.execute(file.read_bytes())
+        connection().execute(file.read_bytes())
 
 
 EVENT_TABLES_V1 = Path(__file__).with_name("event_tables_v1.sql")

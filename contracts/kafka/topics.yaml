@@ -23,4 +23,7 @@ topics:
   search.reindex:      { partitions: 6, retention_hours: 24 }
 
   # Dead letters. Kept longer than their topic, so there is time to look at them.
-  moderation.events.auth.dlq: { partitions: 1, retention_hours: 312 }
+  auth.events.profile.dlq:        { partitions: 1, retention_hours: 96 }  # may hold an email address
+  moderation.events.auth.dlq:     { partitions: 1, retention_hours: 312 }
+  moderation.events.profile.dlq:  { partitions: 1, retention_hours: 312 }
+  opportunity.events.profile.dlq: { partitions: 1, retention_hours: 312 }

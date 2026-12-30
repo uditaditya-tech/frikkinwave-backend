@@ -1,10 +1,12 @@
-"""Turn contracts/proto into the Python package in libs/contracts."""
+"""Turn contracts/proto and contracts/catalog into the Python package in libs/contracts."""
 
+import json
 import shutil
 import sys
 from importlib.resources import files
 from pathlib import Path
 
+import yaml
 from grpc_tools import protoc
 
 ROOT = Path(__file__).parent.parent
@@ -32,6 +34,12 @@ def main() -> None:
     if failed:
         sys.exit("protoc failed")
     (OUTPUT / "frikkinwave/py.typed").touch()
+    # The fixed lists, for the services that must agree on their IDs.
+    catalog = OUTPUT / "frikkinwave/catalog"
+    catalog.mkdir()
+    for source in sorted((ROOT / "contracts/catalog").glob("*.yaml")):
+        items = yaml.safe_load(source.read_text())["items"]
+        (catalog / f"{source.stem}.json").write_text(json.dumps(items, ensure_ascii=False))
     print(f"Generated code for {len(sources)} protobuf files")
 
 

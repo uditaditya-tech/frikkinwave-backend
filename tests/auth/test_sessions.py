@@ -107,7 +107,7 @@ async def test_signing_out_ends_this_session_or_all(service: Browser) -> None:
     for _ in range(2):  # repeating is harmless
         phone.cookies = dict(kept.cookies)
         assert (await phone.ask("POST", "/v1/auth/logout")).status == 204
-        assert phone.cookies == {}
+        assert phone.cookies.keys() == {"recent_write"}  # which identifies nobody
     assert (await kept.ask("POST", "/v1/auth/refresh")).status == 401
     stolen = tablet.copy()
     assert (await laptop.ask("POST", "/v1/auth/logout-all")).status == 204
@@ -126,7 +126,7 @@ async def test_deleting_an_account(service: Browser, db: Database) -> None:
     other = service.copy()
     assert (await service.ask("DELETE", "/v1/me")).status == 202
     assert (await other.ask("DELETE", "/v1/me")).status == 202  # again, with a token still valid
-    assert other.cookies == {}
+    assert other.cookies.keys() == {"recent_write"}
     assert (await service.sign_in("leaver")).endswith("error=account_deleting")
 
     async with library.Database(db.dsn) as database:

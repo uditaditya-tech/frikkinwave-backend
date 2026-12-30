@@ -8,13 +8,17 @@ import time
 import urllib.request
 import uuid
 from pathlib import Path
+from typing import Any
 
 import psycopg
 import pytest
 import redis
 import yaml
-from confluent_kafka import Consumer
+from confluent_kafka import Consumer, Producer
 from confluent_kafka.admin import AdminClient
+from frikkinwave.events.v1.auth_pb2 import AuthEvent, UserDeletionRequested
+from frikkinwave.events.v1.metadata_pb2 import EventMetadata
+from frikkinwave.events.v1.profile_pb2 import ProfileEvent
 from frikkinwave_service.database import Database
 from qdrant_client import QdrantClient
 
@@ -110,8 +114,7 @@ def test_shared_library_works_through_pgbouncer() -> None:
     asyncio.run(main())
 
 
-def test_auth_works_from_its_image_to_kafka() -> None:
-    """A fake user is made inside the image, signs in, and is announced."""
+def make_fake_user() -> dict[str, str]:
     command = "docker compose exec -T auth service fake-users --count 1 --output /dev/stdout"
     made = subprocess.run(  # noqa: S603 - fixed words and a number
         [*command.split(), "--first", str(random.randrange(10**12))],
@@ -120,13 +123,26 @@ def test_auth_works_from_its_image_to_kafka() -> None:
         text=True,
         check=True,
     )
-    user = json.loads(made.stdout.splitlines()[0])
-    request = urllib.request.Request(
-        "http://127.0.0.1:18001/v1/me", headers={"Cookie": f"access_token={user['access_token']}"}
+    user: dict[str, str] = json.loads(made.stdout.splitlines()[0])
+    return user
+
+
+def send(user: dict[str, str], url: str, body: object = None) -> dict[str, Any]:
+    request = urllib.request.Request(  # noqa: S310
+        url,
+        data=None if body is None else json.dumps(body).encode(),
+        headers={
+            "Content-Type": "application/json",
+            "Cookie": f"access_token={user['access_token']}",
+            "X-CSRF-Token": user["csrf_token"],
+        },
     )
     with urllib.request.urlopen(request, timeout=10) as answer:  # noqa: S310
-        assert json.load(answer)["id"] == user["user_id"]
+        found: dict[str, Any] = json.load(answer)
+        return found
 
+
+def wait_for_event(topic: str, key: str) -> bytes:
     reader = Consumer(
         {
             "bootstrap.servers": "127.0.0.1:19092",
@@ -135,12 +151,47 @@ def test_auth_works_from_its_image_to_kafka() -> None:
         }
     )
     try:
-        reader.subscribe(["auth.events"])
+        reader.subscribe([topic])
         deadline = time.monotonic() + 30
         while time.monotonic() < deadline:
             message = reader.poll(1)
-            if message and message.key() == user["user_id"].encode():
-                return
-        pytest.fail("auth.events never carried the new user")
+            if message and message.key() == key.encode():
+                return message.value() or b""
+        pytest.fail(f"{topic} never carried {key}")
     finally:
         reader.close()
+
+
+def test_auth_works_from_its_image_to_kafka() -> None:
+    """A fake user is made inside the image, signs in, and is announced."""
+    user = make_fake_user()
+    assert send(user, "http://127.0.0.1:18001/v1/me")["id"] == user["user_id"]
+    wait_for_event("auth.events", user["user_id"])
+
+
+def test_profile_trusts_auth_and_hears_from_it() -> None:
+    """Auth's token works at Profile. Deleting the account hides the profile."""
+    user = make_fake_user()
+    profile = {
+        "type": "musician",
+        "handle": uuid.uuid4().hex[:20],
+        "display_name": "Stack test",
+        "city": "Noida",
+        "country": "IN",
+        "share_to_feed": False,
+    }
+    made = send(user, "http://127.0.0.1:18002/v1/profiles", profile)
+    event = ProfileEvent.FromString(wait_for_event("profile.events", made["id"]))
+    assert event.profile_created.profile.owner_user_id == user["user_id"]
+
+    announced = AuthEvent(
+        metadata=EventMetadata(event_id=str(uuid.uuid4())),
+        user_deletion_requested=UserDeletionRequested(user_id=user["user_id"]),
+    )
+    producer = Producer({"bootstrap.servers": "127.0.0.1:19092"})
+    producer.produce("auth.events", announced.SerializeToString(), user["user_id"].encode())
+    assert producer.flush(10) == 0
+    deadline = time.monotonic() + 30
+    while send(user, "http://127.0.0.1:18002/v1/me/profiles")["items"]:
+        assert time.monotonic() < deadline, "Profile never hid the deleted account"
+        time.sleep(0.2)

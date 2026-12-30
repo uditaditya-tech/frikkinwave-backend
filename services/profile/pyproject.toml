@@ -1,0 +1,17 @@
+[project]
+name = "profile-service"
+version = "0.0.0"
+description = "Musicians, bands, jam pads, venues, membership and blocks"
+requires-python = ">=3.13,<3.14"
+dependencies = ["fastapi", "frikkinwave-contracts", "frikkinwave-service", "grpcio", "pydantic"]
+
+[tool.uv.sources]
+frikkinwave-contracts = { workspace = true }
+frikkinwave-service = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/profile_service"]

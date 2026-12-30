@@ -1,10 +1,11 @@
 """Connection pools for a service's own database."""
 
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-from typing import Self
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from typing import Any, LiteralString, Self
 
 from psycopg import AsyncConnection
+from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
 type Connection = AsyncConnection
@@ -58,3 +59,24 @@ class Database:
         async with self._replica.connection() as conn, conn.transaction():
             await conn.execute("SET TRANSACTION READ ONLY")
             yield conn
+
+    def reader(self, *, fresh: bool) -> AbstractAsyncContextManager[Connection]:
+        """The nearest replica, unless this person has just changed something."""
+        return self.transaction() if fresh else self.replica()
+
+
+async def fetch_all(
+    conn: Connection, query: LiteralString, **values: object
+) -> list[dict[str, Any]]:
+    """Rows as dictionaries. Values are named in the query, as %(name)s."""
+    async with conn.cursor(row_factory=dict_row) as cursor:
+        await cursor.execute(query, values)
+        return await cursor.fetchall()
+
+
+async def fetch_one(
+    conn: Connection, query: LiteralString, **values: object
+) -> dict[str, Any] | None:
+    async with conn.cursor(row_factory=dict_row) as cursor:
+        await cursor.execute(query, values)
+        return await cursor.fetchone()

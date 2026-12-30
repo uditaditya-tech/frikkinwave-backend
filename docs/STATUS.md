@@ -2,7 +2,7 @@
 
 **Current step:** 4, Auth and Profile (see Build order in `PLAN.md`)
 
-**Next action:** Udit reviews Auth's pull request and creates the Google sign-in client. Profile follows in its own pull request.
+**Next action:** Udit reviews both pull requests (Auth first, then Profile, which builds on it) and creates the Google sign-in client. Then plan step 5.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
@@ -13,8 +13,8 @@
 - [x] Migrations, images, and building only changed services
 - [x] Auth: sign-in, sessions, deletion, erasure job, bans, fake users
 - [ ] One real Google sign-in
-- [ ] Profile
-- [ ] First k6 numbers
+- [x] Profile: all four types, bands, requests, blocks, gRPC answers, and reactions to Auth, Social and Opportunity
+- [x] First k6 numbers: about 1,000 requests per second from one container. See `MEASUREMENTS.md`.
 
 ## Decisions made since the plan
 All 2026-12-30:
@@ -44,7 +44,14 @@ All 2026-12-30:
 - **Avatar uploads move to step 5,** where file storage and `media-worker` arrive.
 - **A request past its 30 days shows as expired at once.** Its row is updated the next time someone acts on it, so no extra job is needed.
 - **Sign-in can also end with `try_again`,** when Auth's database is down.
+- **People see their own changes** through a 5-second cookie that sends their reads to the primary. See decision 0021.
+- **`unavailable_users` table added to Profile,** so a banned person cannot create a profile while their token still works. See decision 0021.
+- **Some error answers added to `profile.yaml`** (400 and 403) that its rules already implied.
 - **Build order unchanged.**
+
+## Known gaps
+- Dead letters can be read but not sent again. No tool does that yet.
+- Profile's reaction to audition results is tested with made-up events until Opportunity exists (step 6).
 
 ## Waiting for a decision
 - Image moderation needs a provider by step 5, but the plan chooses model providers at steps 8 and 9.

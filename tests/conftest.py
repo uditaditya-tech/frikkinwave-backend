@@ -19,6 +19,8 @@ CONTRACTS = ROOT / "contracts"
 TABLES = {
     "_shared.sql": ROOT / "libs/service/src/frikkinwave_service/event_tables_v1.sql",
     "auth.sql": ROOT / "services/auth/src/auth_service/migrations/versions/v0001_tables.sql",
+    "profile.sql": ROOT
+    / "services/profile/src/profile_service/migrations/versions/v0001_tables.sql",
 }
 
 type Conn = psycopg.Connection

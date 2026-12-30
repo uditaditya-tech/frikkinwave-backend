@@ -12,16 +12,20 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from opentelemetry.trace import SpanKind
 from prometheus_client import Histogram
+from starlette.datastructures import MutableHeaders
 from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from frikkinwave_service import tracing
-from frikkinwave_service.errors import is_outage
+from frikkinwave_service.errors import Unavailable, is_outage
 from frikkinwave_service.logs import Log
 from frikkinwave_service.tokens import InvalidToken, TokenVerifier, User
 
 log = Log(__name__)
 DURATION = Histogram("http_request_seconds", "REST requests", ["method", "route", "status"])
+# Replicas lag behind a little. For the next few seconds this browser's reads go to
+# the primary, in every service, so people always see what they just changed.
+RECENT_WRITE = "recent_write=1; Max-Age=5; Path=/; Secure; HttpOnly; SameSite=Lax"
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 METHODS = SAFE_METHODS | {"POST", "PUT", "PATCH", "DELETE"}
 
@@ -30,13 +34,26 @@ class Problem(Exception):
     """An answer the client can act on. code is from the service's OpenAPI file."""
 
     def __init__(
-        self, status: int, code: str, title: str, *, headers: dict[str, str] | None = None
+        self,
+        status: int,
+        code: str,
+        title: str,
+        *,
+        headers: dict[str, str] | None = None,
+        errors: list[dict[str, str]] | None = None,
     ) -> None:
         super().__init__(code)
+        self.errors = errors
         self.status = status
         self.code = code
         self.title = title
         self.headers = headers
+
+
+def invalid(field: str, message: str) -> Problem:
+    """For a rule that needs the database, answered like any other wrong field."""
+    errors = [{"field": field, "message": message}]
+    return Problem(400, "invalid", "Some fields are not valid", errors=errors)
 
 
 def problem_response(
@@ -57,11 +74,14 @@ def problem_response(
 
 def _problem(_: Request, error: Exception) -> JSONResponse:
     assert isinstance(error, Problem)  # noqa: S101 - registered for this type only
-    return problem_response(error.status, error.code, error.title, headers=error.headers)
+    more = {"errors": error.errors} if error.errors else {}
+    return problem_response(error.status, error.code, error.title, headers=error.headers, **more)
 
 
 def _invalid(_: Request, error: Exception) -> JSONResponse:
     assert isinstance(error, RequestValidationError)  # noqa: S101
+    if all(item["loc"][0] == "path" for item in error.errors()):
+        return problem_response(404, "not_found", "There is nothing here")  # no such ID can exist
     # Without the values that were sent: they may be private.
     errors = [
         {"field": ".".join(str(part) for part in item["loc"][1:]), "message": item["msg"]}
@@ -99,6 +119,8 @@ class _Observe:
             nonlocal status
             if message["type"] == "http.response.start":
                 status = message["status"]
+                if method not in SAFE_METHODS and status < 300:
+                    MutableHeaders(scope=message).append("Set-Cookie", RECENT_WRITE)
             await send(message)
 
         with tracing.span(method, kind=SpanKind.SERVER, parent=parent) as span:
@@ -159,6 +181,25 @@ def signed_in(verifier: TokenVerifier) -> Callable[[Request], Awaitable[User]]:
         return user
 
     return check
+
+
+def maybe_signed_in(verifier: TokenVerifier) -> Callable[[Request], Awaitable[User | None]]:
+    """For public pages that show a little more to some people. Anything wrong with
+    the token means a visitor. Only for reads.
+    """
+
+    async def check(request: Request) -> User | None:
+        try:
+            return await verifier.verify(request.cookies.get("access_token", ""))
+        except (InvalidToken, Unavailable):
+            return None
+
+    return check
+
+
+def recently_wrote(request: Request) -> bool:
+    """Give it to Database.reader."""
+    return "recent_write" in request.cookies
 
 
 class _Server(uvicorn.Server):

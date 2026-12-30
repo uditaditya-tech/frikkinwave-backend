@@ -2,7 +2,12 @@ openapi: 3.1.0
 info:
   title: Frikkinwave shared REST parts
   version: 1.0.0
-  description: Has no endpoints. The other files reference these components.
+  description: |
+    Has no endpoints. The other files reference these components.
+
+    Every successful write also sets a recent_write cookie for 5 seconds. While a
+    browser has it, reads come from the primary database, so people always see
+    what they just changed.
 paths: {}
 components:
   securitySchemes:

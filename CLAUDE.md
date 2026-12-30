@@ -46,5 +46,6 @@ Add build, test and run commands here as they are created.
 - `make test`: all tests on real containers. One file: `uv run pytest tests/contracts/test_chat_tables.py`
 - `make image SERVICE=auth`: build and scan one image. New migrations go in `services/<name>/src/*/migrations/versions/`; never edit a merged one.
 - `make test-stack`: test what `make up` started.
+- `make load RATES=100,200 SECONDS=30`: measure Profile with k6. Write results worth keeping in `docs/MEASUREMENTS.md`.
 - `make format`: format the code and apply safe fixes.
 - `make help`: list all commands.

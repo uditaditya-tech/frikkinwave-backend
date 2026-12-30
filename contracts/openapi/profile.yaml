@@ -65,6 +65,7 @@ paths:
               schema: { $ref: '#/components/schemas/Profile' }
         '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
         '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
         '409':
           description: 'Codes: handle_taken, musician_exists, musician_required.'
           content:
@@ -190,6 +191,7 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/Video' }
                   next_cursor: { type: [string, 'null'] }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
         '404': { $ref: 'common.yaml#/components/responses/NotFound' }
     post:
       operationId: addVideo
@@ -271,6 +273,7 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/BandMember' }
                   next_cursor: { type: [string, 'null'] }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
         '404': { $ref: 'common.yaml#/components/responses/NotFound' }
 
   /v1/bands/{band_id}/members/{musician_id}:
@@ -423,6 +426,7 @@ paths:
         '200': { $ref: '#/components/responses/MembershipRequest' }
         '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
         '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
         '404': { $ref: 'common.yaml#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/NotPending' }
 
@@ -436,7 +440,9 @@ paths:
         - $ref: 'common.yaml#/components/parameters/ActingProfile'
       responses:
         '200': { $ref: '#/components/responses/MembershipRequest' }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
         '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
         '404': { $ref: 'common.yaml#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/NotPending' }
 
@@ -451,7 +457,9 @@ paths:
         - $ref: 'common.yaml#/components/parameters/ActingProfile'
       responses:
         '200': { $ref: '#/components/responses/MembershipRequest' }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
         '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
         '404': { $ref: 'common.yaml#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/NotPending' }
 
@@ -476,6 +484,7 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/ProfileSummary' }
                   next_cursor: { type: [string, 'null'] }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
         '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
         '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
 
@@ -501,6 +510,7 @@ paths:
         - $ref: 'common.yaml#/components/parameters/ActingProfile'
       responses:
         '204': { description: Not blocked. Repeating is harmless. }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
         '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
         '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
 

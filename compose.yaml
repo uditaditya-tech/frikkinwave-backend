@@ -32,6 +32,16 @@ x-auth: &auth
     GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
   volumes: ["./.secrets/signing-keys.json:/run/keys/signing-keys.json:ro"]
 
+x-profile: &profile
+  image: frikkinwave/profile
+  build: { context: ., args: { SERVICE: profile } }
+  environment: &profile-environment
+    DATABASE_URL: postgresql://profile:${PROFILE_DB_PASSWORD:?run make up}@pgbouncer-core:6432/profile
+    KAFKA_BOOTSTRAP: kafka:9092
+    TOKEN_ISSUER: frikkinwave-local
+    TOKEN_AUDIENCE: frikkinwave
+    AUTH_KEYS_URL: http://auth:8000/.well-known/jwks.json
+
 x-health: &health
   interval: 3s
   timeout: 3s
@@ -201,6 +211,37 @@ services:
       KAFKA_BOOTSTRAP: kafka:9092
     depends_on:
       auth-migrate: { condition: service_completed_successfully }
+      pgbouncer-core: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  profile-migrate:
+    <<: [*profile, *service]
+    command: ["migrate"]
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://profile:${PROFILE_DB_PASSWORD:?run make up}@postgres-core:5432/profile
+    healthcheck: { disable: true }
+    depends_on:
+      postgres-core: { condition: service_healthy }
+
+  profile:
+    <<: [*profile, *service]
+    command: ["serve"]
+    ports: ["127.0.0.1:18002:8000"]
+    depends_on:
+      profile-migrate: { condition: service_completed_successfully }
+      pgbouncer-core: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  outbox-relay-profile:
+    <<: *service
+    image: frikkinwave/outbox-relay
+    build: { context: ., args: { SERVICE: outbox-relay } }
+    environment:
+      SERVICE_NAME: profile
+      DATABASE_URL: postgresql://profile:${PROFILE_DB_PASSWORD:?run make up}@pgbouncer-core:6432/profile
+      KAFKA_BOOTSTRAP: kafka:9092
+    depends_on:
+      profile-migrate: { condition: service_completed_successfully }
       pgbouncer-core: { condition: service_healthy }
       kafka: { condition: service_healthy }
 

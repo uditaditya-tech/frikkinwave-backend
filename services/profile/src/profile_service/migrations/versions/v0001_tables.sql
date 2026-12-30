@@ -4,6 +4,7 @@
 -- Lock order, to avoid deadlocks: the bands row, then profiles, then the rest.
 -- Every membership change, membership request and block that involves a band
 -- locks that band's row first.
+-- What happens to a user takes an advisory lock on the user before any of these.
 
 CREATE TABLE profiles (
     id                uuid        PRIMARY KEY,
@@ -213,3 +214,10 @@ CREATE TABLE blocks (
 );
 
 CREATE INDEX blocks_by_blocked ON blocks (blocked_profile_id);
+
+-- Users whose account is banned or being deleted. Their access token still works for
+-- up to 15 minutes, and without this they could create a profile that nothing hides.
+CREATE TABLE unavailable_users (
+    user_id uuid PRIMARY KEY,
+    reason  text NOT NULL CHECK (reason IN ('owner_deleting', 'owner_banned'))
+);

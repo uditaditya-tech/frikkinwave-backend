@@ -9,6 +9,7 @@ members = [
     "frikkinwave-contracts",
     "frikkinwave-service",
     "outbox-relay",
+    "profile-service",
 ]
 
 [[package]]
@@ -333,6 +334,7 @@ dependencies = [
     { name = "frikkinwave-contracts" },
     { name = "frikkinwave-service" },
     { name = "outbox-relay" },
+    { name = "profile-service" },
 ]
 
 [package.dev-dependencies]
@@ -362,6 +364,7 @@ requires-dist = [
     { name = "frikkinwave-contracts", editable = "libs/contracts" },
     { name = "frikkinwave-service", editable = "libs/service" },
     { name = "outbox-relay", editable = "services/outbox-relay" },
+    { name = "profile-service", editable = "services/profile" },
 ]
 
 [package.metadata.requires-dev]
@@ -959,6 +962,27 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/22/0e/f2d4cbf18d54a7c0f9e677e2bbdbb9ce2412cd351c46d7fa2c44625a926f/portalocker-4.5.0.tar.gz", hash = "sha256:80a98b111507da89685729816248e2d52e29fa78fd2523ae1b64b55817690fce", size = 435867, upload-time = "2026-12-16T08:59:40.272Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/0f/fc/5c9d32778942b254dbe29528cce6318f23bea0200a9c1b71173baffc72e1/portalocker-4.5.0-py3-none-any.whl", hash = "sha256:a7155dbbf4b07379980cc01bd2cd367bbb5fcf9646703cd9193ed364a9730c1a", size = 166169, upload-time = "2026-12-16T08:59:38.676Z" },
+]
+
+[[package]]
+name = "profile-service"
+version = "0.0.0"
+source = { editable = "services/profile" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "frikkinwave-contracts" },
+    { name = "frikkinwave-service" },
+    { name = "grpcio" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi" },
+    { name = "frikkinwave-contracts", editable = "libs/contracts" },
+    { name = "frikkinwave-service", editable = "libs/service" },
+    { name = "grpcio" },
+    { name = "pydantic" },
 ]
 
 [[package]]

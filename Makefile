@@ -1,13 +1,14 @@
 # Pull requests run these same commands, in the same pinned images.
 BUF   := bufbuild/buf:1.76.0@sha256:d81ef436d89faaffda2f5241ebccc9e4a5a9c3aed626a2dab1a54086b01487ed
 TRIVY := aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+K6    := grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
 # What contracts must stay compatible with.
 BASE  ?= refs/heads/main
 
 DOCKER_RUN := docker run --rm -v "$(CURDIR)":/repo:ro -w /repo
 
 .DEFAULT_GOAL := help
-.PHONY: help generate images image up down reset check lint contracts scan test test-stack format
+.PHONY: help generate images image up down reset check lint contracts scan test test-stack load format
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /|/' | column -t -s '|'
@@ -58,6 +59,18 @@ test: generate ## All tests, on real containers
 
 test-stack: ## Test what `make up` started
 	uv run pytest tests/stack
+
+# Fake people with tokens that work for two hours. k6 runs inside the same network.
+RATES   ?= 50,100,200,400
+SECONDS ?= 20
+load: ## Measure Profile: make load RATES=100,200 SECONDS=30
+	@(umask 077; docker compose exec -T auth service fake-users --count 500 \
+		--output /dev/stdout > .secrets/load-users.jsonl)
+	@docker run --rm --network frikkinwave_default --user "$$(id -u)" \
+		-v "$(CURDIR)/tools/load":/load:ro \
+		-v "$(CURDIR)/.secrets/load-users.jsonl":/users.jsonl:ro \
+		-e URL=http://profile:8000 -e TOKENS=/users.jsonl \
+		-e RATES=$(RATES) -e SECONDS=$(SECONDS) $(K6) run --quiet /load/profile.js
 
 format: ## Format the code and apply safe fixes
 	uv run ruff format .

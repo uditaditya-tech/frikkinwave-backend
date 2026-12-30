@@ -71,7 +71,9 @@ async def test_reads_need_a_token_and_writes_also_need_the_csrf_header() -> None
             answer = await ask(port, "/me", headers=json_type | wrong, **write)
             assert (answer.status, answer.code) == (403, "csrf_failed")
         good = json_type | {"X-CSRF-Token": CSRF}
-        assert (await ask(port, "/me", headers=good, **write)).status == 200
+        written = await ask(port, "/me", headers=good, **write)
+        assert written.status == 200
+        assert "recent_write=1; Max-Age=5" in written.set_cookies[0]
 
         invalid = await ask(
             port, "/me", method="POST", headers=good, body='{"name": "too private"}'
