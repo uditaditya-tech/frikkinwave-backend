@@ -1,8 +1,8 @@
 # Status
 
-**Current step:** 7, Feed (see Build order in `PLAN.md`)
+**Current step:** 8, Notification and Chat, not started (see Build order in `PLAN.md`)
 
-**Next action:** review and merge the two pull requests of step 7, first the one that fills feeds. Then propose step 8, Notification and Chat. One real Google sign-in is still untested.
+**Next action:** propose step 8 for approval. One real Google sign-in is still untested.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
@@ -10,6 +10,7 @@
 - 2026-12-30: **step 3, Shared libraries.** Tested against crashes and outages on real Postgres and Kafka.
 - 2026-12-30: **step 5, Social and media.** Pull requests #6, #7 and #8. Uploads run on real R2, and images are checked by Google Vision.
 - 2026-12-30: **step 6, Concert and Opportunity.** Pull requests #9 and #10.
+- 2026-12-30: **step 7, Feed.** Pull requests #11 and #12.
 
 ## Step 4 checklist
 - [x] Migrations, images, and building only changed services
