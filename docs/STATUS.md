@@ -1,13 +1,14 @@
 # Status
 
-**Current step:** 5, Social and media (see Build order in `PLAN.md`)
+**Current step:** 5 is finished. 6, Concert and Opportunity, has not started (see Build order in `PLAN.md`)
 
-**Next action:** review and merge the three step 5 pull requests, in order: files (#6), Social (#7), reporting. One real Google sign-in is still untested.
+**Next action:** propose step 6 for approval, without building. One real Google sign-in is still untested.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
 - 2026-12-30: **step 2, Repository and CI.** The repository is public, and failing checks block a merge.
 - 2026-12-30: **step 3, Shared libraries.** Tested against crashes and outages on real Postgres and Kafka.
+- 2026-12-30: **step 5, Social and media.** Pull requests #6, #7 and #8. Uploads run on real R2, and images are checked by Google Vision.
 
 ## Step 4 checklist
 - [x] Migrations, images, and building only changed services
