@@ -2,7 +2,7 @@
 
 **Current step:** 5, Social and media (see Build order in `PLAN.md`)
 
-**Next action:** review and merge the three step 5 pull requests, in order: files (#6), Social (#7), reporting. Before that, the R2 test key goes to GitHub, and we switch on Google Vision together. One real Google sign-in is still untested.
+**Next action:** review and merge the three step 5 pull requests, in order: files (#6), Social (#7), reporting. One real Google sign-in is still untested.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
@@ -19,8 +19,8 @@
 ## Step 5 checklist
 - [x] Files: upload links, `media-worker`, deletion, avatars
 - [x] R2 account, buckets and keys, and the real storage tests
-- [ ] The R2 test key as GitHub secrets
-- [ ] Google Vision switched on, and one real check
+- [x] The R2 test key as GitHub secrets
+- [x] Google Vision switched on, and one real check
 - [x] Social and `counter-worker`
 - [x] Reporting: cases, decisions, undo, permanent record
 
@@ -31,7 +31,7 @@ All 2026-12-30:
 - **`auth.events` topic added,** because no service could learn that an account was created or deleted.
 - **`media.events` topic added,** because nothing told the owning service that an upload had passed its checks.
 - **`follower_counts` table added to Social,** because counting 1M follows on each call is too slow.
-- **Google Cloud account opened early,** at step 1 instead of step 13. Nothing has been created in it.
+- **Google Cloud account opened early,** at step 1 instead of step 13. It holds only the sign-in client and, since step 5, one key limited to Google Vision.
 - **Social, Concert and Opportunity read `profile.events`,** so blocks cancel pending jam requests, and hidden or erased profiles disappear there too.
 - **`account-erasure-job` added to Auth,** the 19th workload. It runs daily, because nothing in the plan erased accounts after 30 days.
 - **`counter-worker` also reads `social.events`,** to keep `follower_counts` in batches.
@@ -55,7 +55,7 @@ All 2026-12-30:
 - **People see their own changes** through a 5-second cookie that sends their reads to the primary. See decision 0021.
 - **`unavailable_users` table added to Profile,** so a banned person cannot create a profile while their token still works. See decision 0021.
 - **Some error answers added to `profile.yaml`** (400 and 403) that its rules already implied.
-- **Step 5, image checks:** Google Vision, behind a common interface. Tests and load runs use a stand-in. Turning Vision on, with one key limited to it, is an exception to creating nothing in Google Cloud before step 13. Ask Udit right before doing it.
+- **Step 5, image checks:** Google Vision, behind a common interface. Tests and load runs use a stand-in. Turning Vision on, with one key limited to it, is an exception to creating nothing in Google Cloud before step 13. Udit approved it on 2026-12-30. The first 1,000 checks a month are free, then $1.50 per 1,000.
 - **Step 5, storage:** real Cloudflare R2 from now on, with no local storage server. Four buckets: private and public, for the app and for tests. The two keys reach only their own buckets, and GitHub gets only the test key.
 - **Step 5, packages:** Pillow in `media-worker`, and boto3 there and in services that hand out upload links.
 - **Step 5, deleting files:** a new `media.deletions` topic, handled by `media-worker`. A deleted post's images go at once, unless a report is open; then they go once a moderator decides. Erasing an account always deletes them. Raw uploads are deleted after a day.

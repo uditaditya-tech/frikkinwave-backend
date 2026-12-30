@@ -33,7 +33,7 @@ Files live in [Cloudflare R2](https://developers.cloudflare.com/r2/). Without it
 5. Create two keys with "Object Read & Write": one for the `dev` buckets, one for the `test` buckets.
 6. Fill in the `R2_` lines in `.env`. The endpoint is `https://<account ID>.r2.cloudflarestorage.com`. GitHub needs `R2_ENDPOINT` and the `R2_TEST_` values as secrets, never the `dev` key.
 
-Images are not really checked until `.env` has `CONTENT_CHECK=google` and a `GOOGLE_VISION_KEY`. Until then a stand-in allows all of them.
+Images are not really checked until `.env` has `CONTENT_CHECK=google` and a `GOOGLE_VISION_KEY`. Until then a stand-in allows all of them. To get the key, switch on the Cloud Vision API in a Google Cloud project with billing, and create an API key limited to that API. The first 1,000 images a month are free. Go back to `CONTENT_CHECK=stand-in` before a load test that uploads.
 
 ### Moderating (optional)
 Only the user IDs in `MODERATOR_USER_IDS` in `.env` can decide about reports. To add yourself, sign in, open `http://localhost:18001/v1/me`, and put your `id` behind the one that is there, after a comma. Then run `make up`.
