@@ -76,10 +76,6 @@ class R2Settings:
         )
 
 
-def public_url(key: str, width: int) -> str:
-    return f"{os.environ.get('MEDIA_URL', '')}/{key}/{width}.webp"
-
-
 class R2:
     def __init__(self, settings: R2Settings) -> None:
         self._settings = settings

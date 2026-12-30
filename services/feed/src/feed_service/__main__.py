@@ -1,4 +1,4 @@
-"""python -m feed_service fill | migrate"""
+"""python -m feed_service serve | fill | migrate"""
 
 import argparse
 import asyncio
@@ -8,21 +8,49 @@ from pathlib import Path
 
 from frikkinwave.jobs.v1.feed_fanout_pb2 import FeedFanoutJob
 from frikkinwave_service import migrations, runtime
+from frikkinwave_service.cache import Cache
 from frikkinwave_service.consumer import EventConsumer, JobConsumer
 from frikkinwave_service.database import Database
+from frikkinwave_service.http import HttpServer
 from frikkinwave_service.kafka import Publisher
 from frikkinwave_service.logs import Log
 from frikkinwave_service.program import admin_port, program
 from frikkinwave_service.rpc import channel
+from frikkinwave_service.tokens import KeySet, TokenVerifier
 
+from feed_service import api
+from feed_service.asking import Asking
 from feed_service.fanout import FanOut
 from feed_service.filling import TOPICS, Filler
 from feed_service.items import JOBS
 from feed_service.others import Others
-from feed_service.settings import FillSettings
+from feed_service.pages import Pages
+from feed_service.settings import FillSettings, ServeSettings
 
 log = Log("feed_service")
 MIGRATIONS = Path(__file__).with_name("migrations")
+
+
+async def serve() -> bool:
+    settings = ServeSettings.from_environment()
+    async with (
+        program("feed-api"),
+        Database(settings.database_url, replica=settings.replica_url) as database,
+        Cache(settings.cache_url) as cache,
+        channel(settings.profile_address) as profile,
+        channel(settings.social_address) as social,
+    ):
+        verifier = TokenVerifier(
+            KeySet(settings.auth_keys_url), issuer=settings.issuer, audience=settings.audience
+        )
+        asking = Asking(profile, social, cache)
+        pages = Pages(database, cache, asking, country_boost=settings.country_boost)
+        return await runtime.run(
+            HttpServer(
+                api.create(verifier, asking, pages), port=int(os.environ.get("PORT", "8000"))
+            ),
+            admin_port=admin_port(),
+        )
 
 
 async def fill() -> bool:
@@ -64,9 +92,12 @@ async def migrate() -> bool:
 async def main() -> bool:
     parser = argparse.ArgumentParser(prog="feed_service")
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("serve", help="feed-api: the REST API")
     commands.add_parser("fill", help="feed-fanout: makes feed items and copies them to followers")
     commands.add_parser("migrate", help="bring the database up to date")
     match parser.parse_args().command:
+        case "serve":
+            return await serve()
         case "fill":
             return await fill()
         case _:

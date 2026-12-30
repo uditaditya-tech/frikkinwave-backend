@@ -14,8 +14,9 @@ from frikkinwave.events.v1.social_pb2 import (
 )
 from frikkinwave.jobs.v1.media_uploads_pb2 import MediaUploadJob
 from frikkinwave_service.database import Connection, fetch_all, fetch_one
+from frikkinwave_service.links import public_url
 from frikkinwave_service.paging import after, page
-from frikkinwave_service.storage import Storage, public_url
+from frikkinwave_service.storage import Storage
 
 from social_service.access import forbidden, not_found
 from social_service.events import announce, delete_images, publish

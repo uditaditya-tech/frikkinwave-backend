@@ -1,5 +1,6 @@
-"""Links that people paste."""
+"""Links that people paste, and addresses of our own images."""
 
+import os
 import re
 from urllib.parse import parse_qs, urlsplit
 
@@ -37,3 +38,7 @@ def is_https(url: str) -> bool:
         )
     except ValueError:
         return False
+
+
+def public_url(key: str, width: int) -> str:
+    return f"{os.environ.get('MEDIA_URL', '')}/{key}/{width}.webp"

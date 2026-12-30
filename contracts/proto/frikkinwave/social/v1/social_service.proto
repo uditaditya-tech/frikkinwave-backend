@@ -44,6 +44,7 @@ message Post {
   string caption = 3;
   repeated PostImage images = 4;
   google.protobuf.Timestamp published_at = 5;
+  google.protobuf.Timestamp created_at = 6;
 }
 
 message PostImage {
@@ -52,6 +53,7 @@ message PostImage {
   repeated int32 widths = 2;
   int32 width = 3;
   int32 height = 4;
+  string id = 5;
 }
 
 message BatchGetEngagementRequest {
@@ -72,6 +74,8 @@ message Engagement {
   int32 comment_count = 2;
   bool liked_by_viewer = 3;
   bool followed_by_viewer = 4;
+  // Updated in batches, like like_count.
+  int64 follower_count = 5;
 }
 
 message BatchGetFollowerCountsRequest {

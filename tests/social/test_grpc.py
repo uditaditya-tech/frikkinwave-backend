@@ -40,6 +40,9 @@ async def test_what_feed_asks(world: World) -> None:
         found = (await social.BatchGetPosts(BatchGetPostsRequest(post_ids=ids))).posts
         assert [(p.id, p.caption, len(p.images)) for p in found] == [(post, "Hello", 2)]
         assert list(found[0].images[0].widths) == [320, 640]
+        assert uuid.UUID(found[0].images[0].id)
+        assert found[0].created_at.seconds <= found[0].published_at.seconds
+        assert found[0].created_at.seconds > 0
 
         about = [Target(type=POST, id=post), Target(type=PROFILE, id=author.id)]
         engaged = await social.BatchGetEngagement(
@@ -47,7 +50,7 @@ async def test_what_feed_asks(world: World) -> None:
         )
         first, second = engaged.results
         assert (first.like_count, first.comment_count, first.liked_by_viewer) == (5, 1, True)
-        assert second.followed_by_viewer
+        assert (second.followed_by_viewer, second.follower_count) == (True, 5)
         nobody = await social.BatchGetEngagement(BatchGetEngagementRequest(targets=about))
         assert not nobody.results[0].liked_by_viewer
 

@@ -23,6 +23,8 @@ dependencies = [
 [project.optional-dependencies]
 # For services that hand out upload links, and media-worker.
 storage = ["boto3"]
+# For services that use Redis.
+cache = ["redis"]
 
 [tool.uv.sources]
 frikkinwave-contracts = { workspace = true }

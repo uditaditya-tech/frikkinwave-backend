@@ -2,7 +2,7 @@
 
 **Current step:** 7, Feed (see Build order in `PLAN.md`)
 
-**Next action:** build opening feeds (`feed-api`) on top of the pull request that fills them. One real Google sign-in is still untested.
+**Next action:** review and merge the two pull requests of step 7, first the one that fills feeds. Then propose step 8, Notification and Chat. One real Google sign-in is still untested.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
@@ -33,8 +33,8 @@
 
 ## Step 7 checklist
 - [x] Filling feeds: items from every event, copying in batches, follows, removals
-- [ ] Opening feeds: ranking, nearby, scrolling, outages
-- [ ] The follower limits 0, 10,000 and unlimited, measured
+- [x] Opening feeds: ranking, nearby, scrolling, outages
+- [x] The follower limits 0, 10,000 and unlimited, measured. See `MEASUREMENTS.md`.
 
 ## Decisions made since the plan
 All 2026-12-30:
@@ -81,6 +81,9 @@ All 2026-12-30:
 - **Opportunity keeps its own copy of blocks and unavailable profiles,** as Social does (decisions 0023 and 0024).
 - **What the feed shows:** a reminder replaces its concert's item, and nothing appears that was not shared. See decision 0026.
 - **`feed-fanout` also turns events into feed items,** so `feed-api` only reads.
+- **How a feed is opened:** newest first with a head start for the reader's country, and limits on news and nearby items. See decision 0027.
+- **Three fields added to Social's gRPC answers** (an image's ID, a post's creation time, a follower count), because `feed.yaml` promises them.
+- **`redis` is the Python client for Redis,** used through `Cache` in `libs/service`.
 - **Build order unchanged.**
 
 ## Known gaps

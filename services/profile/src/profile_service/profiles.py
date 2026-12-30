@@ -15,7 +15,7 @@ from frikkinwave.events.v1.profile_pb2 import (
 )
 from frikkinwave_service.database import Connection, fetch_all, fetch_one
 from frikkinwave_service.http import Problem, invalid
-from frikkinwave_service.storage import public_url
+from frikkinwave_service.links import public_url
 
 from profile_service import access, avatars
 from profile_service.events import publish, publish_new, snapshot

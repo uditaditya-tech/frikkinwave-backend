@@ -384,8 +384,9 @@ name = "feed-service"
 version = "0.0.0"
 source = { editable = "services/feed" }
 dependencies = [
+    { name = "fastapi" },
     { name = "frikkinwave-contracts" },
-    { name = "frikkinwave-service" },
+    { name = "frikkinwave-service", extra = ["cache"] },
     { name = "grpcio" },
     { name = "protobuf" },
     { name = "psycopg" },
@@ -393,8 +394,9 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "fastapi" },
     { name = "frikkinwave-contracts", editable = "libs/contracts" },
-    { name = "frikkinwave-service", editable = "libs/service" },
+    { name = "frikkinwave-service", extras = ["cache"], editable = "libs/service" },
     { name = "grpcio" },
     { name = "protobuf" },
     { name = "psycopg" },
@@ -510,6 +512,9 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+cache = [
+    { name = "redis" },
+]
 storage = [
     { name = "boto3" },
 ]
@@ -529,10 +534,11 @@ requires-dist = [
     { name = "protobuf" },
     { name = "psycopg", extras = ["binary", "pool"] },
     { name = "pyjwt" },
+    { name = "redis", marker = "extra == 'cache'" },
     { name = "sqlalchemy" },
     { name = "uvicorn" },
 ]
-provides-extras = ["storage"]
+provides-extras = ["storage", "cache"]
 
 [[package]]
 name = "googleapis-common-protos"

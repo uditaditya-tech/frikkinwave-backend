@@ -72,7 +72,7 @@ class SocialService(SocialServiceServicer):
         async with self._database.replica() as conn:
             rows = await fetch_all(
                 conn,
-                """SELECT id, author_profile_id, caption, published_at FROM posts p
+                """SELECT id, author_profile_id, caption, created_at, published_at FROM posts p
                    WHERE id = ANY(%(ids)s) AND status = 'published' AND deleted_at IS NULL
                      AND NOT EXISTS (SELECT 1 FROM unavailable_profiles
                                      WHERE profile_id = p.author_profile_id)""",
@@ -87,6 +87,7 @@ class SocialService(SocialServiceServicer):
                 caption=row["caption"],
                 images=[
                     PostImage(
+                        id=str(image["id"]),
                         key=image["image_key"],
                         widths=image["widths"],
                         width=image["width"],
@@ -95,6 +96,7 @@ class SocialService(SocialServiceServicer):
                     for image in images[row["id"]]
                 ],
             )
+            post.created_at.FromDatetime(row["created_at"])
             post.published_at.FromDatetime(row["published_at"])
             answer.posts.append(post)
         return answer
@@ -115,6 +117,7 @@ class SocialService(SocialServiceServicer):
                     comment_count=row["comments"],
                     liked_by_viewer=row["liked"],
                     followed_by_viewer=row["followed"],
+                    follower_count=row["followers"],
                 )
                 for row in rows
             ]

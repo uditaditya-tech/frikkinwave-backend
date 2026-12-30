@@ -83,7 +83,14 @@ class FakeSocial(SocialServiceServicer):
         )
 
     def _engagement(self, viewer: str, targets: Iterable[Target]) -> list[Engagement]:
-        return [Engagement(followed_by_viewer=viewer in self.followers[t.id]) for t in targets]
+        return [
+            Engagement(
+                like_count=3,
+                followed_by_viewer=viewer in self.followers[t.id],
+                follower_count=len(self.followers[t.id]),
+            )
+            for t in targets
+        ]
 
     async def ListFollowers(  # noqa: N802
         self, request: ListFollowersRequest, context: Any

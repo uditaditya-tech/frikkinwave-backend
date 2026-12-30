@@ -428,9 +428,11 @@ def test_an_audition_ends_in_band_membership() -> None:
         assert time.monotonic() < deadline, "Profile never made the invite"
         time.sleep(0.2)
     (invite,) = items
-    send(drummer, f"{requests}/{invite['id']}/accept", {"share_to_feed": False}, acting=me)
+    send(drummer, f"{requests}/{invite['id']}/accept", {"share_to_feed": True}, acting=me)
     members = send(drummer, f"http://127.0.0.1:18002/v1/bands/{band}/members")["items"]
     assert me in str(members)
+    joined = open_feed(drummer, me, "member_joined", band)
+    assert joined["member_joined"]["musician"]["id"] == me
 
     # Nothing about the file or the message reached the logs.
     read_logs = "docker compose logs --since 5m opportunity media-worker profile"
@@ -445,13 +447,28 @@ def test_an_audition_ends_in_band_membership() -> None:
         assert private not in logs
 
 
-def test_a_shared_audition_is_copied_to_a_follower() -> None:
-    """Opportunity, Social, Profile, Kafka and feed-fanout together."""
+def open_feed(user: dict[str, str], profile: str, wanted: str, actor: str) -> dict[str, Any]:
+    """Opens the feed until this item is in it, because of a follow or as one's own."""
+    deadline = time.monotonic() + 30
+    while True:
+        page = send(user, "http://127.0.0.1:18006/v1/feed", acting=profile)
+        for item in page["items"]:
+            if (item["type"], item["reason"]) != (wanted, "following"):
+                continue
+            if item["actor"]["id"] == actor:
+                assert page["partial"] is False
+                found: dict[str, Any] = item
+                return found
+        assert time.monotonic() < deadline, f"{wanted} never reached the feed"
+        time.sleep(0.2)
+
+
+def test_a_shared_audition_reaches_a_follower() -> None:
+    """Opportunity, Social, Profile, Kafka, Redis and both parts of Feed together."""
     leader, fan = make_fake_user(), make_fake_user()
     make_profile(leader)
     band, me = make_profile(leader, "band")["id"], make_profile(fan)["id"]
-    follow = f"http://127.0.0.1:18003/v1/follows/profile/{band}"
-    send(fan, follow, method="PUT", acting=me)
+    send(fan, f"http://127.0.0.1:18003/v1/follows/profile/{band}", method="PUT", acting=me)
     body = {
         "client_request_id": str(uuid.uuid4()),
         "type": "audition",
@@ -460,16 +477,5 @@ def test_a_shared_audition_is_copied_to_a_follower() -> None:
         "share_to_feed": True,
     }
     post = send(leader, "http://127.0.0.1:18005/v1/opportunities", body, acting=band)["id"]
-    deadline = time.monotonic() + 30
-    found = None
-    while found is None:
-        assert time.monotonic() < deadline, "the audition never reached the feed"
-        time.sleep(0.2)
-        with connect("feed", 16433, "feed") as conn:
-            found = conn.execute(
-                """SELECT i.type, i.city_key FROM feed_entries e
-                   JOIN feed_items i ON i.id = e.feed_item_id
-                   WHERE e.owner_profile_id = %s AND i.subject_id = %s""",
-                (me, post),
-            ).fetchone()
-    assert found == ("audition", "noida")
+    item = open_feed(fan, me, "audition", band)
+    assert item["audition"]["opportunity_id"] == post

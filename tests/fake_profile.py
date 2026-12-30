@@ -43,9 +43,10 @@ class FakeProfile(ProfileServiceServicer):
                     display_name="Rude",
                     avatar_key="avatars/a",
                     location=self.places.get(wanted),
+                    genre_ids=self.genres.get(wanted),
                 )
                 for wanted in request.profile_ids
-                if wanted in self.owners
+                if wanted in self.owners and wanted not in self.hidden
             ]
         )
 
@@ -69,6 +70,8 @@ class FakeProfile(ProfileServiceServicer):
         self.types: dict[str, ProfileType.ValueType] = {}  # musician, if not said
         self.statuses: dict[str, ProfileStatus.ValueType] = {}
         self.places: dict[str, PublicLocation] = {}
+        self.genres: dict[str, list[str]] = {}
+        self.hidden: set[str] = set()  # left out, as Profile does
         self.blocked: set[frozenset[str]] = set()
         self.is_down = False
         self.stale_allowed = False

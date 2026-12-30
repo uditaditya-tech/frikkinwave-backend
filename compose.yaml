@@ -102,6 +102,13 @@ x-feed: &feed
     # Up to this many followers, an item is copied to each. 0 copies nothing, unlimited
     # copies everything (decision 0010).
     FOLLOWER_LIMIT: ${FOLLOWER_LIMIT:-10000}
+    # Empty turns the cache off, to see what it is worth.
+    CACHE_URL: ${FEED_CACHE_URL-redis://redis-cache:6379/0}
+    COUNTRY_BOOST_HOURS: ${COUNTRY_BOOST_HOURS:-12}
+    TOKEN_ISSUER: frikkinwave-local
+    TOKEN_AUDIENCE: frikkinwave
+    AUTH_KEYS_URL: http://auth:8000/.well-known/jwks.json
+    MEDIA_URL: ${R2_PUBLIC_URL:-}
 
 x-health: &health
   interval: 3s
@@ -412,6 +419,15 @@ services:
       feed-migrate: { condition: service_completed_successfully }
       pgbouncer-activity: { condition: service_healthy }
       kafka: { condition: service_healthy }
+
+  feed-api:
+    <<: [*feed, *service]
+    command: ["serve"]
+    ports: ["127.0.0.1:18006:8000"]
+    depends_on:
+      feed-migrate: { condition: service_completed_successfully }
+      pgbouncer-activity: { condition: service_healthy }
+      redis-cache: { condition: service_healthy }
 
   outbox-relay-feed:
     <<: *service

@@ -3,7 +3,7 @@ name = "feed-service"
 version = "0.0.0"
 description = "One ranked feed for each profile"
 requires-python = ">=3.13,<3.14"
-dependencies = ["frikkinwave-contracts", "frikkinwave-service", "grpcio", "protobuf", "psycopg"]
+dependencies = ["fastapi", "frikkinwave-contracts", "frikkinwave-service[cache]", "grpcio", "protobuf", "psycopg"]
 
 [tool.uv.sources]
 frikkinwave-contracts = { workspace = true }
