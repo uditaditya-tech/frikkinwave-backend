@@ -39,7 +39,7 @@ class Problem(Exception):
         self.headers = headers
 
 
-def _answer(
+def problem_response(
     status: int,
     code: str,
     title: str,
@@ -57,7 +57,7 @@ def _answer(
 
 def _problem(_: Request, error: Exception) -> JSONResponse:
     assert isinstance(error, Problem)  # noqa: S101 - registered for this type only
-    return _answer(error.status, error.code, error.title, headers=error.headers)
+    return problem_response(error.status, error.code, error.title, headers=error.headers)
 
 
 def _invalid(_: Request, error: Exception) -> JSONResponse:
@@ -67,14 +67,16 @@ def _invalid(_: Request, error: Exception) -> JSONResponse:
         {"field": ".".join(str(part) for part in item["loc"][1:]), "message": item["msg"]}
         for item in error.errors()
     ]
-    return _answer(400, "invalid", "Some fields are not valid", errors=errors)
+    return problem_response(400, "invalid", "Some fields are not valid", errors=errors)
 
 
 def _framework(_: Request, error: Exception) -> JSONResponse:
     assert isinstance(error, HTTPException)  # noqa: S101
     code = {404: "not_found", 405: "method_not_allowed"}.get(error.status_code, "refused")
     headers = dict(error.headers) if error.headers else None
-    return _answer(error.status_code, code, "This request cannot be handled", headers=headers)
+    return problem_response(
+        error.status_code, code, "This request cannot be handled", headers=headers
+    )
 
 
 class _Observe:
@@ -117,9 +119,11 @@ class _Observe:
     def _failed(error: Exception) -> JSONResponse:
         if is_outage(error):
             log.warning("Something this request needs is down", error)
-            return _answer(503, "try_again", "Try again soon", headers={"Retry-After": "1"})
+            return problem_response(
+                503, "try_again", "Try again soon", headers={"Retry-After": "1"}
+            )
         log.error("A request failed", error)
-        return _answer(500, "internal", "Something went wrong")
+        return problem_response(500, "internal", "Something went wrong")
 
     @staticmethod
     def _route(scope: MutableMapping[str, Any]) -> str:

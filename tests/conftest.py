@@ -14,6 +14,12 @@ from testcontainers.community.postgres import PostgresContainer
 
 ROOT = Path(__file__).parent.parent
 CONTRACTS = ROOT / "contracts"
+# A table design moves here from contracts/tables when its service is built, where it
+# is the first migration. So there is only ever one copy.
+TABLES = {
+    "_shared.sql": ROOT / "libs/service/src/frikkinwave_service/event_tables_v1.sql",
+    "auth.sql": ROOT / "services/auth/src/auth_service/migrations/versions/v0001_tables.sql",
+}
 
 type Conn = psycopg.Connection
 
@@ -31,7 +37,7 @@ class Database:
 
     def load(self, *names: str) -> None:
         for name in names:
-            self.conn.execute((CONTRACTS / "tables" / name).read_text())
+            self.conn.execute(TABLES.get(name, CONTRACTS / "tables" / name).read_text())
 
     def run(self, query: LiteralString, *args: object) -> None:
         self.conn.execute(query, args)

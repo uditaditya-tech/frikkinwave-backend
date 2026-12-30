@@ -7,7 +7,7 @@ BASE  ?= refs/heads/main
 DOCKER_RUN := docker run --rm -v "$(CURDIR)":/repo:ro -w /repo
 
 .DEFAULT_GOAL := help
-.PHONY: help generate up down reset check lint contracts scan test test-stack format
+.PHONY: help generate images image up down reset check lint contracts scan test test-stack format
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /|/' | column -t -s '|'
@@ -15,10 +15,21 @@ help: ## List the commands
 generate: ## Turn the protobuf files into Python code
 	@uv run scripts/generate_contracts.py
 
-up: ## Start all local infrastructure and create the Kafka topics
+images: generate ## Build the image of every service
 	@uv run scripts/dev_env.py
-	docker compose up -d --wait
+	docker compose build
+
+image: generate ## Build and scan one image: make image SERVICE=auth
+	docker build --build-arg SERVICE=$(SERVICE) --tag frikkinwave/$(SERVICE) .
+	docker save frikkinwave/$(SERVICE) | docker run --rm -i -v frikkinwave-trivy:/root/.cache \
+		--entrypoint sh $(TRIVY) -c 'cat > /tmp/image.tar && trivy image --quiet --exit-code 1 \
+		--severity HIGH,CRITICAL --ignore-unfixed --input /tmp/image.tar'
+
+# Topics first: a consumer that starts without its topic takes minutes to notice it.
+up: images ## Start the infrastructure and every finished service
+	docker compose up -d --wait kafka
 	@uv run scripts/create_topics.py
+	docker compose up -d --wait
 
 down: ## Stop it, keeping the data
 	docker compose down

@@ -192,6 +192,7 @@ class Reply:
     status: int
     headers: dict[str, str]
     text: str
+    set_cookies: tuple[str, ...] = ()
 
     @property
     def code(self) -> object:
@@ -214,7 +215,8 @@ async def ask(
             connection.request(method, path, body, headers or {})
             answer = connection.getresponse()
             named = {name.lower(): value for name, value in answer.getheaders()}
-            return Reply(answer.status, named, answer.read().decode())
+            cookies = tuple(v for k, v in answer.getheaders() if k.lower() == "set-cookie")
+            return Reply(answer.status, named, answer.read().decode(), cookies)
         finally:
             connection.close()
 

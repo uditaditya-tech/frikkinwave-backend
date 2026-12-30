@@ -21,3 +21,6 @@ topics:
   notify.push:         { partitions: 6, retention_hours: 24 }
   media.uploads:       { partitions: 6, retention_hours: 72 }
   search.reindex:      { partitions: 6, retention_hours: 24 }
+
+  # Dead letters. Kept longer than their topic, so there is time to look at them.
+  moderation.events.auth.dlq: { partitions: 1, retention_hours: 312 }

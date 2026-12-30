@@ -4,6 +4,7 @@ version = "0.0.0"
 description = "Technical code every service uses. No business rules and no database models"
 requires-python = ">=3.13,<3.14"
 dependencies = [
+    "alembic",
     "confluent-kafka",
     "cryptography",
     "fastapi",
@@ -15,6 +16,7 @@ dependencies = [
     "protobuf",
     "psycopg[binary,pool]",
     "pyjwt",
+    "sqlalchemy",
     "uvicorn",
 ]
 

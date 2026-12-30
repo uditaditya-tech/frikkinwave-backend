@@ -40,9 +40,13 @@ class User:
         """
         if not header:
             return False
-        digest = hashlib.sha256(header.encode()).digest()
-        found = urlsafe_b64encode(digest).rstrip(b"=").decode()
-        return hmac.compare_digest(found.encode(), self.csrf_hash.encode())
+        return hmac.compare_digest(csrf_claim(header).encode(), self.csrf_hash.encode())
+
+
+def csrf_claim(csrf_token: str) -> str:
+    """The csrf claim for a csrf_token cookie. Auth writes it, everyone checks it."""
+    digest = hashlib.sha256(csrf_token.encode()).digest()
+    return urlsafe_b64encode(digest).rstrip(b"=").decode()
 
 
 def fetch(url: str) -> bytes:
@@ -53,20 +57,18 @@ def fetch(url: str) -> bytes:
         return content
 
 
-class TokenVerifier:
+class KeySet:
+    """Public keys fetched from an address, cached, and replaced when they change."""
+
     def __init__(
         self,
+        url: str,
         *,
-        issuer: str,
-        audience: str,
-        keys_url: str,
         refresh_after: float = 600,
         at_most_every: float = 30,
         fetch: Callable[[str], bytes] = fetch,
     ) -> None:
-        self._issuer = issuer
-        self._audience = audience
-        self._keys_url = keys_url
+        self._url = url
         self._refresh_after = refresh_after
         self._at_most_every = at_most_every
         self._fetch = fetch
@@ -74,12 +76,45 @@ class TokenVerifier:
         self._loaded_at = self._tried_at = float("-inf")
         self._loading = asyncio.Lock()
 
-    async def verify(self, token: str) -> User:
+    async def key_for(self, token: str) -> jwt.PyJWK:
         try:
             key_id = jwt.get_unverified_header(token).get("kid")
         except jwt.InvalidTokenError as error:
             raise InvalidToken from error
-        key = await self._key(key_id)
+        known = isinstance(key_id, str) and key_id in self._keys
+        if not known or monotonic() - self._loaded_at > self._refresh_after:
+            await self._refresh()
+        if not self._keys:
+            raise Unavailable  # never answered, so nobody can be checked
+        if not isinstance(key_id, str) or key_id not in self._keys:
+            raise InvalidToken
+        return self._keys[key_id]
+
+    async def _refresh(self) -> None:
+        """Rate limited, or made-up key IDs would become requests to the other side."""
+        async with self._loading:
+            if monotonic() - self._tried_at < self._at_most_every:
+                return
+            self._tried_at = monotonic()
+            try:
+                found = json.loads(await asyncio.to_thread(self._fetch, self._url))
+                keys = {str(key["kid"]): jwt.PyJWK(key) for key in found["keys"]}
+            except Exception as error:
+                log.warning("Could not fetch signing keys", error)
+                return
+            if keys:
+                self._keys = keys
+                self._loaded_at = monotonic()
+
+
+class TokenVerifier:
+    def __init__(self, keys: KeySet, *, issuer: str, audience: str) -> None:
+        self._keys = keys
+        self._issuer = issuer
+        self._audience = audience
+
+    async def verify(self, token: str) -> User:
+        key = await self._keys.key_for(token)
         try:
             claims = jwt.decode(
                 token,
@@ -94,29 +129,3 @@ class TokenVerifier:
             return User(uuid.UUID(claims["sub"]), uuid.UUID(claims["sid"]), str(claims["csrf"]))
         except (jwt.InvalidTokenError, ValueError, AttributeError) as error:
             raise InvalidToken from error
-
-    async def _key(self, key_id: object) -> jwt.PyJWK:
-        known = isinstance(key_id, str) and key_id in self._keys
-        if not known or monotonic() - self._loaded_at > self._refresh_after:
-            await self._refresh()
-        if not self._keys:
-            raise Unavailable  # Auth has never answered, so nobody can be checked
-        if not isinstance(key_id, str) or key_id not in self._keys:
-            raise InvalidToken
-        return self._keys[key_id]
-
-    async def _refresh(self) -> None:
-        """Rate limited, or made-up key IDs would become requests to Auth."""
-        async with self._loading:
-            if monotonic() - self._tried_at < self._at_most_every:
-                return
-            self._tried_at = monotonic()
-            try:
-                found = json.loads(await asyncio.to_thread(self._fetch, self._keys_url))
-                keys = {str(key["kid"]): jwt.PyJWK(key) for key in found["keys"]}
-            except Exception as error:
-                log.warning("Could not fetch Auth's keys", error)
-                return
-            if keys:
-                self._keys = keys
-                self._loaded_at = monotonic()

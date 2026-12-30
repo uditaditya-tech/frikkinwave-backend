@@ -11,6 +11,7 @@ docs/private/
 .env
 .env.*
 !.env.example
+.secrets/
 *.pem
 *.key
 *service-account*.json

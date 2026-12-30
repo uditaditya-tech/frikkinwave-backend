@@ -3,7 +3,7 @@
 Column-level designs agreed during planning. They are the starting point for step 1, not finished migrations. IDs are UUIDs unless noted. References across services are plain IDs, not foreign keys.
 
 ## Auth
-The final design is `contracts/tables/auth.sql`, which replaces this listing.
+The final design is `services/auth/src/auth_service/migrations/versions/v0001_tables.sql`, which replaces this listing.
 ```sql
 users       (id PK, email, created_at)
 identities  (provider, provider_user_id, user_id FK, PRIMARY KEY (provider, provider_user_id))

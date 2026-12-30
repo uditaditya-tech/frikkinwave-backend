@@ -1,0 +1,7 @@
+# Only what an image needs, so that no secret or note can end up in one.
+*
+!pyproject.toml
+!uv.lock
+!libs
+!services
+**/__pycache__

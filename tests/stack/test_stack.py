@@ -1,6 +1,11 @@
 """Checks the running Compose setup. Start it first with `make up`."""
 
 import asyncio
+import json
+import random
+import subprocess
+import time
+import urllib.request
 import uuid
 from pathlib import Path
 
@@ -8,6 +13,7 @@ import psycopg
 import pytest
 import redis
 import yaml
+from confluent_kafka import Consumer
 from confluent_kafka.admin import AdminClient
 from frikkinwave_service.database import Database
 from qdrant_client import QdrantClient
@@ -102,3 +108,39 @@ def test_shared_library_works_through_pgbouncer() -> None:
                     await conn.execute("CREATE TABLE refused (id int)")
 
     asyncio.run(main())
+
+
+def test_auth_works_from_its_image_to_kafka() -> None:
+    """A fake user is made inside the image, signs in, and is announced."""
+    command = "docker compose exec -T auth service fake-users --count 1 --output /dev/stdout"
+    made = subprocess.run(  # noqa: S603 - fixed words and a number
+        [*command.split(), "--first", str(random.randrange(10**12))],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    user = json.loads(made.stdout.splitlines()[0])
+    request = urllib.request.Request(
+        "http://127.0.0.1:18001/v1/me", headers={"Cookie": f"access_token={user['access_token']}"}
+    )
+    with urllib.request.urlopen(request, timeout=10) as answer:  # noqa: S310
+        assert json.load(answer)["id"] == user["user_id"]
+
+    reader = Consumer(
+        {
+            "bootstrap.servers": "127.0.0.1:19092",
+            "group.id": uuid.uuid4().hex,
+            "auto.offset.reset": "earliest",
+        }
+    )
+    try:
+        reader.subscribe(["auth.events"])
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            message = reader.poll(1)
+            if message and message.key() == user["user_id"].encode():
+                return
+        pytest.fail("auth.events never carried the new user")
+    finally:
+        reader.close()

@@ -16,7 +16,7 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fastapi import FastAPI
 from frikkinwave_service.errors import Unavailable
 from frikkinwave_service.http import HttpServer
-from frikkinwave_service.tokens import InvalidToken, TokenVerifier, fetch
+from frikkinwave_service.tokens import InvalidToken, KeySet, TokenVerifier, fetch
 from jwt.algorithms import ECAlgorithm
 
 from tests.service.conftest import free_port
@@ -79,14 +79,13 @@ class Auth:
 
 
 def verifier(auth: Auth, *, refresh_after: float = 600, at_most_every: float = 30) -> TokenVerifier:
-    return TokenVerifier(
-        issuer="auth",
-        audience="api",
-        keys_url="http://auth/.well-known/jwks.json",
+    keys = KeySet(
+        "http://auth/.well-known/jwks.json",
         fetch=auth.fetch,
         refresh_after=refresh_after,
         at_most_every=at_most_every,
     )
+    return TokenVerifier(keys, issuer="auth", audience="api")
 
 
 async def test_a_valid_token_names_the_user_and_asks_auth_once() -> None:
@@ -162,7 +161,7 @@ async def test_keys_are_fetched_over_the_network() -> None:
     server = HttpServer(app, port=port, host="127.0.0.1")
     running = asyncio.create_task(server.run(stop))
     await server.started.wait()
-    check = TokenVerifier(issuer="auth", audience="api", keys_url=f"http://127.0.0.1:{port}/keys")
+    check = TokenVerifier(KeySet(f"http://127.0.0.1:{port}/keys"), issuer="auth", audience="api")
     assert (await check.verify(token())).id == USER
     stop.set()
     await running

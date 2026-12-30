@@ -4,6 +4,34 @@
 
 name: frikkinwave
 
+x-service: &service
+  mem_limit: 256m
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:9000/readyz')"]
+    interval: 3s
+    timeout: 3s
+    retries: 40
+
+# Straight to Postgres for migrations, through PgBouncer for everything else.
+x-auth: &auth
+  image: frikkinwave/auth
+  build: { context: ., args: { SERVICE: auth } }
+  environment: &auth-environment
+    DATABASE_URL: postgresql://auth:${AUTH_DB_PASSWORD:?run make up}@pgbouncer-core:6432/auth
+    KAFKA_BOOTSTRAP: kafka:9092
+    TOKEN_ISSUER: frikkinwave-local
+    TOKEN_AUDIENCE: frikkinwave
+    SIGNING_KEYS_FILE: /run/keys/signing-keys.json
+    FLOW_KEY: ${AUTH_FLOW_KEY:?run make up}
+    PUBLIC_URL: http://localhost:18001
+    WEB_URL: ${WEB_URL:-http://localhost:3000}
+    GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  volumes: ["./.secrets/signing-keys.json:/run/keys/signing-keys.json:ro"]
+
 x-health: &health
   interval: 3s
   timeout: 3s
@@ -144,6 +172,37 @@ services:
       # The image has no curl.
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/6333 && printf 'GET /readyz HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
       <<: *health
+
+  auth-migrate:
+    <<: [*auth, *service]
+    command: ["migrate"]
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://auth:${AUTH_DB_PASSWORD:?run make up}@postgres-core:5432/auth
+    healthcheck: { disable: true }
+    depends_on:
+      postgres-core: { condition: service_healthy }
+
+  auth:
+    <<: [*auth, *service]
+    command: ["serve"]
+    ports: ["127.0.0.1:18001:8000"]
+    depends_on:
+      auth-migrate: { condition: service_completed_successfully }
+      pgbouncer-core: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  outbox-relay-auth:
+    <<: *service
+    image: frikkinwave/outbox-relay
+    build: { context: ., args: { SERVICE: outbox-relay } }
+    environment:
+      SERVICE_NAME: auth
+      DATABASE_URL: postgresql://auth:${AUTH_DB_PASSWORD:?run make up}@pgbouncer-core:6432/auth
+      KAFKA_BOOTSTRAP: kafka:9092
+    depends_on:
+      auth-migrate: { condition: service_completed_successfully }
+      pgbouncer-core: { condition: service_healthy }
+      kafka: { condition: service_healthy }
 
 volumes:
   postgres-core:

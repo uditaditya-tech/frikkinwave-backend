@@ -97,7 +97,7 @@ paths:
           description: >
             To return_to with the session cookies set, or to /sign-in?error=code
             without them. Codes: cancelled, flow_expired, google_failed,
-            email_unverified, account_banned, account_deleting.
+            email_unverified, account_banned, account_deleting, try_again.
           headers:
             Location: { schema: { type: string } }
             Set-Cookie: { schema: { type: string }, description: 'access_token, refresh_token and csrf_token; clears oauth_flow' }

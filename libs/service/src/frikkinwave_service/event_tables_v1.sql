@@ -1,5 +1,8 @@
--- Tables repeated in each service's own database. They are never shared
--- between services; only the design is.
+-- Each service's first migration creates these in its own database. They are never
+-- shared between services; only the design is.
+--
+-- Never edit this file, because databases already hold it. A change is a new file
+-- and a new migration in every service.
 
 -- In every service that publishes events.
 -- Written in the same transaction as the change it announces.

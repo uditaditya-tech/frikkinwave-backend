@@ -134,7 +134,14 @@ def test_topics_match_the_ones_named_in_protobuf_files() -> None:
         for line in re.findall(r"^// Topics?: (.+)$", path.read_text(), re.MULTILINE)
         for topic in re.findall(r"[a-z]+\.[a-z-]+", line)
     }
-    assert named == set(yaml.safe_load((CONTRACTS / "kafka/topics.yaml").read_text())["topics"])
+    topics = yaml.safe_load((CONTRACTS / "kafka/topics.yaml").read_text())["topics"]
+    letters = {topic for topic in topics if topic.endswith(".dlq")}
+    assert named == set(topics) - letters
+    for letter in letters:
+        source, _consumer, _ = letter.rsplit(".", 2)
+        assert topics[letter]["retention_hours"] > topics[source]["retention_hours"]
+    # An older event could take effect twice (decision 0019).
+    assert max(topic["retention_hours"] for topic in topics.values()) < 14 * 24
 
 
 @pytest.mark.parametrize("name", ["instruments", "genres"])
