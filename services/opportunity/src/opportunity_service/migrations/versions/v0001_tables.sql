@@ -1,5 +1,4 @@
--- Opportunity service tables. Also uses outbox_events and processed_events from
--- _shared.sql. Profile IDs belong to Profile, so they are plain values.
+-- Opportunity service tables. Also uses outbox_events and processed_events. Profile IDs belong to Profile, so they are plain values.
 
 CREATE TABLE opportunities (
     id                uuid        PRIMARY KEY,
@@ -59,7 +58,8 @@ CREATE INDEX applications_by_applicant ON applications (applicant_id, created_at
 
 -- PDFs are uploaded and checked before applying, so an application never
 -- contains a file that later turns out to be broken. One PDF can be used in
--- several applications.
+-- several applications. Its row and file go when the last of them is withdrawn or
+-- cancelled, or when nothing has used it for a day.
 CREATE TABLE pdf_uploads (
     id         uuid        PRIMARY KEY,  -- the file ID used by media-worker
     owner_id   uuid        NOT NULL,     -- musician profile
@@ -73,7 +73,7 @@ CREATE TABLE pdf_uploads (
     CONSTRAINT approved_files_have_a_key CHECK ((status = 'approved') = (object_key IS NOT NULL))
 );
 
-CREATE INDEX pdf_uploads_by_owner ON pdf_uploads (owner_id);
+CREATE INDEX pdf_uploads_by_owner ON pdf_uploads (owner_id, created_at);
 
 CREATE TABLE application_attachments (
     id               uuid     PRIMARY KEY,
@@ -90,6 +90,9 @@ CREATE TABLE application_attachments (
         AND (kind = 'youtube') = (youtube_video_id IS NOT NULL)
     )
 );
+
+CREATE INDEX attachments_by_pdf ON application_attachments (pdf_upload_id)
+    WHERE pdf_upload_id IS NOT NULL;
 
 -- One musician asking another directly, without a jam post.
 CREATE TABLE jam_invites (
@@ -118,9 +121,28 @@ CREATE UNIQUE INDEX one_pending_jam_invite
 CREATE INDEX jam_invites_by_inviter ON jam_invites (inviter_id, created_at DESC, id DESC);
 CREATE INDEX jam_invites_by_invitee ON jam_invites (invitee_id, created_at DESC, id DESC);
 
+-- Profiles nobody may act as or deal with, from profile.events (decision 0024).
+-- hidden can be undone, so it changes nothing: things are only left out when shown.
+CREATE TABLE unavailable_profiles (
+    profile_id uuid        PRIMARY KEY,
+    status     text        NOT NULL CHECK (status IN ('hidden', 'inactive', 'deleted')),
+    version    bigint      NOT NULL,  -- ignore events older than this
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- A copy of Profile's blocks, so that an application or invite cannot slip past one
+-- (decision 0023).
+CREATE TABLE blocks (
+    blocker_profile_id uuid NOT NULL,
+    blocked_profile_id uuid NOT NULL,
+    PRIMARY KEY (blocker_profile_id, blocked_profile_id)
+);
+CREATE INDEX blocks_by_blocked ON blocks (blocked_profile_id);
+
 -- From profile.events:
 --   ProfileBlocked: cancel undecided applications and pending jam invites
 --     between the two.
---   Author hidden, deleted or inactive: close their opportunities.
---   Musician hidden or deleted: cancel their undecided applications and pending
---     jam invites. When deleted, also erase their messages, links and PDFs.
+--   Author deleted or inactive: close their opportunities, and cancel the
+--     applications they have not decided.
+--   Musician deleted: cancel their undecided applications and pending jam invites,
+--     and erase their messages, links and PDFs.

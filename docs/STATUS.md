@@ -2,7 +2,7 @@
 
 **Current step:** 6, Concert and Opportunity (see Build order in `PLAN.md`)
 
-**Next action:** build Opportunity on top of the Concert pull request, then review and merge both in order. One real Google sign-in is still untested.
+**Next action:** review and merge the Concert pull request, then the Opportunity one that builds on it. After that, plan step 7. One real Google sign-in is still untested.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
@@ -27,8 +27,8 @@
 
 ## Step 6 checklist
 - [x] Concert: line-ups, withdrawing, cancelling, `reminder-job`
-- [ ] Opportunity: auditions, jam posts, applications, PDFs, jam invites
-- [ ] Audition to band membership, through the whole running system
+- [x] Opportunity: auditions, jam posts, applications, PDFs, jam invites
+- [x] Audition to band membership, through the whole running system
 
 ## Decisions made since the plan
 All 2026-12-30:
@@ -71,11 +71,12 @@ All 2026-12-30:
 - **Hiding a profile cancels nothing,** because hiding can be undone. Only deletion, or a band without members, changes concerts and line-ups. See decision 0024.
 - **No reminder for a concert announced less than 24 hours before,** unless it is moved.
 - **Concerts start within five years,** so that a mistyped year is refused.
+- **PDFs for applications:** at most 20 uploads a day per musician. Unused ones go after a day, and a withdrawn application's go at once. See decision 0025.
+- **Opportunity keeps its own copy of blocks and unavailable profiles,** as Social does (decisions 0023 and 0024).
 - **Build order unchanged.**
 
 ## Known gaps
 - Dead letters can be read but not sent again. No tool does that yet.
-- Profile's reaction to audition results is tested with made-up events until Opportunity exists (step 6).
 
 ## Waiting for a decision
 - Nothing.

@@ -241,6 +241,9 @@ paths:
     post:
       operationId: startPdfUpload
       summary: Get a short-lived URL to upload a PDF before applying
+      description: >
+        At most 20 a day. A PDF that no application uses within a day is deleted,
+        and so is one whose only application was withdrawn or cancelled.
       parameters:
         - $ref: 'common.yaml#/components/parameters/CsrfToken'
         - $ref: 'common.yaml#/components/parameters/ActingProfile'
@@ -264,6 +267,7 @@ paths:
         '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
         '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
         '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '429': { $ref: 'common.yaml#/components/responses/TooManyRequests' }
         '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
 
   /v1/pdf-uploads/{upload_id}:

@@ -4,9 +4,10 @@ it to the same behaviour as the real R2.
 
 from collections.abc import Iterable
 from datetime import UTC, datetime
+from urllib.parse import quote
 
 from frikkinwave_service.errors import Unavailable
-from frikkinwave_service.storage import LINK_LIFE, Missing, Upload
+from frikkinwave_service.storage import DOWNLOAD_LIFE, LINK_LIFE, Download, Missing, Upload
 
 
 class MemoryStorage:
@@ -22,6 +23,10 @@ class MemoryStorage:
     def upload_link(self, key: str, content_type: str, size: int) -> Upload:
         url = f"https://storage.invalid/{key}?size={size}"
         return Upload(url, {"Content-Type": content_type}, datetime.now(UTC) + LINK_LIFE)
+
+    def download_link(self, key: str, file_name: str) -> Download:
+        url = f"https://storage.invalid/{key}?name={quote(file_name)}"
+        return Download(url, datetime.now(UTC) + DOWNLOAD_LIFE)
 
     async def read(self, key: str, at_most: int) -> bytes:
         self._knock()

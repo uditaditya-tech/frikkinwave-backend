@@ -79,6 +79,18 @@ x-concert: &concert
     AUTH_KEYS_URL: http://auth:8000/.well-known/jwks.json
     PROFILE_ADDRESS: dns:///profile:50051
 
+x-opportunity: &opportunity
+  image: frikkinwave/opportunity
+  build: { context: ., args: { SERVICE: opportunity } }
+  environment:
+    DATABASE_URL: postgresql://opportunity:${OPPORTUNITY_DB_PASSWORD:?run make up}@pgbouncer-core:6432/opportunity
+    KAFKA_BOOTSTRAP: kafka:9092
+    TOKEN_ISSUER: frikkinwave-local
+    TOKEN_AUDIENCE: frikkinwave
+    AUTH_KEYS_URL: http://auth:8000/.well-known/jwks.json
+    PROFILE_ADDRESS: dns:///profile:50051
+    <<: *storage
+
 x-health: &health
   interval: 3s
   timeout: 3s
@@ -343,6 +355,34 @@ services:
       DATABASE_URL: postgresql://concert:${CONCERT_DB_PASSWORD:?run make up}@pgbouncer-core:6432/concert
       KAFKA_BOOTSTRAP: kafka:9092
     depends_on: *concert-needs
+
+  opportunity-migrate:
+    <<: [*opportunity, *service]
+    command: ["migrate"]
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://opportunity:${OPPORTUNITY_DB_PASSWORD:?run make up}@postgres-core:5432/opportunity
+    healthcheck: { disable: true }
+    depends_on:
+      postgres-core: { condition: service_healthy }
+
+  opportunity:
+    <<: [*opportunity, *service]
+    command: ["serve"]
+    ports: ["127.0.0.1:18005:8000"]
+    depends_on: &opportunity-needs
+      opportunity-migrate: { condition: service_completed_successfully }
+      pgbouncer-core: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  outbox-relay-opportunity:
+    <<: *service
+    image: frikkinwave/outbox-relay
+    build: { context: ., args: { SERVICE: outbox-relay } }
+    environment:
+      SERVICE_NAME: opportunity
+      DATABASE_URL: postgresql://opportunity:${OPPORTUNITY_DB_PASSWORD:?run make up}@pgbouncer-core:6432/opportunity
+      KAFKA_BOOTSTRAP: kafka:9092
+    depends_on: *opportunity-needs
 
   media-worker:
     <<: *service

@@ -118,6 +118,6 @@ def test_bad_files_are_refused(data: bytes, declared: str) -> None:
 def test_pdfs() -> None:
     good = b"%PDF-1.7\n...\n%%EOF\n"
     check_pdf(good)
-    for bad in (b"", b"<html>%PDF-", b"%PDF-1.7 cut off", good + b"\0" * files.MOST_BYTES):
+    for bad in (b"", b"<html>%PDF-", b"%PDF-1.7 cut off", good + b"\0" * files.MOST_PDF_BYTES):
         with pytest.raises(Invalid):
             check_pdf(bad)

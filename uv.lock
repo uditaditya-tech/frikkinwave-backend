@@ -10,6 +10,7 @@ members = [
     "frikkinwave-contracts",
     "frikkinwave-service",
     "media-worker",
+    "opportunity-service",
     "outbox-relay",
     "profile-service",
     "social-service",
@@ -387,6 +388,7 @@ dependencies = [
     { name = "frikkinwave-contracts" },
     { name = "frikkinwave-service" },
     { name = "media-worker" },
+    { name = "opportunity-service" },
     { name = "outbox-relay" },
     { name = "profile-service" },
     { name = "social-service" },
@@ -420,6 +422,7 @@ requires-dist = [
     { name = "frikkinwave-contracts", editable = "libs/contracts" },
     { name = "frikkinwave-service", editable = "libs/service" },
     { name = "media-worker", editable = "services/media-worker" },
+    { name = "opportunity-service", editable = "services/opportunity" },
     { name = "outbox-relay", editable = "services/outbox-relay" },
     { name = "profile-service", editable = "services/profile" },
     { name = "social-service", editable = "services/social" },
@@ -997,6 +1000,27 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/c7/23/48b8eaade2d11e6e72631fa1c6fec657fb9599a31336e6e6b7585d08a7b7/opentelemetry_semantic_conventions-0.67b2.tar.gz", hash = "sha256:cdde2abfd9599c97a4bcf297a1554806e5b006f86e5213897ec6c14505bc4f90", size = 163098, upload-time = "2026-12-17T10:11:29.694Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/2b/49/509e73f2c0836283e7b10257b5d1bc700e932b0ed6cf260db4586509bc1d/opentelemetry_semantic_conventions-0.67b2-py3-none-any.whl", hash = "sha256:aae493a3c8c5947a905bc4ed4983b2a38d149f312e5cf43098bb697abcb3d8c5", size = 223063, upload-time = "2026-12-17T10:11:14.784Z" },
+]
+
+[[package]]
+name = "opportunity-service"
+version = "0.0.0"
+source = { editable = "services/opportunity" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "frikkinwave-contracts" },
+    { name = "frikkinwave-service", extra = ["storage"] },
+    { name = "grpcio" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi" },
+    { name = "frikkinwave-contracts", editable = "libs/contracts" },
+    { name = "frikkinwave-service", extras = ["storage"], editable = "libs/service" },
+    { name = "grpcio" },
+    { name = "pydantic" },
 ]
 
 [[package]]

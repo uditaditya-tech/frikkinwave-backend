@@ -125,6 +125,25 @@ async def test_public_files_open_and_private_ones_do_not(r2: R2) -> None:
     await r2.delete(images=[name], private=[f"{name}/raw"])
 
 
+async def test_a_download_link_saves_one_private_file(r2: R2) -> None:
+    key = f"test/{uuid.uuid4()}"
+    await upload(r2, key, b"%PDF-1.7")
+    link = r2.download_link(key, 'My "songs" \r\n गीत.pdf')
+
+    def fetch_headers() -> tuple[bytes, dict[str, str]]:
+        with urllib.request.urlopen(link.url, timeout=30) as answer:  # noqa: S310
+            return answer.read(), dict(answer.headers)
+
+    body, headers = await asyncio.to_thread(fetch_headers)
+    assert body == b"%PDF-1.7"
+    assert headers["Content-Type"] == "application/pdf"
+    assert headers["Content-Disposition"].startswith('attachment; filename="My _songs_')
+    assert "filename*=UTF-8''My%20%22songs%22" in headers["Content-Disposition"]
+    status, _, _ = await asyncio.to_thread(fetch, link.url.replace(key, f"{key}-other"))
+    assert status in {403, 404}
+    await r2.delete(private=[key])
+
+
 @pytest.mark.parametrize("down", ["unreachable", "wrong key"])
 async def test_an_outage_means_wait(down: str) -> None:
     if down == "unreachable":

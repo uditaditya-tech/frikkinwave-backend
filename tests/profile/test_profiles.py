@@ -8,10 +8,10 @@ import psycopg
 import pytest
 from frikkinwave_service.database import Database
 from frikkinwave_service.http import HttpServer
+from frikkinwave_service.links import youtube_video_id
 from frikkinwave_service.migrations import upgrade
 from profile_service import api
 from profile_service.__main__ import MIGRATIONS
-from profile_service.models import youtube_video_id
 
 from tests import conftest
 from tests.profile.conftest import CONTRACT, HOME, Person, World

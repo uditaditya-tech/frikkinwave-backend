@@ -1,10 +1,8 @@
 """What clients may send. The same rules as contracts/openapi/profile.yaml."""
 
-import re
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal, Self
-from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
 from frikkinwave_service.inputs import Input, storable
@@ -215,24 +213,3 @@ class AddVideo(Input):
     url: Annotated[str, StringConstraints(max_length=200)]
     title: Title
     share_to_feed: bool
-
-
-def youtube_video_id(url: str) -> str | None:
-    """Only the ID is kept, so no other address can ever be shown or opened."""
-    try:
-        parts = urlsplit(url.strip())
-        host = (parts.hostname or "").removeprefix("www.").removeprefix("m.")
-    except ValueError:
-        return None
-    if parts.scheme not in {"http", "https"}:
-        return None
-    path = parts.path.strip("/").split("/")
-    found = ""
-    if host == "youtu.be":
-        found = path[0]
-    elif host in {"youtube.com", "music.youtube.com", "youtube-nocookie.com"}:
-        if path == ["watch"]:
-            found = parse_qs(parts.query).get("v", [""])[0]
-        elif len(path) == 2 and path[0] in {"shorts", "live", "embed"}:
-            found = path[1]
-    return found if re.fullmatch(r"[A-Za-z0-9_-]{11}", found) else None

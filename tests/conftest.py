@@ -24,6 +24,8 @@ TABLES = {
     "social.sql": ROOT / "services/social/src/social_service/migrations/versions/v0001_tables.sql",
     "concert.sql": ROOT
     / "services/concert/src/concert_service/migrations/versions/v0001_tables.sql",
+    "opportunity.sql": ROOT
+    / "services/opportunity/src/opportunity_service/migrations/versions/v0001_tables.sql",
     "moderation.sql": ROOT
     / "services/social/src/social_service/migrations/versions/v0002_reporting.sql",
 }

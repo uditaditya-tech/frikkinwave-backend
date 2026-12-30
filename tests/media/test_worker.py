@@ -112,7 +112,10 @@ async def test_missing_and_broken_files_are_refused(setup: Setup) -> None:
 
 async def test_a_pdf_stays_private(setup: Setup) -> None:
     good, bad = job(PDF), job(PDF)
-    setup.storage.private[good.source_key] = b"%PDF-1.7 \n%%EOF"
+    # As large as the contract promises, which is more than an image may have.
+    body = b"%PDF-1.7 " + b"0" * (20 * 1024 * 1024 - 15) + b"\n%%EOF"
+    assert len(body) == 20 * 1024 * 1024
+    setup.storage.private[good.source_key] = body
     setup.storage.private[bad.source_key] = picture()
     for work in (good, bad):
         await setup.worker.upload(work)

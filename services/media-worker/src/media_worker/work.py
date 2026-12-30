@@ -52,9 +52,10 @@ class Worker:
 
     async def _judge(self, job: MediaUploadJob) -> MediaEvent:
         try:
-            data = await self._storage.read(job.source_key, files.MOST_BYTES)
             if job.purpose == MediaPurpose.MEDIA_PURPOSE_APPLICATION_PDF:
+                data = await self._storage.read(job.source_key, files.MOST_PDF_BYTES)
                 return await self._pdf(job, data)
+            data = await self._storage.read(job.source_key, files.MOST_BYTES)
             return await self._image(job, data)
         except (Missing, files.Invalid) as error:
             log.info("A file was refused", file_id=job.file_id, reason=type(error).__name__)

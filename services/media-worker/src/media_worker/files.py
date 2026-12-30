@@ -10,7 +10,8 @@ from dataclasses import dataclass
 
 from PIL import Image, ImageCms, ImageOps
 
-MOST_BYTES = 10 * 1024 * 1024  # the same limit as in contracts/openapi
+MOST_BYTES = 10 * 1024 * 1024  # the same limits as in contracts/openapi
+MOST_PDF_BYTES = 20 * 1024 * 1024
 # A small file can describe a gigantic picture that fills all memory.
 MOST_PIXELS = 50_000_000
 AVATAR_WIDTHS = [64, 256, 512]
@@ -108,5 +109,5 @@ def _saved(picture: Image.Image, kind: str, *, quality: int) -> bytes:
 def check_pdf(data: bytes) -> None:
     """That it is a whole PDF. It is only ever downloaded, never opened here."""
     whole = data.startswith(b"%PDF-") and b"%%EOF" in data[-2048:]
-    if not whole or len(data) > MOST_BYTES:
+    if not whole or len(data) > MOST_PDF_BYTES:
         raise Invalid

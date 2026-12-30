@@ -364,3 +364,82 @@ def test_a_concert_can_be_followed_and_gets_one_reminder() -> None:
 
     send(drummer, f"{concerts}/{concert}/withdraw", method="POST", acting=band)
     assert send(fan, f"{concerts}/{concert}")["performer_band_ids"] == []
+
+
+def test_an_audition_ends_in_band_membership() -> None:
+    """Opportunity, R2, media-worker, Kafka and Profile together."""
+    leader, drummer, stranger = make_fake_user(), make_fake_user(), make_fake_user()
+    make_profile(leader)
+    band = make_profile(leader, "band")["id"]
+    me, other = (make_profile(user)["id"] for user in (drummer, stranger))
+    v1 = "http://127.0.0.1:18005/v1"
+    body = {
+        "client_request_id": str(uuid.uuid4()),
+        "type": "audition",
+        "title": "Looking for a drummer",
+        "closes_at": in_hours(48),
+        "share_to_feed": False,
+    }
+    post = send(leader, f"{v1}/opportunities", body, acting=band)["id"]
+
+    page = io.BytesIO()
+    Image.new("RGB", (300, 400), "white").save(page, "PDF")
+    pdf = page.getvalue()
+    wanted = {"file_name": "My songs.pdf", "size_bytes": len(pdf)}
+    try:
+        link = send(drummer, f"{v1}/pdf-uploads", wanted, acting=me)
+    except urllib.error.HTTPError as error:
+        if error.code != 503:
+            raise
+        pytest.skip("R2 is not set up, so applying with a PDF was not tested")
+    upload = urllib.request.Request(  # noqa: S310
+        link["upload_url"], pdf, link["headers"], method="PUT"
+    )
+    with urllib.request.urlopen(upload, timeout=30) as answer:  # noqa: S310
+        assert answer.status == 200
+    mine = f"{v1}/pdf-uploads/{link['upload_id']}"
+    send(drummer, f"{mine}/complete", method="POST", acting=me)
+    deadline = time.monotonic() + 60
+    while send(drummer, mine, acting=me)["status"] != "approved":
+        assert time.monotonic() < deadline, "the PDF was never approved"
+        time.sleep(0.5)
+
+    attachments = [{"kind": "pdf", "upload_id": link["upload_id"]}]
+    sent = send(
+        drummer,
+        f"{v1}/opportunities/{post}/applications",
+        {"message": "I play drums", "attachments": attachments},
+        acting=me,
+    )
+    download = f"{v1}/attachments/{sent['attachments'][0]['id']}/download"
+    with pytest.raises(urllib.error.HTTPError, match="404"):
+        send(stranger, download, acting=other)
+    saved = urllib.request.Request(  # noqa: S310
+        send(leader, download, acting=band)["url"], headers={"User-Agent": "stack-test"}
+    )
+    with urllib.request.urlopen(saved, timeout=30) as answer:  # noqa: S310
+        assert answer.read() == pdf
+        assert answer.headers["Content-Disposition"].startswith("attachment")
+
+    send(leader, f"{v1}/applications/{sent['id']}/select", method="POST", acting=band)
+    requests = "http://127.0.0.1:18002/v1/membership-requests"
+    deadline = time.monotonic() + 30
+    while not (items := send(drummer, f"{requests}?box=incoming", acting=me)["items"]):
+        assert time.monotonic() < deadline, "Profile never made the invite"
+        time.sleep(0.2)
+    (invite,) = items
+    send(drummer, f"{requests}/{invite['id']}/accept", {"share_to_feed": False}, acting=me)
+    members = send(drummer, f"http://127.0.0.1:18002/v1/bands/{band}/members")["items"]
+    assert me in str(members)
+
+    # Nothing about the file or the message reached the logs.
+    read_logs = "docker compose logs --since 5m opportunity media-worker profile"
+    logs = subprocess.run(  # noqa: S603
+        read_logs.split(),
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    for private in ("My songs", "I play drums", "X-Amz-Signature", f"pdfs/{link['upload_id']}"):
+        assert private not in logs

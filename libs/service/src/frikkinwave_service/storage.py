@@ -10,6 +10,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
+from urllib.parse import quote
 
 import boto3
 from botocore.config import Config
@@ -20,6 +21,7 @@ from frikkinwave_service.logs import Log
 
 log = Log(__name__)
 LINK_LIFE = timedelta(minutes=10)
+DOWNLOAD_LIFE = timedelta(minutes=5)
 
 
 class Missing(Exception):
@@ -34,8 +36,17 @@ class Upload:
     expires_at: datetime
 
 
+@dataclass(frozen=True, slots=True)
+class Download:
+    """Whoever has the address can open the file, so it is never logged."""
+
+    url: str
+    expires_at: datetime
+
+
 class Storage(Protocol):
     def upload_link(self, key: str, content_type: str, size: int) -> Upload: ...
+    def download_link(self, key: str, file_name: str) -> Download: ...
     async def read(self, key: str, at_most: int) -> bytes: ...
     async def publish(self, key: str, body: bytes, content_type: str) -> None: ...
     async def keep(self, source: str, key: str) -> None: ...
@@ -102,6 +113,24 @@ class R2:
             ExpiresIn=int(LINK_LIFE.total_seconds()),
         )
         return Upload(url, {"Content-Type": content_type}, datetime.now(UTC) + LINK_LIFE)
+
+    def download_link(self, key: str, file_name: str) -> Download:
+        """For a private PDF. The browser saves it and never opens it on our site."""
+        plain = "".join(
+            c if c.isascii() and (c.isalnum() or c in " .-_") else "_" for c in file_name
+        )
+        saved_as = f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(file_name, safe='')}"
+        url = self._client.generate_presigned_url(
+            "get_object",
+            Params={
+                "Bucket": self._settings.private_bucket,
+                "Key": key,
+                "ResponseContentDisposition": saved_as,
+                "ResponseContentType": "application/pdf",
+            },
+            ExpiresIn=int(DOWNLOAD_LIFE.total_seconds()),
+        )
+        return Download(url, datetime.now(UTC) + DOWNLOAD_LIFE)
 
     async def read(self, key: str, at_most: int) -> bytes:
         """At most one byte more than asked for, which shows that it is too large."""
