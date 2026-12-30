@@ -65,7 +65,7 @@ CREATE TABLE moderation_actions (
 );
 
 -- One decision per case. Undoing is the only thing that may follow it.
-CREATE UNIQUE INDEX one_decision_per_case
+CREATE INDEX one_decision_per_case
     ON moderation_actions (case_id) WHERE undoes_action_id IS NULL;
 
 -- Reporting:

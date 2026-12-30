@@ -32,7 +32,7 @@ message UserBanLifted {
 }
 
 message ProfileHideDecided {
-  string profile_id = 1;
+  string profile_id = 2;
 }
 
 message ProfileHideLifted {

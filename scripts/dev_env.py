@@ -17,7 +17,7 @@ SERVICES = [
 NAMES = ["POSTGRES_PASSWORD", "PGBOUNCER_PASSWORD", *(f"{s.upper()}_DB_PASSWORD" for s in SERVICES)]
 
 
-def main() -> None:
+def main() -> int:
     path = Path(__file__).parent.parent / ".env"
     try:
         with path.open("x") as file:
