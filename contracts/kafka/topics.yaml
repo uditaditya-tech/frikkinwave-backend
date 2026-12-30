@@ -40,3 +40,9 @@ topics:
   moderation.events.auth.dlq:     { partitions: 1, retention_hours: 312 }
   moderation.events.profile.dlq:  { partitions: 1, retention_hours: 312 }
   opportunity.events.profile.dlq: { partitions: 1, retention_hours: 312 }
+  concert.events.feed.dlq:        { partitions: 1, retention_hours: 312 }
+  feed.fanout-jobs.feed-fanout.dlq: { partitions: 1, retention_hours: 312 }
+  news.events.feed.dlq:           { partitions: 1, retention_hours: 312 }
+  opportunity.events.feed.dlq:    { partitions: 1, retention_hours: 312 }
+  profile.events.feed.dlq:        { partitions: 1, retention_hours: 312 }
+  social.events.feed.dlq:         { partitions: 1, retention_hours: 312 }

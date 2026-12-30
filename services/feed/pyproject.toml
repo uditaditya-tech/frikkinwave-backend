@@ -1,0 +1,17 @@
+[project]
+name = "feed-service"
+version = "0.0.0"
+description = "One ranked feed for each profile"
+requires-python = ">=3.13,<3.14"
+dependencies = ["frikkinwave-contracts", "frikkinwave-service", "grpcio", "protobuf", "psycopg"]
+
+[tool.uv.sources]
+frikkinwave-contracts = { workspace = true }
+frikkinwave-service = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/feed_service"]

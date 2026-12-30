@@ -443,3 +443,33 @@ def test_an_audition_ends_in_band_membership() -> None:
     ).stdout
     for private in ("My songs", "I play drums", "X-Amz-Signature", f"pdfs/{link['upload_id']}"):
         assert private not in logs
+
+
+def test_a_shared_audition_is_copied_to_a_follower() -> None:
+    """Opportunity, Social, Profile, Kafka and feed-fanout together."""
+    leader, fan = make_fake_user(), make_fake_user()
+    make_profile(leader)
+    band, me = make_profile(leader, "band")["id"], make_profile(fan)["id"]
+    follow = f"http://127.0.0.1:18003/v1/follows/profile/{band}"
+    send(fan, follow, method="PUT", acting=me)
+    body = {
+        "client_request_id": str(uuid.uuid4()),
+        "type": "audition",
+        "title": "Looking for a drummer",
+        "closes_at": in_hours(48),
+        "share_to_feed": True,
+    }
+    post = send(leader, "http://127.0.0.1:18005/v1/opportunities", body, acting=band)["id"]
+    deadline = time.monotonic() + 30
+    found = None
+    while found is None:
+        assert time.monotonic() < deadline, "the audition never reached the feed"
+        time.sleep(0.2)
+        with connect("feed", 16433, "feed") as conn:
+            found = conn.execute(
+                """SELECT i.type, i.city_key FROM feed_entries e
+                   JOIN feed_items i ON i.id = e.feed_item_id
+                   WHERE e.owner_profile_id = %s AND i.subject_id = %s""",
+                (me, post),
+            ).fetchone()
+    assert found == ("audition", "noida")

@@ -91,6 +91,18 @@ x-opportunity: &opportunity
     PROFILE_ADDRESS: dns:///profile:50051
     <<: *storage
 
+x-feed: &feed
+  image: frikkinwave/feed
+  build: { context: ., args: { SERVICE: feed } }
+  environment:
+    DATABASE_URL: postgresql://feed:${FEED_DB_PASSWORD:?run make up}@pgbouncer-activity:6432/feed
+    KAFKA_BOOTSTRAP: kafka:9092
+    PROFILE_ADDRESS: dns:///profile:50051
+    SOCIAL_ADDRESS: dns:///social:50051
+    # Up to this many followers, an item is copied to each. 0 copies nothing, unlimited
+    # copies everything (decision 0010).
+    FOLLOWER_LIMIT: ${FOLLOWER_LIMIT:-10000}
+
 x-health: &health
   interval: 3s
   timeout: 3s
@@ -383,6 +395,33 @@ services:
       DATABASE_URL: postgresql://opportunity:${OPPORTUNITY_DB_PASSWORD:?run make up}@pgbouncer-core:6432/opportunity
       KAFKA_BOOTSTRAP: kafka:9092
     depends_on: *opportunity-needs
+
+  feed-migrate:
+    <<: [*feed, *service]
+    command: ["migrate"]
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://feed:${FEED_DB_PASSWORD:?run make up}@postgres-activity:5432/feed
+    healthcheck: { disable: true }
+    depends_on:
+      postgres-activity: { condition: service_healthy }
+
+  feed-fanout:
+    <<: [*feed, *service]
+    command: ["fill"]
+    depends_on: &feed-needs
+      feed-migrate: { condition: service_completed_successfully }
+      pgbouncer-activity: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  outbox-relay-feed:
+    <<: *service
+    image: frikkinwave/outbox-relay
+    build: { context: ., args: { SERVICE: outbox-relay } }
+    environment:
+      SERVICE_NAME: feed
+      DATABASE_URL: postgresql://feed:${FEED_DB_PASSWORD:?run make up}@pgbouncer-activity:6432/feed
+      KAFKA_BOOTSTRAP: kafka:9092
+    depends_on: *feed-needs
 
   media-worker:
     <<: *service

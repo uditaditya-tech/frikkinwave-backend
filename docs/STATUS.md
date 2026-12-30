@@ -1,14 +1,15 @@
 # Status
 
-**Current step:** 6, Concert and Opportunity (see Build order in `PLAN.md`)
+**Current step:** 7, Feed (see Build order in `PLAN.md`)
 
-**Next action:** review and merge the Concert pull request, then the Opportunity one that builds on it. After that, plan step 7. One real Google sign-in is still untested.
+**Next action:** build opening feeds (`feed-api`) on top of the pull request that fills them. One real Google sign-in is still untested.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
 - 2026-12-30: **step 2, Repository and CI.** The repository is public, and failing checks block a merge.
 - 2026-12-30: **step 3, Shared libraries.** Tested against crashes and outages on real Postgres and Kafka.
 - 2026-12-30: **step 5, Social and media.** Pull requests #6, #7 and #8. Uploads run on real R2, and images are checked by Google Vision.
+- 2026-12-30: **step 6, Concert and Opportunity.** Pull requests #9 and #10.
 
 ## Step 4 checklist
 - [x] Migrations, images, and building only changed services
@@ -29,6 +30,11 @@
 - [x] Concert: line-ups, withdrawing, cancelling, `reminder-job`
 - [x] Opportunity: auditions, jam posts, applications, PDFs, jam invites
 - [x] Audition to band membership, through the whole running system
+
+## Step 7 checklist
+- [x] Filling feeds: items from every event, copying in batches, follows, removals
+- [ ] Opening feeds: ranking, nearby, scrolling, outages
+- [ ] The follower limits 0, 10,000 and unlimited, measured
 
 ## Decisions made since the plan
 All 2026-12-30:
@@ -73,6 +79,8 @@ All 2026-12-30:
 - **Concerts start within five years,** so that a mistyped year is refused.
 - **PDFs for applications:** at most 20 uploads a day per musician. Unused ones go after a day, and a withdrawn application's go at once. See decision 0025.
 - **Opportunity keeps its own copy of blocks and unavailable profiles,** as Social does (decisions 0023 and 0024).
+- **What the feed shows:** a reminder replaces its concert's item, and nothing appears that was not shared. See decision 0026.
+- **`feed-fanout` also turns events into feed items,** so `feed-api` only reads.
 - **Build order unchanged.**
 
 ## Known gaps

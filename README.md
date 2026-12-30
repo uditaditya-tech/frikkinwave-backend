@@ -2,7 +2,7 @@
 
 A social platform for musicians, built to learn and prove how distributed systems scale.
 
-**Now:** the contracts, local infrastructure, automatic checks and shared libraries are done. Auth, Profile, file uploads, Social, reporting, Concert and Opportunity are finished. See [docs/STATUS.md](docs/STATUS.md).
+**Now:** the contracts, local infrastructure, automatic checks and shared libraries are done. Auth, Profile, file uploads, Social, reporting, Concert and Opportunity are finished. Feed is being built. See [docs/STATUS.md](docs/STATUS.md).
 
 ## Run it
 You need Docker, [uv](https://docs.astral.sh/uv/) and Make.

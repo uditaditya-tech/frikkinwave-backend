@@ -6,6 +6,7 @@ requires-python = "==3.13.*"
 members = [
     "auth-service",
     "concert-service",
+    "feed-service",
     "frikkinwave",
     "frikkinwave-contracts",
     "frikkinwave-service",
@@ -379,12 +380,34 @@ wheels = [
 ]
 
 [[package]]
+name = "feed-service"
+version = "0.0.0"
+source = { editable = "services/feed" }
+dependencies = [
+    { name = "frikkinwave-contracts" },
+    { name = "frikkinwave-service" },
+    { name = "grpcio" },
+    { name = "protobuf" },
+    { name = "psycopg" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "frikkinwave-contracts", editable = "libs/contracts" },
+    { name = "frikkinwave-service", editable = "libs/service" },
+    { name = "grpcio" },
+    { name = "protobuf" },
+    { name = "psycopg" },
+]
+
+[[package]]
 name = "frikkinwave"
 version = "0.0.0"
 source = { virtual = "." }
 dependencies = [
     { name = "auth-service" },
     { name = "concert-service" },
+    { name = "feed-service" },
     { name = "frikkinwave-contracts" },
     { name = "frikkinwave-service" },
     { name = "media-worker" },
@@ -419,6 +442,7 @@ dev = [
 requires-dist = [
     { name = "auth-service", editable = "services/auth" },
     { name = "concert-service", editable = "services/concert" },
+    { name = "feed-service", editable = "services/feed" },
     { name = "frikkinwave-contracts", editable = "libs/contracts" },
     { name = "frikkinwave-service", editable = "libs/service" },
     { name = "media-worker", editable = "services/media-worker" },

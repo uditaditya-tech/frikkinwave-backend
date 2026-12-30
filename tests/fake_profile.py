@@ -7,7 +7,7 @@ import uuid
 from typing import Any
 
 import grpc
-from frikkinwave.common.v1.types_pb2 import ProfileStatus, ProfileType
+from frikkinwave.common.v1.types_pb2 import ProfileStatus, ProfileType, PublicLocation
 from frikkinwave.events.v1.metadata_pb2 import EventMetadata
 from frikkinwave.events.v1.profile_pb2 import ProfileBlocked, ProfileEvent, ProfileStatusChanged
 from frikkinwave.profile.v1.profile_service_pb2 import (
@@ -42,6 +42,7 @@ class FakeProfile(ProfileServiceServicer):
                     handle="rude",
                     display_name="Rude",
                     avatar_key="avatars/a",
+                    location=self.places.get(wanted),
                 )
                 for wanted in request.profile_ids
                 if wanted in self.owners
@@ -67,6 +68,7 @@ class FakeProfile(ProfileServiceServicer):
         self.owners: dict[str, str] = {}
         self.types: dict[str, ProfileType.ValueType] = {}  # musician, if not said
         self.statuses: dict[str, ProfileStatus.ValueType] = {}
+        self.places: dict[str, PublicLocation] = {}
         self.blocked: set[frozenset[str]] = set()
         self.is_down = False
         self.stale_allowed = False

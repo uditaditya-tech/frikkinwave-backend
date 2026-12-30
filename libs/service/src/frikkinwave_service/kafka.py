@@ -1,4 +1,5 @@
-"""Publishing to Kafka. Only the outbox relay and dead letters use it.
+"""Publishing to Kafka. For the outbox relay, dead letters, and workers that send on
+results or further jobs without changing a database.
 
 Services call outbox.announce instead (decision 0004).
 """

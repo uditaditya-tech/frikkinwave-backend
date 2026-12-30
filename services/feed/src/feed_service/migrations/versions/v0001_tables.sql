@@ -1,5 +1,4 @@
--- Feed service tables. Also uses outbox_events and processed_events from
--- _shared.sql. Everything here can be rebuilt from other services' data.
+-- Feed service tables. Also uses outbox_events and processed_events. Everything here can be rebuilt from other services' data.
 
 -- One row per thing that can appear in feeds, however many people see it.
 CREATE TABLE feed_items (
@@ -27,7 +26,8 @@ CREATE TABLE feed_items (
     -- come from Social, so a deleted post is never shown from a copy.
     payload          jsonb       NOT NULL DEFAULT '{}',
     -- removed: deleted, closed, or its actor is gone. A cancelled concert stays
-    -- active and shows as cancelled.
+    -- active and shows as cancelled. A concert has one active item at most: its
+    -- reminder replaces the first one.
     status           text        NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'removed')),
     occurred_at      timestamptz NOT NULL,
     -- Not shown after this: a concert's start, or an audition's closing time.
@@ -41,6 +41,9 @@ CREATE INDEX feed_items_by_actor ON feed_items (actor_profile_id);
 -- Nearby items, merged on read. This is how a new jam pad is found.
 CREATE INDEX feed_items_nearby
     ON feed_items (country, city_key, occurred_at DESC) WHERE status = 'active';
+-- For places where the city alone has too little.
+CREATE INDEX feed_items_in_country
+    ON feed_items (country, occurred_at DESC) WHERE status = 'active' AND type <> 'news';
 CREATE INDEX feed_items_news
     ON feed_items (occurred_at DESC) WHERE type = 'news' AND status = 'active';
 
