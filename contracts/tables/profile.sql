@@ -119,12 +119,15 @@ CREATE TABLE profile_videos (
 );
 
 -- One row per stay. Leaving fills left_at; rejoining adds a new row.
+-- Both times use clock_timestamp() after taking the band lock. now() is the
+-- transaction's start, so a removal that waited for a join to finish would be
+-- dated before that join.
 CREATE TABLE band_members (
     id          uuid        PRIMARY KEY,
     band_id     uuid        NOT NULL REFERENCES bands (profile_id),
     musician_id uuid        NOT NULL REFERENCES musicians (profile_id),
     is_admin    boolean     NOT NULL DEFAULT false,
-    joined_at   timestamptz NOT NULL DEFAULT now(),
+    joined_at   timestamptz NOT NULL DEFAULT clock_timestamp(),
     left_at     timestamptz,
     CONSTRAINT leaves_after_joining CHECK (left_at >= joined_at),
     CONSTRAINT past_members_are_not_admins CHECK (left_at IS NULL OR NOT is_admin)

@@ -1,0 +1,197 @@
+openapi: 3.1.0
+info:
+  title: Frikkinwave Auth API
+  version: 1.0.0
+  description: |
+    Google sign-in, sessions and the account itself.
+
+    Cookies set by this service, all Secure:
+
+    | Cookie | HttpOnly | SameSite | Path | Life |
+    | --- | --- | --- | --- | --- |
+    | access_token | yes | Lax | / | 15 minutes |
+    | refresh_token | yes | Strict | /v1/auth | Until the session expires |
+    | csrf_token | no | Lax | / | Until the session expires |
+    | oauth_flow | yes | Lax | /v1/auth/google | 10 minutes, during sign-in only |
+
+    csrf_token is set on the parent domain so the web app can read it. The web
+    app and the API must therefore share a parent domain.
+
+    Access token claims: iss, aud, sub (user ID), sid (session ID), iat, exp and
+    csrf (SHA-256 of csrf_token, base64url). It holds no roles or profiles.
+security:
+  - accessCookie: []
+
+paths:
+  /.well-known/jwks.json:
+    get:
+      operationId: getSigningKeys
+      summary: Public keys for verifying access tokens
+      description: >
+        Gateways and services cache this. A new key appears here well before it
+        is first used, and an old one stays until its last token has expired.
+      security: []
+      responses:
+        '200':
+          description: A JSON Web Key Set
+          headers:
+            Cache-Control: { schema: { type: string }, description: 'public, max-age=300' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [keys]
+                properties:
+                  keys:
+                    type: array
+                    minItems: 1
+                    items:
+                      type: object
+                      required: [kty, crv, x, y, kid, alg, use]
+                      properties:
+                        kty: { const: EC }
+                        crv: { const: P-256 }
+                        x: { type: string }
+                        y: { type: string }
+                        kid: { type: string }
+                        alg: { const: ES256 }
+                        use: { const: sig }
+
+  /v1/auth/google/start:
+    get:
+      operationId: startGoogleSignIn
+      summary: Send the browser to Google
+      description: >
+        Opened as a page, not called from a script. Stores state, nonce and the
+        PKCE verifier in the encrypted oauth_flow cookie.
+      security: []
+      parameters:
+        - name: return_to
+          in: query
+          description: >
+            Where to go afterwards. Must be a path inside the web app; anything
+            else is replaced with /, so sign-in cannot redirect to another site.
+          schema: { type: string, maxLength: 500, default: / }
+      responses:
+        '302':
+          description: To Google
+          headers:
+            Location: { schema: { type: string, format: uri } }
+            Set-Cookie: { schema: { type: string }, description: oauth_flow }
+
+  /v1/auth/google/callback:
+    get:
+      operationId: finishGoogleSignIn
+      summary: Google sends the browser back here
+      description: >
+        Checks state, exchanges the code, verifies the ID token, then finds or
+        creates the user by Google's sub. Always redirects, because a person is
+        looking at the page.
+      security: []
+      parameters:
+        - { name: state, in: query, schema: { type: string } }
+        - { name: code, in: query, schema: { type: string } }
+        - { name: error, in: query, schema: { type: string }, description: Set by Google when the user cancels. }
+      responses:
+        '302':
+          description: >
+            To return_to with the session cookies set, or to /sign-in?error=code
+            without them. Codes: cancelled, flow_expired, google_failed,
+            email_unverified, account_banned, account_deleting.
+          headers:
+            Location: { schema: { type: string } }
+            Set-Cookie: { schema: { type: string }, description: 'access_token, refresh_token and csrf_token; clears oauth_flow' }
+
+  /v1/auth/refresh:
+    post:
+      operationId: refreshSession
+      summary: Get a new access token
+      description: >
+        Uses the refresh_token cookie and replaces it. When two tabs refresh at
+        once, both succeed. Reusing an older token ends the session.
+      security:
+        - refreshCookie: []
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: New cookies set
+          headers:
+            Set-Cookie: { schema: { type: string }, description: 'access_token, and refresh_token unless another tab just replaced it' }
+        '401':
+          description: 'Code: session_ended. All cookies are cleared; sign in again.'
+          content:
+            application/problem+json:
+              schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/BadCsrf' }
+
+  /v1/auth/logout:
+    post:
+      operationId: logOut
+      summary: End this session
+      description: Works with an expired access token. Repeating is harmless.
+      security:
+        - refreshCookie: []
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+      responses:
+        '204': { description: Signed out and cookies cleared }
+        '403': { $ref: '#/components/responses/BadCsrf' }
+
+  /v1/auth/logout-all:
+    post:
+      operationId: logOutEverywhere
+      summary: End every session of this user
+      description: Other browsers can keep working until their access token expires, up to 15 minutes.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+      responses:
+        '204': { description: Signed out and cookies cleared }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/BadCsrf' }
+
+  /v1/me:
+    get:
+      operationId: getMe
+      summary: The signed-in account. Profiles come from /v1/me/profiles.
+      responses:
+        '200':
+          description: The account
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, email, created_at]
+                properties:
+                  id: { $ref: 'common.yaml#/components/schemas/Id' }
+                  email: { type: string }
+                  created_at: { type: string, format: date-time }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+    delete:
+      operationId: deleteMe
+      summary: Delete the account
+      description: >
+        Profiles are hidden and band memberships end at once. Personal data is
+        erased after 30 days. Until then the same Google account cannot sign in;
+        afterwards it starts again as a new user.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+      responses:
+        '202': { description: Deletion started. All sessions ended and cookies cleared. }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/BadCsrf' }
+
+components:
+  securitySchemes:
+    accessCookie:
+      $ref: 'common.yaml#/components/securitySchemes/accessCookie'
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refresh_token
+  responses:
+    BadCsrf:
+      description: 'Code: csrf_failed.'
+      content:
+        application/problem+json:
+          schema: { $ref: 'common.yaml#/components/schemas/Problem' }

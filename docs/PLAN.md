@@ -153,11 +153,11 @@ gRPC is used for Feed to Profile, Feed to Social, and Chat, Social, Concert and 
 
 ## Services and workloads
 
-Ten services run as 18 workloads: 16 long-running containers and 2 scheduled jobs. A service is split into several workloads only when the parts scale on different signals.
+Ten services run as 19 workloads: 16 long-running containers and 3 scheduled jobs. A service is split into several workloads only when the parts scale on different signals.
 
 | Service | Purpose | Workloads |
 | --- | --- | --- |
-| Auth | Google sign-in, sessions, token issuing | `auth` |
+| Auth | Google sign-in, sessions, token issuing | `auth`, `account-erasure-job` (scheduled) |
 | Profile | Musicians, bands, members, jam pads, venues, requests | `profile` |
 | Social | Posts, follows, likes, comments | `social`, `counter-worker` |
 | Concert | Concerts, line-ups, reminders | `concert`, `reminder-job` (scheduled) |
@@ -169,6 +169,7 @@ Ten services run as 18 workloads: 16 long-running containers and 2 scheduled job
 | News | Fetches and classifies music news | `news-job` (scheduled) |
 | Shared | Image checks and resizing; event publishing | `media-worker`, `outbox-relay` |
 
+- **`account-erasure-job`** runs daily and erases accounts whose 30-day deletion period is over.
 - **`counter-worker`** batches likes so a viral post does not queue thousands of updates on one row.
 - **`notify-sender`** runs per channel, so slow email never delays browser alerts.
 - **`media-worker`** checks type and size, removes location data, creates thumbnails and runs moderation before an image is shown.
@@ -303,7 +304,7 @@ Every service that publishes events also has an `outbox_events` table. Every con
 | Topic | Key | Read by |
 | --- | --- | --- |
 | `auth.events` | User ID | Profile, Notification |
-| `profile.events` | Profile ID | Feed, Search, Notification, Chat |
+| `profile.events` | Profile ID | Feed, Search, Notification, Chat, Social, Concert, Opportunity |
 | `social.events` | Post or profile ID | Feed, Search, Notification |
 | `social.likes` | Post ID plus a random suffix | `counter-worker` |
 | `concert.events` | Concert ID | Feed, Search, Notification |

@@ -3,6 +3,7 @@
 Column-level designs agreed during planning. They are the starting point for step 1, not finished migrations. IDs are UUIDs unless noted. References across services are plain IDs, not foreign keys.
 
 ## Auth
+The final design is `contracts/tables/auth.sql`, which replaces this listing.
 ```sql
 users       (id PK, email, created_at)
 identities  (provider, provider_user_id, user_id FK, PRIMARY KEY (provider, provider_user_id))
@@ -48,7 +49,7 @@ Every join, leave, promote and demote takes the same lock first. Without it, two
 BEGIN;
 SELECT 1 FROM bands WHERE profile_id = :band_id FOR UPDATE;
 
-UPDATE band_members SET left_at = now(), is_admin = false
+UPDATE band_members SET left_at = clock_timestamp(), is_admin = false
 WHERE band_id = :band_id AND musician_id = :me AND left_at IS NULL;
 
 UPDATE band_members SET is_admin = true

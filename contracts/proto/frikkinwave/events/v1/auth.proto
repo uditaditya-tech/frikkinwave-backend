@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+package frikkinwave.events.v1;
+
+import "frikkinwave/events/v1/metadata.proto";
+import "google/protobuf/timestamp.proto";
+
+// Topic: auth.events. Key: user ID.
+//
+// Carries email addresses. Short retention, and only Profile and Notification
+// may read it. Consumers must not log the payload.
+message AuthEvent {
+  EventMetadata metadata = 1;
+
+  oneof payload {
+    UserRegistered user_registered = 10;
+    UserEmailChanged user_email_changed = 11;
+    UserDeletionRequested user_deletion_requested = 12;
+    UserErased user_erased = 13;
+  }
+}
+
+message UserRegistered {
+  string user_id = 1;
+  string email = 2;
+  // A generated account. Notification must use the test sender for it.
+  bool is_synthetic = 3;
+}
+
+// Google reported a different address at sign-in.
+message UserEmailChanged {
+  string user_id = 1;
+  string email = 2;
+}
+
+// Profile hides the user's profiles and ends their band memberships at once.
+// Notification stops sending to them.
+message UserDeletionRequested {
+  string user_id = 1;
+  // When UserErased is due.
+  google.protobuf.Timestamp erase_after = 2;
+}
+
+// Every service holding this user's personal data must now erase it.
+message UserErased {
+  string user_id = 1;
+}

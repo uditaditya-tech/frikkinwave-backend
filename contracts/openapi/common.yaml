@@ -17,7 +17,9 @@ components:
       name: X-CSRF-Token
       in: header
       required: true
-      description: Required on every write.
+      description: >
+        Required on every write. Copy the csrf_token cookie here. The service
+        hashes it and compares it with the csrf claim in the access token.
       schema: { type: string }
     ActingProfile:
       name: X-Acting-Profile-Id

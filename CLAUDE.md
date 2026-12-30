@@ -11,7 +11,7 @@ Musician social platform, built to learn and prove distributed-system scaling. S
 - Build each part once, in its final form. No throwaway versions and no simplified stand-ins.
 - Follow the build order in `docs/PLAN.md`. Do not start a later step early.
 - Do not add a technology that is not in the plan. If the plan seems wrong, stop and say so.
-- Never create or change real cloud resources without explicit approval. No cloud account until step 13.
+- Never create or change real cloud resources without explicit approval. The Google Cloud account was opened early, but create nothing in it before step 13.
 - No secrets in Git.
 
 ## Architecture rules
