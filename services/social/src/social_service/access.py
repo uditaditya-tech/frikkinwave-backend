@@ -25,6 +25,7 @@ from frikkinwave.profile.v1.profile_service_pb2 import (
 from frikkinwave.profile.v1.profile_service_pb2_grpc import ProfileServiceStub
 from frikkinwave_service.database import Connection, Database, fetch_all, fetch_one
 from frikkinwave_service.http import Problem
+from frikkinwave_service.locks import lock_shared
 from frikkinwave_service.rpc import REFUSE, call
 
 from social_service.targets import author_of, is_visible
@@ -185,16 +186,3 @@ async def enter(conn: Connection, acting: UUID, other: UUID | None = None) -> No
         b=other,
     ):
         raise not_allowed()
-
-
-async def lock_shared(conn: Connection, *profiles: UUID) -> None:
-    for profile in sorted(set(profiles)):
-        await conn.execute(
-            "SELECT pg_advisory_xact_lock_shared(hashtextextended(%s, 0))", (str(profile),)
-        )
-
-
-async def lock_alone(conn: Connection, *profiles: UUID) -> None:
-    """For reactions. Waits for every write of these profiles that has begun."""
-    for profile in sorted(set(profiles)):
-        await conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (str(profile),))

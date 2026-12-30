@@ -1,5 +1,4 @@
--- Concert service tables. Also uses outbox_events and processed_events from
--- _shared.sql. Venue and band IDs belong to Profile, so they are plain values.
+-- Concert service tables. Also uses outbox_events and processed_events. Venue and band IDs belong to Profile, so they are plain values.
 
 CREATE TABLE concerts (
     id                uuid        PRIMARY KEY,
@@ -14,7 +13,8 @@ CREATE TABLE concerts (
     -- "Finished" is not stored: it means scheduled with starts_at in the past.
     status            text        NOT NULL DEFAULT 'scheduled'
                                   CHECK (status IN ('scheduled', 'cancelled')),
-    -- The starts_at that a reminder was last sent for.
+    -- The starts_at that a reminder was last sent for, or that needs none because
+    -- the concert was announced less than 24 hours before.
     reminded_for      timestamptz,
     version           bigint      NOT NULL DEFAULT 1,
     created_at        timestamptz NOT NULL DEFAULT now(),
@@ -41,19 +41,17 @@ CREATE TABLE concert_performers (
 
 CREATE INDEX concerts_by_band ON concert_performers (band_id) WHERE removed_at IS NULL;
 
--- reminder-job, every few minutes. Two runs at once share the work, because
--- SKIP LOCKED makes each take different rows. Moving a concert changes
--- starts_at, so its reminder becomes due again.
---
---   UPDATE concerts SET reminded_for = starts_at, version = version + 1
---   WHERE id IN (SELECT id FROM concerts
---                WHERE status = 'scheduled'
---                  AND starts_at > now() AND starts_at <= now() + interval '24 hours'
---                  AND reminded_for IS DISTINCT FROM starts_at
---                ORDER BY starts_at LIMIT 100 FOR UPDATE SKIP LOCKED)
---   RETURNING ...;
---   -- insert one ConcertReminderDue per row into outbox_events, then commit
---
--- From profile.events: when a venue is hidden or deleted, its future concerts
--- are cancelled. When a band becomes inactive, hidden or deleted, it is removed
--- from future line-ups with removed_by = 'system'. Past concerts are kept.
+-- Profiles nobody may act as or add, from profile.events (decision 0024).
+-- hidden can be undone, so nothing is changed for it: the venue's concerts, or the
+-- band's name on a line-up, are only left out when shown. inactive is a band without
+-- members, which is final.
+CREATE TABLE unavailable_profiles (
+    profile_id uuid        PRIMARY KEY,
+    status     text        NOT NULL CHECK (status IN ('hidden', 'inactive', 'deleted')),
+    version    bigint      NOT NULL,  -- ignore events older than this
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- When a venue is deleted, its future concerts are cancelled. When a band becomes
+-- inactive or is deleted, it is removed from future line-ups with removed_by =
+-- 'system'. Past concerts are kept. reminders.py sends the reminders.

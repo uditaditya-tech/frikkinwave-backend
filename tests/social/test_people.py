@@ -14,7 +14,8 @@ from frikkinwave.events.v1.profile_pb2 import ProfileEvent, ProfileUnblocked
 from social_service import comments, follows, likes
 from social_service.models import AddComment
 
-from tests.social.conftest import Person, World, approved, blocked, status_changed
+from tests.fake_profile import blocked, status_changed
+from tests.social.conftest import Person, World, approved
 
 pytestmark = pytest.mark.anyio
 

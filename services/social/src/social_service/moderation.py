@@ -15,10 +15,11 @@ from frikkinwave.events.v1.moderation_pb2 import (
 )
 from frikkinwave_service.database import Connection, fetch_all, fetch_one
 from frikkinwave_service.http import Problem, invalid
+from frikkinwave_service.locks import lock_shared
 from frikkinwave_service.paging import after, page
 
 from social_service import comments, posts
-from social_service.access import lock_shared, not_found
+from social_service.access import not_found
 from social_service.events import announce
 from social_service.models import Decision
 

@@ -9,33 +9,15 @@ from collections.abc import AsyncIterator, Sequence
 from typing import Any
 from uuid import UUID
 
-import grpc
 import pytest
-from frikkinwave.common.v1.types_pb2 import MediaPurpose, ProfileStatus, ProfileType
+from frikkinwave.common.v1.types_pb2 import MediaPurpose
 from frikkinwave.events.v1.concert_pb2 import ConcertCreated, ConcertEvent, ConcertSnapshot
 from frikkinwave.events.v1.likes_pb2 import LikeEvent
 from frikkinwave.events.v1.media_pb2 import MediaApproved, MediaEvent, MediaRejected
-from frikkinwave.events.v1.metadata_pb2 import EventMetadata
 from frikkinwave.events.v1.moderation_pb2 import ModerationEvent
-from frikkinwave.events.v1.profile_pb2 import ProfileBlocked, ProfileEvent, ProfileStatusChanged
 from frikkinwave.events.v1.social_pb2 import SocialEvent
 from frikkinwave.jobs.v1.media_deletions_pb2 import MediaDeletionJob
-from frikkinwave.profile.v1.profile_service_pb2 import (
-    BatchCheckBlocksRequest,
-    BatchCheckBlocksResponse,
-    BatchCheckPermissionsRequest,
-    BatchCheckPermissionsResponse,
-    BatchGetProfilesRequest,
-    BatchGetProfilesResponse,
-    BatchListControllersRequest,
-    BatchListControllersResponse,
-    BlockResult,
-    PermissionResult,
-    ProfileControllers,
-    ProfileSummary,
-)
 from frikkinwave.profile.v1.profile_service_pb2_grpc import (
-    ProfileServiceServicer,
     add_ProfileServiceServicer_to_server,
 )
 from frikkinwave.social.v1.social_service_pb2_grpc import add_SocialServiceServicer_to_server
@@ -52,6 +34,7 @@ from social_service.reactions import react
 
 from tests import conftest
 from tests.api import Contract
+from tests.fake_profile import Answer, FakeProfile
 from tests.media.memory import MemoryStorage
 from tests.service.conftest import anyio_backend, ask, free_port, kafka
 from tests.service.test_tokens import CSRF, Auth, token, verifier
@@ -66,81 +49,6 @@ IMAGE = {"content_type": "image/jpeg", "size_bytes": 5000}
 @pytest.fixture(scope="module", autouse=True)
 def _tables(db: conftest.Database) -> None:
     upgrade(db.dsn, MIGRATIONS)
-
-
-class FakeProfile(ProfileServiceServicer):
-    async def BatchGetProfiles(  # noqa: N802
-        self, request: BatchGetProfilesRequest, context: Any
-    ) -> BatchGetProfilesResponse:
-        if self.is_down:
-            await context.abort(grpc.StatusCode.UNAVAILABLE, "")
-        return BatchGetProfilesResponse(
-            profiles=[
-                ProfileSummary(
-                    id=wanted, handle="rude", display_name="Rude", avatar_key="avatars/a"
-                )
-                for wanted in request.profile_ids
-                if wanted in self.owners
-            ]
-        )
-
-    async def BatchListControllers(  # noqa: N802
-        self, request: BatchListControllersRequest, context: Any
-    ) -> BatchListControllersResponse:
-        if self.is_down:
-            await context.abort(grpc.StatusCode.UNAVAILABLE, "")
-        return BatchListControllersResponse(
-            results=[
-                ProfileControllers(
-                    profile_id=wanted,
-                    user_ids=[self.owners[wanted]] if wanted in self.owners else [],
-                )
-                for wanted in request.profile_ids
-            ]
-        )
-
-    def __init__(self) -> None:
-        self.owners: dict[str, str] = {}
-        self.blocked: set[frozenset[str]] = set()
-        self.is_down = False
-        self.stale_allowed = False
-
-    async def BatchCheckPermissions(  # noqa: N802
-        self, request: BatchCheckPermissionsRequest, context: Any
-    ) -> BatchCheckPermissionsResponse:
-        if self.is_down:
-            await context.abort(grpc.StatusCode.UNAVAILABLE, "")
-        self.stale_allowed = request.allow_stale
-        musician, unknown = ProfileType.PROFILE_TYPE_MUSICIAN, ProfileType.PROFILE_TYPE_UNSPECIFIED
-        return BatchCheckPermissionsResponse(
-            results=[
-                PermissionResult(
-                    allowed=self.owners.get(check.profile_id) == check.user_id,
-                    profile_type=musician if check.profile_id in self.owners else unknown,
-                )
-                for check in request.checks
-            ]
-        )
-
-    async def BatchCheckBlocks(  # noqa: N802
-        self, request: BatchCheckBlocksRequest, context: Any
-    ) -> BatchCheckBlocksResponse:
-        if self.is_down:
-            await context.abort(grpc.StatusCode.UNAVAILABLE, "")
-        return BatchCheckBlocksResponse(
-            results=[
-                BlockResult(
-                    blocked=frozenset({p.first_profile_id, p.second_profile_id}) in self.blocked
-                )
-                for p in request.pairs
-            ]
-        )
-
-
-class Answer:
-    def __init__(self, status: int, text: str) -> None:
-        self.status = status
-        self.body: Any = json.loads(text) if text else None
 
 
 class Person:
@@ -213,19 +121,6 @@ def rejected(post: str, file: str, reason: int) -> MediaEvent:
         reason=reason,  # type: ignore[arg-type]
     )
     return MediaEvent(media_rejected=result)
-
-
-def status_changed(profile: str, status: str, version: int) -> ProfileEvent:
-    number = ProfileStatus.Value(f"PROFILE_STATUS_{status.upper()}")
-    return ProfileEvent(
-        metadata=EventMetadata(aggregate_version=version),
-        profile_status_changed=ProfileStatusChanged(profile_id=profile, status=number),
-    )
-
-
-def blocked(blocker: str, other: str) -> ProfileEvent:
-    fact = ProfileBlocked(blocker_profile_id=blocker, blocked_profile_id=other)
-    return ProfileEvent(profile_blocked=fact)
 
 
 class World:

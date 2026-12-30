@@ -9,6 +9,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -154,16 +155,16 @@ def send(
         return found
 
 
-def make_profile(user: dict[str, str]) -> dict[str, Any]:
-    profile = {
-        "type": "musician",
+def make_profile(user: dict[str, str], kind: str = "musician", **more: object) -> dict[str, Any]:
+    profile: dict[str, object] = {
+        "type": kind,
         "handle": uuid.uuid4().hex[:20],
         "display_name": "Stack test",
         "city": "Noida",
         "country": "IN",
         "share_to_feed": False,
     }
-    return send(user, "http://127.0.0.1:18002/v1/profiles", profile)
+    return send(user, "http://127.0.0.1:18002/v1/profiles", profile | more)
 
 
 def wait_for_event(topic: str, key: str) -> bytes:
@@ -308,3 +309,62 @@ def test_a_moderator_hides_a_reported_profile_and_shows_it_again() -> None:
     wait_until_hidden(True)
     send(moderator, f"{social}/moderation/actions/{action['id']}/undo", {"note": "a test"})
     wait_until_hidden(False)
+
+
+def make_venue(user: dict[str, str]) -> str:
+    place = {"address": "1 Test Street", "lat": 28.5, "lng": 77.3}
+    return str(make_profile(user, "venue", venue=place)["id"])
+
+
+def in_hours(hours: int) -> str:
+    return (datetime.now(UTC) + timedelta(hours=hours)).isoformat()
+
+
+def test_a_concert_can_be_followed_and_gets_one_reminder() -> None:
+    owner, drummer, fan = make_fake_user(), make_fake_user(), make_fake_user()
+    venue = make_venue(owner)
+    make_profile(drummer)
+    band = make_profile(drummer, "band")["id"]
+    reader = make_profile(fan)["id"]
+    concerts = "http://127.0.0.1:18004/v1/concerts"
+    body = {
+        "client_request_id": str(uuid.uuid4()),
+        "title": "Stack test",
+        "starts_at": in_hours(48),
+        "time_zone": "Asia/Kolkata",
+        "performer_band_ids": [band],
+        "share_to_feed": False,
+    }
+    concert = send(owner, concerts, body, acting=venue)["id"]
+
+    # Social hears of the concert through Kafka.
+    follow = f"http://127.0.0.1:18003/v1/follows/concert/{concert}"
+    deadline = time.monotonic() + 30
+    while True:
+        try:
+            send(fan, follow, method="PUT", acting=reader)
+            break
+        except urllib.error.HTTPError as error:
+            if error.code != 404 or time.monotonic() > deadline:
+                raise
+            time.sleep(0.2)
+
+    with connect("concert", 16432, "concert") as conn:
+        conn.execute(
+            "UPDATE concerts SET starts_at = now() + interval '20 hours' WHERE id = %s", (concert,)
+        )
+    for _ in range(2):
+        subprocess.run(
+            ["docker", "compose", "exec", "-T", "concert", "service", "remind"],
+            cwd=ROOT,
+            capture_output=True,
+            check=True,
+        )
+    with connect("concert", 16432, "concert") as conn:
+        row = conn.execute(
+            "SELECT version, reminded_for = starts_at FROM concerts WHERE id = %s", (concert,)
+        ).fetchone()
+    assert row == (2, True)
+
+    send(drummer, f"{concerts}/{concert}/withdraw", method="POST", acting=band)
+    assert send(fan, f"{concerts}/{concert}")["performer_band_ids"] == []

@@ -15,7 +15,8 @@ from frikkinwave.social.v1.social_service_pb2 import (
 from frikkinwave.social.v1.social_service_pb2_grpc import SocialServiceStub
 from frikkinwave_service.rpc import channel
 
-from tests.social.conftest import World, status_changed
+from tests.fake_profile import status_changed
+from tests.social.conftest import World
 
 pytestmark = pytest.mark.anyio
 PROFILE, POST = TargetType.TARGET_TYPE_PROFILE, TargetType.TARGET_TYPE_POST

@@ -1,0 +1,17 @@
+[project]
+name = "concert-service"
+version = "0.0.0"
+description = "Concerts, line-ups and reminders"
+requires-python = ">=3.13,<3.14"
+dependencies = ["fastapi", "frikkinwave-contracts", "frikkinwave-service", "grpcio", "pydantic"]
+
+[tool.uv.sources]
+frikkinwave-contracts = { workspace = true }
+frikkinwave-service = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/concert_service"]

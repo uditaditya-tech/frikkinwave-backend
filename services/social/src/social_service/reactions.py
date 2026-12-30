@@ -9,10 +9,10 @@ from frikkinwave.events.v1.media_pb2 import MediaEvent
 from frikkinwave.events.v1.news_pb2 import NewsEvent
 from frikkinwave.events.v1.profile_pb2 import ProfileEvent
 from frikkinwave_service.database import Connection, fetch_all
+from frikkinwave_service.locks import lock_alone
 from google.protobuf.message import Message
 
 from social_service import comments, events, posts
-from social_service.access import lock_alone
 
 TOPICS: dict[str, type[Message]] = {
     "profile.events": ProfileEvent,

@@ -28,6 +28,7 @@ topics:
   concert.events.social.dlq:      { partitions: 1, retention_hours: 312 }
   media.events.social.dlq:        { partitions: 1, retention_hours: 312 }
   news.events.social.dlq:         { partitions: 1, retention_hours: 312 }
+  profile.events.concert.dlq:     { partitions: 1, retention_hours: 312 }
   profile.events.social.dlq:      { partitions: 1, retention_hours: 312 }
   social.events.counter-worker.dlq: { partitions: 1, retention_hours: 312 }
   social.likes.counter-worker.dlq: { partitions: 1, retention_hours: 312 }

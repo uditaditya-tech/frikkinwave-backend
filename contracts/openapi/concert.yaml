@@ -62,7 +62,7 @@ paths:
                   description: New for each concert, the same for each retry.
                 title: { $ref: '#/components/schemas/Title' }
                 description: { $ref: '#/components/schemas/Description' }
-                starts_at: { type: string, format: date-time, description: Must be in the future. }
+                starts_at: { $ref: '#/components/schemas/StartsAt' }
                 time_zone: { $ref: '#/components/schemas/TimeZone' }
                 performer_band_ids: { $ref: '#/components/schemas/LineUp' }
                 share_to_feed: { type: boolean }
@@ -92,7 +92,8 @@ paths:
       summary: Change details, the time or the line-up
       description: >
         Only a scheduled concert that has not started. Fields left out are
-        unchanged. The line-up is replaced as a whole.
+        unchanged. The line-up is replaced as a whole, except that a band hidden
+        at the moment keeps its place, because the venue was not shown it.
       parameters:
         - $ref: 'common.yaml#/components/parameters/CsrfToken'
         - $ref: 'common.yaml#/components/parameters/ActingProfile'
@@ -112,7 +113,7 @@ paths:
                   description: The version being edited. A newer one on the server returns 409.
                 title: { $ref: '#/components/schemas/Title' }
                 description: { $ref: '#/components/schemas/Description' }
-                starts_at: { type: string, format: date-time, description: Must be in the future. }
+                starts_at: { $ref: '#/components/schemas/StartsAt' }
                 time_zone: { $ref: '#/components/schemas/TimeZone' }
                 performer_band_ids: { $ref: '#/components/schemas/LineUp' }
       responses:
@@ -203,6 +204,10 @@ components:
       type: string
       maxLength: 64
       description: An IANA name, such as Asia/Kolkata. Unknown names return 400.
+    StartsAt:
+      type: string
+      format: date-time
+      description: With its offset from UTC. In the future, and within five years.
     LineUp:
       type: array
       maxItems: 50

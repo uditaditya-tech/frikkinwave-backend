@@ -5,6 +5,7 @@ requires-python = "==3.13.*"
 [manifest]
 members = [
     "auth-service",
+    "concert-service",
     "frikkinwave",
     "frikkinwave-contracts",
     "frikkinwave-service",
@@ -258,6 +259,27 @@ wheels = [
 ]
 
 [[package]]
+name = "concert-service"
+version = "0.0.0"
+source = { editable = "services/concert" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "frikkinwave-contracts" },
+    { name = "frikkinwave-service" },
+    { name = "grpcio" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi" },
+    { name = "frikkinwave-contracts", editable = "libs/contracts" },
+    { name = "frikkinwave-service", editable = "libs/service" },
+    { name = "grpcio" },
+    { name = "pydantic" },
+]
+
+[[package]]
 name = "confluent-kafka"
 version = "2.16.2"
 source = { registry = "https://pypi.org/simple" }
@@ -361,6 +383,7 @@ version = "0.0.0"
 source = { virtual = "." }
 dependencies = [
     { name = "auth-service" },
+    { name = "concert-service" },
     { name = "frikkinwave-contracts" },
     { name = "frikkinwave-service" },
     { name = "media-worker" },
@@ -393,6 +416,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "auth-service", editable = "services/auth" },
+    { name = "concert-service", editable = "services/concert" },
     { name = "frikkinwave-contracts", editable = "libs/contracts" },
     { name = "frikkinwave-service", editable = "libs/service" },
     { name = "media-worker", editable = "services/media-worker" },

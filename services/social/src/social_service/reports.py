@@ -12,8 +12,9 @@ from frikkinwave.profile.v1.profile_service_pb2 import ProfileSummary
 from frikkinwave_service.database import Connection, fetch_one
 from frikkinwave_service.errors import Unavailable
 from frikkinwave_service.http import Problem
+from frikkinwave_service.locks import lock_shared
 
-from social_service.access import lock_shared, not_found
+from social_service.access import not_found
 from social_service.models import Report
 from social_service.posts import images_of
 from social_service.targets import author_of, is_visible

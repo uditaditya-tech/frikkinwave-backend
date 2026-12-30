@@ -6,17 +6,10 @@ from frikkinwave.jobs.v1.media_uploads_pb2 import MediaUploadJob
 from frikkinwave_service.http import HttpServer
 from social_service import api, posts
 
+from tests.fake_profile import status_changed
 from tests.service.conftest import free_port
 from tests.service.test_tokens import Auth, verifier
-from tests.social.conftest import (
-    CONTRACT,
-    IMAGE,
-    MODERATION,
-    World,
-    approved,
-    rejected,
-    status_changed,
-)
+from tests.social.conftest import CONTRACT, IMAGE, MODERATION, World, approved, rejected
 
 pytestmark = pytest.mark.anyio
 

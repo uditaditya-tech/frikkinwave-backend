@@ -9,13 +9,8 @@ import pytest
 from social_service import reports
 from social_service.models import Report
 
-from tests.social.conftest import (
-    MODERATORS,
-    Answer,
-    Person,
-    World,
-    status_changed,
-)
+from tests.fake_profile import Answer, status_changed
+from tests.social.conftest import MODERATORS, Person, World
 
 pytestmark = pytest.mark.anyio
 

@@ -88,7 +88,7 @@ comments    (id PK, target_type, target_id, author_profile_id, body, created_at,
 Fan-out needs an index on `follows (target_type, target_id)`.
 
 ## Concert and Opportunity
-The final designs are `contracts/tables/concert.sql` and `contracts/tables/opportunity.sql`, which replace this listing.
+The final designs are Concert's first migration (`services/concert/src/concert_service/migrations/versions/v0001_tables.sql`) and `contracts/tables/opportunity.sql`, which replace this listing.
 ```sql
 concerts            (id PK, venue_id, title, starts_at, status)
 concert_performers  (concert_id, band_id, slot_order, added_at, removed_at,

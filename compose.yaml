@@ -68,6 +68,17 @@ x-social: &social
     COUNT_BATCH: ${COUNT_BATCH:-500}
     <<: *storage
 
+x-concert: &concert
+  image: frikkinwave/concert
+  build: { context: ., args: { SERVICE: concert } }
+  environment:
+    DATABASE_URL: postgresql://concert:${CONCERT_DB_PASSWORD:?run make up}@pgbouncer-core:6432/concert
+    KAFKA_BOOTSTRAP: kafka:9092
+    TOKEN_ISSUER: frikkinwave-local
+    TOKEN_AUDIENCE: frikkinwave
+    AUTH_KEYS_URL: http://auth:8000/.well-known/jwks.json
+    PROFILE_ADDRESS: dns:///profile:50051
+
 x-health: &health
   interval: 3s
   timeout: 3s
@@ -303,6 +314,35 @@ services:
       DATABASE_URL: postgresql://social:${SOCIAL_DB_PASSWORD:?run make up}@pgbouncer-core:6432/social
       KAFKA_BOOTSTRAP: kafka:9092
     depends_on: *social-needs
+
+  concert-migrate:
+    <<: [*concert, *service]
+    command: ["migrate"]
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://concert:${CONCERT_DB_PASSWORD:?run make up}@postgres-core:5432/concert
+    healthcheck: { disable: true }
+    depends_on:
+      postgres-core: { condition: service_healthy }
+
+  # Reminders have no timer here: docker compose exec concert service remind
+  concert:
+    <<: [*concert, *service]
+    command: ["serve"]
+    ports: ["127.0.0.1:18004:8000"]
+    depends_on: &concert-needs
+      concert-migrate: { condition: service_completed_successfully }
+      pgbouncer-core: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  outbox-relay-concert:
+    <<: *service
+    image: frikkinwave/outbox-relay
+    build: { context: ., args: { SERVICE: outbox-relay } }
+    environment:
+      SERVICE_NAME: concert
+      DATABASE_URL: postgresql://concert:${CONCERT_DB_PASSWORD:?run make up}@pgbouncer-core:6432/concert
+      KAFKA_BOOTSTRAP: kafka:9092
+    depends_on: *concert-needs
 
   media-worker:
     <<: *service

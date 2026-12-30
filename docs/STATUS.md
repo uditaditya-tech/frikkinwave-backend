@@ -1,8 +1,8 @@
 # Status
 
-**Current step:** 5 is finished. 6, Concert and Opportunity, has not started (see Build order in `PLAN.md`)
+**Current step:** 6, Concert and Opportunity (see Build order in `PLAN.md`)
 
-**Next action:** propose step 6 for approval, without building. One real Google sign-in is still untested.
+**Next action:** build Opportunity on top of the Concert pull request, then review and merge both in order. One real Google sign-in is still untested.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
@@ -24,6 +24,11 @@
 - [x] Google Vision switched on, and one real check
 - [x] Social and `counter-worker`
 - [x] Reporting: cases, decisions, undo, permanent record
+
+## Step 6 checklist
+- [x] Concert: line-ups, withdrawing, cancelling, `reminder-job`
+- [ ] Opportunity: auditions, jam posts, applications, PDFs, jam invites
+- [ ] Audition to band membership, through the whole running system
 
 ## Decisions made since the plan
 All 2026-12-30:
@@ -63,6 +68,9 @@ All 2026-12-30:
 - **Step 5, likes, comments and follows on concerts and news:** Social keeps a list of valid IDs from `concert.events` and `news.events`. Unknown IDs get "not found".
 - **`avatar_upload` added to a profile's own view,** so people learn why an avatar was refused. Avatars always have the widths 64, 256 and 512. See decision 0022.
 - **Social keeps its own copy of blocks,** besides asking Profile, so a follow cannot slip past a block. See decision 0023.
+- **Hiding a profile cancels nothing,** because hiding can be undone. Only deletion, or a band without members, changes concerts and line-ups. See decision 0024.
+- **No reminder for a concert announced less than 24 hours before,** unless it is moved.
+- **Concerts start within five years,** so that a mistyped year is refused.
 - **Build order unchanged.**
 
 ## Known gaps
