@@ -35,8 +35,10 @@ jobs:
         run: docker compose logs --tail 100
 
   # New vulnerabilities are published in packages that did not change.
+  # Pull requests have their own scan.
   scan:
-    name: Trivy
+    name: Nightly Trivy
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
