@@ -100,6 +100,7 @@ application_attachments (id PK, application_id, kind, url_or_key)
 Application states: applied, shortlisted, selected, rejected, withdrawn. Being selected creates a band invite through an event; it does not add the member.
 
 ## Feed
+The final design is `contracts/tables/feed.sql`, which replaces this listing.
 ```sql
 feed_items          (id PK, source_event_id UNIQUE, type, actor_profile_id, subject_type,
                      subject_id, city, country, payload JSONB, status, occurred_at, expires_at)

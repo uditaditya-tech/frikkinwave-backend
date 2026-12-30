@@ -149,7 +149,7 @@ The US holds the Postgres primaries, Kafka and all workers. Mumbai serves reads 
 | Server pushes to the browser | SSE | One-way, plain HTTP, reconnects by itself |
 | Two-way chat | WebSocket | Both sides send constantly |
 
-gRPC is used for Feed to Profile, Feed to Social, and Chat, Social, Concert and Opportunity to Profile. Calls are batched, always carry a deadline of about 200 ms, and fall back to cached data. Permission and block checks are the exception: their fallback is to refuse the write, because a cached answer could let a removed admin keep acting. Clients use a headless Service with round-robin balancing, because one long-lived gRPC connection otherwise sends everything to a single pod.
+gRPC is used for Feed to Profile, Feed to Social, and Chat, Social, Concert and Opportunity to Profile. Calls are batched, always carry a deadline of about 200 ms, and fall back to cached data. Permission and block checks are the exception: their fallback is to refuse the write, because a cached answer could let a removed admin keep acting. Opening a feed is not a write, so its permission check may use a replica or a short cache. Clients use a headless Service with round-robin balancing, because one long-lived gRPC connection otherwise sends everything to a single pod.
 
 ## Services and workloads
 
@@ -276,7 +276,7 @@ Postgres is the source of truth. Redis, Qdrant and precomputed feeds can all be 
 | Social | `posts`, `post_images`, `follows`, `follower_counts`, `likes`, `like_counts`, `comments`, `unavailable_profiles` |
 | Concert | `concerts`, `concert_performers` |
 | Opportunity | `opportunities`, `applications`, `application_attachments`, `pdf_uploads`, `jam_invites` |
-| Feed | `feed_items`, `feed_item_audiences`, `feed_entries` |
+| Feed | `feed_items`, `feed_item_audiences`, `feed_entries`, `viewer_blocks` |
 | Chat | `conversations`, `messages`, `read_states` |
 | Notification | `notifications`, `deliveries`, `preferences`, `push_subscriptions` |
 | News | `news_sources`, `news_stories`, `news_articles`, `news_story_genres` |

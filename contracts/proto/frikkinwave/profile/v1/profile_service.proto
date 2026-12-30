@@ -13,8 +13,9 @@ service ProfileService {
   // Fallback: the caller's cached copy.
   rpc BatchGetProfiles(BatchGetProfilesRequest) returns (BatchGetProfilesResponse);
 
-  // May this user act as this profile? Always answered from the primary.
-  // Fallback: refuse the write. Never use a cached answer.
+  // May this user act as this profile? Answered from the primary, unless
+  // allow_stale is set.
+  // Fallback: refuse the write. Never use a cached answer for a write.
   rpc BatchCheckPermissions(BatchCheckPermissionsRequest) returns (BatchCheckPermissionsResponse);
 
   // Has either profile blocked the other? Always answered from the primary.
@@ -47,10 +48,17 @@ message ProfileSummary {
   string avatar_key = 6;
   frikkinwave.common.v1.PublicLocation location = 7;
   int64 version = 8;
+  // From the fixed genre list. Feed uses them to match news to readers.
+  repeated string genre_ids = 9;
 }
 
 message BatchCheckPermissionsRequest {
   repeated PermissionCheck checks = 1;
+  // Only for reads that show nothing private to a band's admins, such as
+  // opening a feed. Lets the nearest replica answer, or a cache up to 60 seconds
+  // old. Without it, every feed opened in Mumbai would wait for the US.
+  // Never set it for a write, an inbox, or an application.
+  bool allow_stale = 2;
 }
 
 message PermissionCheck {

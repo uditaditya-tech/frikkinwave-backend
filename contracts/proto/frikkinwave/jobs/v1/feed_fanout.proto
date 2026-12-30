@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package frikkinwave.jobs.v1;
+
+import "frikkinwave/common/v1/types.proto";
+import "frikkinwave/events/v1/metadata.proto";
+import "google/protobuf/timestamp.proto";
+
+// Topic: feed.fanout-jobs. Key: a new batch ID for every message, so one
+// author's followers are spread over all partitions. Read by feed-fanout.
+//
+// The first SplitAudience goes through Feed's outbox, with the feed item. The
+// worker publishes everything after that itself, then commits its offset. A
+// crash repeats a page, which is harmless: an entry can only exist once.
+message FeedFanoutJob {
+  frikkinwave.events.v1.EventMetadata metadata = 1;
+  string feed_item_id = 2;
+  // Copied into each entry, so writing one needs no lookup.
+  google.protobuf.Timestamp occurred_at = 3;
+
+  oneof work {
+    SplitAudience split_audience = 10;
+    WriteEntries write_entries = 11;
+  }
+}
+
+// Read one page of followers from Social, publish it as WriteEntries jobs, then
+// publish another SplitAudience for the next page.
+message SplitAudience {
+  frikkinwave.common.v1.Target target = 1;
+  // Empty for the first page.
+  string page_token = 2;
+}
+
+message WriteEntries {
+  // At most 1000.
+  repeated string owner_profile_ids = 1;
+}
