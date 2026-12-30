@@ -66,6 +66,8 @@ CREATE TABLE news_story_genres (
 -- news-job takes this lock first and leaves if another run holds it, so two runs
 -- never make two stories out of one:
 --   SELECT pg_try_advisory_lock(hashtext('news-job'));
+-- The job connects to Postgres directly for this. PgBouncer hands the connection
+-- to someone else after each transaction, and the lock would go with it.
 --
 -- Each article is finished in its own transaction: join or create the story, set
 -- the article to done, and add the event to outbox_events. A crash loses at most

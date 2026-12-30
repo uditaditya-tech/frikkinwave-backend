@@ -1,0 +1,22 @@
+# Every Kafka topic. Kafka never creates one by itself, so a misspelt name fails.
+#
+# A key always goes to the same partition, which keeps its messages in order.
+# Raising the partition count moves keys, so busy topics start at 12.
+# Each consumer's dead-letter topic is added together with that consumer.
+topics:
+  auth.events:         { partitions: 3, retention_hours: 72 }  # holds email addresses, so kept briefly
+  profile.events:      { partitions: 12, retention_hours: 168 }
+  social.events:       { partitions: 12, retention_hours: 168 }
+  social.likes:        { partitions: 12, retention_hours: 72 }
+  concert.events:      { partitions: 3, retention_hours: 168 }
+  opportunity.events:  { partitions: 3, retention_hours: 168 }
+  chat.events:         { partitions: 12, retention_hours: 72 }
+  news.events:         { partitions: 3, retention_hours: 168 }
+  media.events:        { partitions: 6, retention_hours: 168 }
+  moderation.events:   { partitions: 3, retention_hours: 168 }
+  feed.fanout-jobs:    { partitions: 12, retention_hours: 24 }
+  notify.email:        { partitions: 6, retention_hours: 24 }
+  notify.sms:          { partitions: 3, retention_hours: 24 }
+  notify.push:         { partitions: 6, retention_hours: 24 }
+  media.uploads:       { partitions: 6, retention_hours: 72 }
+  search.reindex:      { partitions: 6, retention_hours: 24 }

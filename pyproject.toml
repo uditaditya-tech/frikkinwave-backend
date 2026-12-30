@@ -1,0 +1,54 @@
+[project]
+name = "frikkinwave"
+version = "0.0.0"
+description = "Musician social platform, built to learn and prove distributed-system scaling"
+requires-python = ">=3.13,<3.14"
+dependencies = []
+
+# Services and libraries join as members when each is built:
+# [tool.uv.workspace]
+# members = ["libs/*", "services/*"]
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = [
+    "confluent-kafka",
+    "jsonschema",
+    "mypy",
+    "openapi-spec-validator",
+    "psycopg[binary]",
+    "pytest",
+    "pyyaml",
+    "qdrant-client",
+    "redis",
+    "ruff",
+    "testcontainers",
+    "types-jsonschema",
+    "types-pyyaml",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["A", "ARG", "ASYNC", "B", "C4", "DTZ", "E", "F", "I", "N", "PT", "RET", "RUF", "S", "SIM", "T20", "TC", "UP", "W"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S311"]  # asserts, and random test data
+"scripts/**" = ["T20"]         # scripts print
+
+[tool.mypy]
+strict = true
+python_version = "3.13"
+files = ["tests", "scripts"]
+
+[[tool.mypy.overrides]]
+module = ["testcontainers.*", "confluent_kafka.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests/contracts"]
+addopts = "--strict-markers --strict-config -ra"

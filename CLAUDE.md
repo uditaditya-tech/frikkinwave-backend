@@ -38,4 +38,9 @@ Python, FastAPI, gRPC, Postgres, PgBouncer, Redis, Kafka, Qdrant, Next.js, Docke
 
 ## Commands
 Add build, test and run commands here as they are created.
-- Lint protobuf: `cd contracts && npx --yes @bufbuild/buf lint`
+- `make up`: start all local infrastructure and create the Kafka topics. `make down` stops it and keeps the data. `make reset` deletes the data.
+- `make check`: Ruff, mypy, buf and Trivy, as in a pull request.
+- `make test`: contract tests on real containers. One file: `uv run pytest tests/contracts/test_chat_tables.py`
+- `make test-stack`: test what `make up` started.
+- `make format`: format the code and apply safe fixes.
+- `make help`: list all commands.

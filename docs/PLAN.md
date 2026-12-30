@@ -540,7 +540,7 @@ Google Cloud gives new customers [$300 for 90 days](https://docs.cloud.google.co
 | Postgres primaries, stopped | Running databases and all replicas |
 | Media in R2, dashboards in Grafana Cloud | Kafka, Redis, Qdrant, load balancer, traffic VMs |
 
-Three commands run a session: `make up`, `make traffic` and `make down`. Qdrant is restored from a snapshot, or rebuilt from Postgres.
+Three commands run a session: `make cloud-up`, `make traffic` and `make cloud-down`. Qdrant is restored from a snapshot, or rebuilt from Postgres.
 
 ### Protection
 
@@ -567,7 +567,7 @@ Each step is finished in its final form before the next begins. The cloud is not
 9. **Search and News.** Indexing, hybrid search, “posts like this”, news pipeline, and both evaluation sets.
 10. **Frontend.** The complete Next.js app with the profile switcher.
 11. **Data and traffic tools.** Fake user generator, k6 scenarios, failure scripts.
-12. **Infrastructure code.** Terraform for both regions, Helm, Argo CD, scaling rules, dashboards, `make up` and `make down`. Tested as far as possible in CI.
+12. **Infrastructure code.** Terraform for both regions, Helm, Argo CD, scaling rules, dashboards, `make cloud-up` and `make cloud-down`. Tested as far as possible in CI.
 13. **Open the Google Cloud account.** Automatic shutdown and budget alerts first, then the parts that are always kept.
 14. **Launch.** Staging, then production in both regions.
 15. **Experiments, then game days,** with results recorded after each one.

@@ -2,10 +2,17 @@
 
 **Current step:** 2, Repository and CI (see Build order in `PLAN.md`)
 
-**Next action:** agree the step 2 plan, then build it.
+**Next action:** Udit reviews and merges the step 2 pull request, and decides whether the repository goes public. Then plan step 3, Shared libraries.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
+
+## Step 2 checklist
+- [x] Python workspace with uv, Ruff and mypy
+- [x] `make up` starts Postgres, PgBouncer, Redis, Kafka and Qdrant
+- [x] Contract tests on real containers
+- [x] Pull request checks and a nightly run
+- [ ] Failing checks block a merge. GitHub allows this only if the repository is public or on a paid plan
 
 ## Decisions made since the plan
 All 2026-12-30:
@@ -27,6 +34,8 @@ All 2026-12-30:
 - **`contracts/catalog/`, `contracts/qdrant/` and `contracts/llm/` added** for the fixed lists, the search index and the model output schemas.
 - **Reporting content added,** with a `moderation.events` topic, three tables in Social, and a moderator list in Social's settings. See decision 0018.
 - **uv is the Python package manager.**
+- **`make cloud-up` and `make cloud-down`** are the later cloud commands, because `make up` and `make down` run the local setup.
+- **`news-job` connects to Postgres directly,** not through PgBouncer, because its lock lasts longer than one transaction.
 - **Build order unchanged,** accepting that the trial and its credit may expire before launch.
 
 ## Waiting for a decision
