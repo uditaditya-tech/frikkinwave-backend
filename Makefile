@@ -7,10 +7,13 @@ BASE  ?= refs/heads/main
 DOCKER_RUN := docker run --rm -v "$(CURDIR)":/repo:ro -w /repo
 
 .DEFAULT_GOAL := help
-.PHONY: help up down reset check lint contracts scan test test-stack format
+.PHONY: help generate up down reset check lint contracts scan test test-stack format
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /|/' | column -t -s '|'
+
+generate: ## Turn the protobuf files into Python code
+	@uv run scripts/generate_contracts.py
 
 up: ## Start all local infrastructure and create the Kafka topics
 	@uv run scripts/dev_env.py
@@ -25,7 +28,7 @@ reset: ## Stop it and delete its data
 
 check: lint contracts scan ## Run every check except the tests
 
-lint: ## Ruff and mypy
+lint: generate ## Ruff and mypy
 	uv run ruff format --check .
 	uv run ruff check .
 	uv run mypy
@@ -39,7 +42,7 @@ scan: ## Look for known vulnerabilities, secrets and unsafe settings
 		--scanners vuln,secret,misconfig --severity HIGH,CRITICAL --include-dev-deps \
 		--skip-dirs .venv --skip-dirs .git .
 
-test: ## Contract tests, on real containers
+test: generate ## All tests, on real containers
 	uv run pytest
 
 test-stack: ## Test what `make up` started

@@ -6,7 +6,7 @@ from uuid import UUID
 
 import pytest
 
-from tests.contracts.conftest import Conn, Database
+from tests.conftest import Conn, Database
 
 ITEM = """INSERT INTO feed_items
               (id, source_event_id, type, actor_profile_id, subject_type, subject_id, occurred_at)

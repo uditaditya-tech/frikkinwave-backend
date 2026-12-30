@@ -1,4 +1,4 @@
-"""One real Postgres for all contract tests, with a fresh database per test file."""
+"""One real Postgres for all tests, with a fresh database per test file."""
 
 import threading
 import uuid
@@ -12,7 +12,7 @@ import yaml
 from psycopg import sql
 from testcontainers.community.postgres import PostgresContainer
 
-ROOT = Path(__file__).parent.parent.parent
+ROOT = Path(__file__).parent.parent
 CONTRACTS = ROOT / "contracts"
 
 type Conn = psycopg.Connection

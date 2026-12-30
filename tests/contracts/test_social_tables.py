@@ -7,7 +7,7 @@ from uuid import UUID
 
 import pytest
 
-from tests.contracts.conftest import Conn, Database
+from tests.conftest import Conn, Database
 
 COMMENT = """INSERT INTO comments
                  (id, target_type, target_id, author_profile_id, client_comment_id, body)

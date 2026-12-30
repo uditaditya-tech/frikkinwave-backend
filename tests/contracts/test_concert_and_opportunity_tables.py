@@ -5,7 +5,7 @@ from uuid import UUID
 import psycopg
 import pytest
 
-from tests.contracts.conftest import Conn, Database
+from tests.conftest import Conn, Database
 
 CONCERT = """INSERT INTO concerts (id, venue_id, client_request_id, title, starts_at, time_zone)
              VALUES (%s, %s, %s, 'Show', now() + %s::interval, 'Asia/Kolkata')"""

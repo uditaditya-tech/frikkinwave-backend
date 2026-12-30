@@ -12,7 +12,7 @@ from openapi_spec_validator import validate
 from referencing import Registry
 from referencing.jsonschema import DRAFT202012
 
-from tests.contracts.conftest import CONTRACTS
+from tests.conftest import CONTRACTS
 
 OPENAPI = {
     path.name: yaml.safe_load(path.read_text()) for path in (CONTRACTS / "openapi").iterdir()

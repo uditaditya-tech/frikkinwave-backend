@@ -3,7 +3,7 @@ import uuid
 import psycopg
 import pytest
 
-from tests.contracts.conftest import Database
+from tests.conftest import Database
 
 
 @pytest.fixture(scope="module", autouse=True)

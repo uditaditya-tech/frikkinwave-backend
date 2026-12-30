@@ -10,7 +10,7 @@ from qdrant_client import QdrantClient, models
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import HttpWaitStrategy
 
-from tests.contracts.conftest import CONTRACTS, image
+from tests.conftest import CONTRACTS, image
 
 INDEX = yaml.safe_load((CONTRACTS / "qdrant/search.yaml").read_text())
 INDEX_TYPES = {

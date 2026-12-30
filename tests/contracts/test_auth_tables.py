@@ -5,7 +5,7 @@ from uuid import UUID
 import psycopg
 import pytest
 
-from tests.contracts.conftest import Conn, Database
+from tests.conftest import Conn, Database
 
 USER = "INSERT INTO users (id, email) VALUES (%s, 'someone@example.com')"
 SESSION = """INSERT INTO sessions (id, user_id, refresh_token_hash, csrf_token_hash)

@@ -6,7 +6,7 @@ from uuid import UUID
 import psycopg
 import pytest
 
-from tests.contracts.conftest import Conn, Database
+from tests.conftest import Conn, Database
 
 
 @pytest.fixture(scope="module", autouse=True)

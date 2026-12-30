@@ -23,6 +23,7 @@ Musician social platform, built to learn and prove distributed-system scaling. S
 - Every gRPC call has a deadline and a fallback. Prefer batch calls.
 - Protobuf and event fields are only added, never renamed, removed or reused.
 - Migrations must work with both the old and new code.
+- Use `libs/service` for tokens, database, outbox, consumers, gRPC calls and logs. Do not write these again in a service.
 - `libs/` holds technical code only, never business logic or database models.
 - DMs and portfolio files are never indexed or logged.
 - Text from users, news and models is untrusted. Validate LLM output against a schema.
@@ -41,7 +42,8 @@ Python, FastAPI, gRPC, Postgres, PgBouncer, Redis, Kafka, Qdrant, Next.js, Docke
 Add build, test and run commands here as they are created.
 - `make up`: start all local infrastructure and create the Kafka topics. `make down` stops it and keeps the data. `make reset` deletes the data.
 - `make check`: Ruff, mypy, buf and Trivy, as in a pull request.
-- `make test`: contract tests on real containers. One file: `uv run pytest tests/contracts/test_chat_tables.py`
+- `make generate`: rebuild `libs/contracts` from the protobuf files. `make lint` and `make test` do it first.
+- `make test`: all tests on real containers. One file: `uv run pytest tests/contracts/test_chat_tables.py`
 - `make test-stack`: test what `make up` started.
 - `make format`: format the code and apply safe fixes.
 - `make help`: list all commands.

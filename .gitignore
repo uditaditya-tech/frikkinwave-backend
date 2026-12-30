@@ -25,6 +25,8 @@ docs/private/
 *.tfplan
 
 # Python
+# Generated from contracts/proto by `make generate`
+libs/contracts/src/
 __pycache__/
 *.py[cod]
 .venv/

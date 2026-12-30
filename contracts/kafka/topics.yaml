@@ -2,7 +2,8 @@
 #
 # A key always goes to the same partition, which keeps its messages in order.
 # Raising the partition count moves keys, so busy topics start at 12.
-# Each consumer's dead-letter topic is added together with that consumer.
+# Each consumer's dead-letter topic, <topic>.<consumer>.dlq, is added together with
+# that consumer. No topic may be kept for 14 days or more (decision 0019).
 topics:
   auth.events:         { partitions: 3, retention_hours: 72 }  # holds email addresses, so kept briefly
   profile.events:      { partitions: 12, retention_hours: 168 }

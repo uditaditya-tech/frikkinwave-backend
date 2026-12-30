@@ -5,7 +5,7 @@ from uuid import UUID
 import psycopg
 import pytest
 
-from tests.contracts.conftest import Conn, Database
+from tests.conftest import Conn, Database
 
 PROFILE = """INSERT INTO profiles (id, type, handle, owner_user_id, display_name, city, country)
              VALUES (%s, %s, %s, %s, 'Name', 'Noida', 'IN')"""

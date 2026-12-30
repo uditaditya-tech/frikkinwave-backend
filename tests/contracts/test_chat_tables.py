@@ -4,7 +4,7 @@ from uuid import UUID
 
 import pytest
 
-from tests.contracts.conftest import Conn, Database
+from tests.conftest import Conn, Database
 
 
 @pytest.fixture(scope="module", autouse=True)

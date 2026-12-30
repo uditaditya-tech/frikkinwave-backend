@@ -21,6 +21,9 @@ CREATE TABLE outbox_events (
 
 CREATE INDEX outbox_unpublished
     ON outbox_events (position) WHERE published_at IS NULL;
+-- Published rows are deleted after 7 days.
+CREATE INDEX outbox_published
+    ON outbox_events (published_at) WHERE published_at IS NOT NULL;
 
 -- In every service that consumes events, unless a unique key already makes a
 -- repeat harmless. Inserted in the same transaction as the event's effect.
@@ -30,3 +33,5 @@ CREATE TABLE processed_events (
     processed_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (consumer, event_id)
 );
+-- Deleted after 14 days, which must stay longer than any topic's retention.
+CREATE INDEX processed_events_by_time ON processed_events (processed_at);

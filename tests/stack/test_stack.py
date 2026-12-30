@@ -1,5 +1,6 @@
 """Checks the running Compose setup. Start it first with `make up`."""
 
+import asyncio
 import uuid
 from pathlib import Path
 
@@ -8,6 +9,7 @@ import pytest
 import redis
 import yaml
 from confluent_kafka.admin import AdminClient
+from frikkinwave_service.database import Database
 from qdrant_client import QdrantClient
 
 ROOT = Path(__file__).parent.parent.parent
@@ -78,3 +80,25 @@ def test_kafka_has_every_topic() -> None:
 def test_qdrant_answers() -> None:
     client = QdrantClient(url="http://127.0.0.1:16333", timeout=10)
     assert isinstance(client.get_collections().collections, list)
+
+
+def test_shared_library_works_through_pgbouncer() -> None:
+    """Many tasks share few connections, and each query is prepared and reused."""
+    secret = password("SOCIAL_DB_PASSWORD")
+
+    async def main() -> None:
+        address = f"postgresql://social:{secret}@127.0.0.1:16432/social"
+        async with Database(address, connections=5) as database:
+
+            async def work(number: int) -> None:
+                for _ in range(20):
+                    async with database.transaction() as conn:
+                        row = await (await conn.execute("SELECT %s::int + 1", (number,))).fetchone()
+                        assert row == (number + 1,)
+
+            await asyncio.gather(*(work(number) for number in range(20)))
+            with pytest.raises(psycopg.errors.ReadOnlySqlTransaction):
+                async with database.replica() as conn:
+                    await conn.execute("CREATE TABLE refused (id int)")
+
+    asyncio.run(main())

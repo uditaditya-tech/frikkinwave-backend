@@ -1,0 +1,29 @@
+[project]
+name = "frikkinwave-service"
+version = "0.0.0"
+description = "Technical code every service uses. No business rules and no database models"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "confluent-kafka",
+    "cryptography",
+    "fastapi",
+    "frikkinwave-contracts",
+    "grpcio",
+    "opentelemetry-exporter-otlp-proto-grpc",
+    "opentelemetry-sdk",
+    "prometheus-client",
+    "protobuf",
+    "psycopg[binary,pool]",
+    "pyjwt",
+    "uvicorn",
+]
+
+[tool.uv.sources]
+frikkinwave-contracts = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/frikkinwave_service"]

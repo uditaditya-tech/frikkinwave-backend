@@ -3,20 +3,26 @@ name = "frikkinwave"
 version = "0.0.0"
 description = "Musician social platform, built to learn and prove distributed-system scaling"
 requires-python = ">=3.13,<3.14"
-dependencies = []
-
-# Services and libraries join as members when each is built:
-# [tool.uv.workspace]
-# members = ["libs/*", "services/*"]
+dependencies = ["frikkinwave-contracts", "frikkinwave-service", "outbox-relay"]
 
 [tool.uv]
 package = false
 
+[tool.uv.workspace]
+members = ["libs/*", "services/*"]
+
+[tool.uv.sources]
+frikkinwave-contracts = { workspace = true }
+frikkinwave-service = { workspace = true }
+outbox-relay = { workspace = true }
+
 [dependency-groups]
 dev = [
     "confluent-kafka",
+    "grpcio-tools",
     "jsonschema",
     "mypy",
+    "mypy-protobuf",
     "openapi-spec-validator",
     "psycopg[binary]",
     "pytest",
@@ -25,16 +31,21 @@ dev = [
     "redis",
     "ruff",
     "testcontainers",
+    "types-grpcio",
     "types-jsonschema",
+    "types-protobuf",
     "types-pyyaml",
 ]
 
 [tool.ruff]
+extend-exclude = ["libs/contracts/src"]
 line-length = 100
 target-version = "py313"
 
 [tool.ruff.lint]
 select = ["A", "ARG", "ASYNC", "B", "C4", "DTZ", "E", "F", "I", "N", "PT", "RET", "RUF", "S", "SIM", "T20", "TC", "UP", "W"]
+
+ignore = ["N818"]  # Problem and Unavailable read better without "Error"
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S311"]  # asserts, and random test data
@@ -43,12 +54,12 @@ select = ["A", "ARG", "ASYNC", "B", "C4", "DTZ", "E", "F", "I", "N", "PT", "RET"
 [tool.mypy]
 strict = true
 python_version = "3.13"
-files = ["tests", "scripts"]
+files = ["libs/service/src", "services/outbox-relay/src", "tests", "scripts"]
 
 [[tool.mypy.overrides]]
-module = ["testcontainers.*", "confluent_kafka.*"]
+module = ["testcontainers.*", "confluent_kafka.*", "grpc_tools.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-testpaths = ["tests/contracts"]
+testpaths = ["tests/contracts", "tests/service"]
 addopts = "--strict-markers --strict-config -ra"
