@@ -81,7 +81,9 @@ async def find_by_handle(conn: Connection, handle: str) -> UUID:
 async def show(conn: Connection, profile_id: UUID, viewer: UUID | None) -> dict[str, Any]:
     row = await fetch_one(
         conn,
-        """SELECT * FROM profiles WHERE id = %(id)s AND status IN ('active', 'inactive')""",
+        """SELECT id, type, status, handle, display_name, bio, avatar_key, city, country, version,
+                  created_at, pending_avatar_id, pending_avatar_status, avatar_reject_reason
+           FROM profiles WHERE id = %(id)s AND status IN ('active', 'inactive')""",
         id=profile_id,
     )
     if row is None:
@@ -112,10 +114,12 @@ async def _show_details(
     conn: Connection, profile_id: UUID, kind: str, *, can_edit: bool
 ) -> dict[str, Any]:
     tables: dict[str, LiteralString] = {
-        "musician": "SELECT * FROM musicians WHERE profile_id = %(id)s",
-        "band": "SELECT * FROM bands WHERE profile_id = %(id)s",
-        "jampad": "SELECT * FROM jampads WHERE profile_id = %(id)s",
-        "venue": "SELECT * FROM venues WHERE profile_id = %(id)s",
+        "musician": "SELECT experience_years FROM musicians WHERE profile_id = %(id)s",
+        "band": """SELECT formed_on, show_past_members, accepts_join_requests
+                   FROM bands WHERE profile_id = %(id)s""",
+        "jampad": """SELECT area, address, lat, lng, is_address_public, hourly_rate, currency,
+                            capacity FROM jampads WHERE profile_id = %(id)s""",
+        "venue": "SELECT address, lat, lng, capacity FROM venues WHERE profile_id = %(id)s",
     }
     row = await fetch_one(conn, tables[kind], id=profile_id)
     assert row is not None  # noqa: S101 - inserted together with the profile

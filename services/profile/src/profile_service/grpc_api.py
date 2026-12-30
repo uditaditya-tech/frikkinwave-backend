@@ -50,7 +50,9 @@ class ProfileService(ProfileServiceServicer):
         async with self._database.replica() as conn:
             rows = await fetch_all(
                 conn,
-                """SELECT p.*, coalesce(j.lat, v.lat) AS lat, coalesce(j.lng, v.lng) AS lng,
+                """SELECT p.id, p.type, p.status, p.handle, p.display_name, p.avatar_key,
+                          p.city, p.country, p.version,
+                          coalesce(j.lat, v.lat) AS lat, coalesce(j.lng, v.lng) AS lng,
                           coalesce(j.is_address_public, true) AS is_exact,
                           ARRAY(SELECT genre_id::text FROM profile_genres
                                 WHERE profile_id = p.id ORDER BY genre_id) AS genre_ids

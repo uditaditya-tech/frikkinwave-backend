@@ -22,7 +22,7 @@ Musician social platform, built to learn and prove distributed-system scaling. S
 - Every consumer must handle the same event twice safely.
 - Every gRPC call has a deadline and a fallback. Prefer batch calls.
 - Protobuf and event fields are only added, never renamed, removed or reused.
-- Migrations must work with both the old and new code.
+- Migrations must work with both the old and new code. So name every column: a prepared `SELECT *` fails once when a column is added.
 - Use `libs/service` for tokens, database, outbox, consumers, gRPC calls and logs. Do not write these again in a service.
 - `libs/` holds technical code only, never business logic or database models.
 - DMs and portfolio files are never indexed or logged.

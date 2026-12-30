@@ -37,7 +37,10 @@ def show(row: dict[str, Any]) -> dict[str, Any] | None:
 async def _lock(conn: Connection, profile_id: UUID) -> dict[str, Any] | None:
     await access.lock_bands(conn, profile_id)
     return await fetch_one(
-        conn, "SELECT * FROM profiles WHERE id = %(id)s FOR NO KEY UPDATE", id=profile_id
+        conn,
+        """SELECT status, avatar_key, pending_avatar_id, pending_avatar_type, pending_avatar_status
+           FROM profiles WHERE id = %(id)s FOR NO KEY UPDATE""",
+        id=profile_id,
     )
 
 

@@ -80,7 +80,9 @@ def location(row: dict[str, Any]) -> PublicLocation:
 async def snapshot(conn: Connection, profile_id: UUID) -> ProfileSnapshot:
     row = await fetch_one(
         conn,
-        """SELECT p.*, coalesce(j.lat, v.lat) AS lat, coalesce(j.lng, v.lng) AS lng,
+        """SELECT p.type, p.status, p.handle, p.display_name, p.bio, p.avatar_key,
+                  p.city, p.country, p.owner_user_id,
+                  coalesce(j.lat, v.lat) AS lat, coalesce(j.lng, v.lng) AS lng,
                   coalesce(j.is_address_public, true) AS is_exact
            FROM profiles p
            LEFT JOIN jampads j ON j.profile_id = p.id

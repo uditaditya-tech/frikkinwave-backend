@@ -38,7 +38,7 @@ async def list_videos(
     time, row_id = paging.after(cursor)
     rows = await fetch_all(
         conn,
-        """SELECT * FROM profile_videos
+        """SELECT id, youtube_video_id, title, share_to_feed, created_at FROM profile_videos
            WHERE profile_id = %(id)s
              AND (%(time)s::timestamptz IS NULL
                   OR (created_at, id) < (%(time)s, %(row_id)s::uuid))
@@ -68,7 +68,8 @@ async def add(conn: Connection, user_id: UUID, musician_id: UUID, body: AddVideo
         row = await fetch_one(
             conn,
             """INSERT INTO profile_videos (id, profile_id, youtube_video_id, title, share_to_feed)
-               VALUES (%(id)s, %(musician)s, %(video)s, %(title)s, %(share)s) RETURNING *""",
+               VALUES (%(id)s, %(musician)s, %(video)s, %(title)s, %(share)s)
+               RETURNING id, youtube_video_id, title, share_to_feed, created_at""",
             id=uuid.uuid4(),
             musician=musician_id,
             video=video,

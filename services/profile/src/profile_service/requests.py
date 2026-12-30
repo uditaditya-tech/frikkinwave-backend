@@ -35,7 +35,9 @@ def _conflict(code: str, title: str) -> Problem:
 async def _request(conn: Connection, request_id: UUID) -> dict[str, Any] | None:
     return await fetch_one(
         conn,
-        """SELECT r.*, p.owner_user_id AS user_id, r.expires_at <= now() AS is_late
+        """SELECT r.id, r.band_id, r.musician_id, r.kind, r.status, r.created_at, r.expires_at,
+                  r.responded_at, r.past_joined_on, r.past_left_on,
+                  p.owner_user_id AS user_id, r.expires_at <= now() AS is_late
            FROM membership_requests r JOIN profiles p ON p.id = r.musician_id
            WHERE r.id = %(id)s""",
         id=request_id,
@@ -91,7 +93,9 @@ async def list_requests(
     rows = await fetch_all(
         conn,
         """SELECT * FROM (
-               SELECT r.*, r.expires_at <= now() AS is_late,
+               SELECT r.id, r.band_id, r.musician_id, r.kind, r.status, r.created_at, r.expires_at,
+                  r.responded_at, r.past_joined_on, r.past_left_on,
+                  r.expires_at <= now() AS is_late,
                       CASE WHEN r.status = 'pending' AND r.expires_at <= now() THEN 'expired'
                            ELSE r.status END AS shown_status
                FROM membership_requests r
@@ -134,7 +138,9 @@ async def _find_pending(
     """Whatever holds the slot that this kind of request needs."""
     return await fetch_one(
         conn,
-        """SELECT r.*, p.owner_user_id AS user_id
+        """SELECT r.id, r.band_id, r.musician_id, r.kind, r.status, r.created_at, r.expires_at,
+                  r.responded_at, r.past_joined_on, r.past_left_on,
+                  p.owner_user_id AS user_id
            FROM membership_requests r JOIN profiles p ON p.id = r.musician_id
            WHERE r.band_id = %(band)s AND r.musician_id = %(musician)s AND r.status = 'pending'
              AND (r.kind = 'past_member') = %(is_past)s""",

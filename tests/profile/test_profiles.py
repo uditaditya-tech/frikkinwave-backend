@@ -279,3 +279,20 @@ async def test_people_see_their_own_changes_although_the_replica_lags(
         assert (await writer.ask("GET", path, cookies="recent_write=1")).status == 200
         stop.set()
         await running
+
+
+async def test_a_migration_may_add_a_column_while_profile_runs(world: World) -> None:
+    person = await world.musician()
+    pages = [f"/v1/profiles/{person.musician}", f"/v1/musicians/{person.musician}/videos"]
+    for _ in range(12):  # often enough for every connection to prepare its queries
+        for page in pages:
+            await person.get(page)
+    for table in ("profiles", "musicians", "profile_videos"):
+        world.db.run(f"ALTER TABLE {table} ADD COLUMN later integer")
+    try:
+        for _ in range(12):
+            for page in pages:
+                await person.get(page)
+    finally:
+        for table in ("profiles", "musicians", "profile_videos"):
+            world.db.run(f"ALTER TABLE {table} DROP COLUMN later")

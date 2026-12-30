@@ -50,7 +50,8 @@ async def expire(conn: Connection, band_id: UUID, musician_id: UUID) -> None:
         """UPDATE membership_requests r SET status = 'expired' FROM profiles p
            WHERE r.band_id = %(band)s AND r.musician_id = %(musician)s AND p.id = r.musician_id
              AND r.status = 'pending' AND r.expires_at <= now()
-           RETURNING r.*, p.owner_user_id AS user_id""",
+           RETURNING r.id, r.band_id, r.musician_id, r.kind, r.status, r.created_at,
+                     p.owner_user_id AS user_id""",
         band=band_id,
         musician=musician_id,
     )
@@ -62,7 +63,8 @@ async def cancel_for_band(conn: Connection, band_id: UUID) -> None:
         conn,
         """UPDATE membership_requests r SET status = 'cancelled' FROM profiles p
            WHERE r.band_id = %(band)s AND p.id = r.musician_id AND r.status = 'pending'
-           RETURNING r.*, p.owner_user_id AS user_id""",
+           RETURNING r.id, r.band_id, r.musician_id, r.kind, r.status, r.created_at,
+                     p.owner_user_id AS user_id""",
         band=band_id,
     )
     await _publish_all(conn, rows)
@@ -74,7 +76,8 @@ async def cancel_for_musician(conn: Connection, musician_id: UUID) -> None:
         conn,
         """UPDATE membership_requests r SET status = 'cancelled' FROM profiles p
            WHERE r.musician_id = %(musician)s AND p.id = r.musician_id AND r.status = 'pending'
-           RETURNING r.*, p.owner_user_id AS user_id""",
+           RETURNING r.id, r.band_id, r.musician_id, r.kind, r.status, r.created_at,
+                     p.owner_user_id AS user_id""",
         musician=musician_id,
     )
     await _publish_all(conn, rows)
@@ -86,7 +89,8 @@ async def cancel_between(conn: Connection, first: UUID, second: UUID, actor: UUI
         """UPDATE membership_requests r SET status = 'cancelled' FROM profiles p
            WHERE (r.band_id, r.musician_id) IN ((%(a)s, %(b)s), (%(b)s, %(a)s))
              AND p.id = r.musician_id AND r.status = 'pending'
-           RETURNING r.*, p.owner_user_id AS user_id""",
+           RETURNING r.id, r.band_id, r.musician_id, r.kind, r.status, r.created_at,
+                     p.owner_user_id AS user_id""",
         a=first,
         b=second,
     )
