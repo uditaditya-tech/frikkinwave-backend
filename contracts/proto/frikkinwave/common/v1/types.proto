@@ -1,0 +1,41 @@
+syntax = "proto3";
+
+package frikkinwave.common.v1;
+
+// All IDs in every contract are UUIDs in lowercase text form.
+
+enum ProfileType {
+  PROFILE_TYPE_UNSPECIFIED = 0;
+  PROFILE_TYPE_MUSICIAN = 1;
+  PROFILE_TYPE_BAND = 2;
+  PROFILE_TYPE_JAMPAD = 3;
+  PROFILE_TYPE_VENUE = 4;
+}
+
+enum ProfileStatus {
+  PROFILE_STATUS_UNSPECIFIED = 0;
+  PROFILE_STATUS_ACTIVE = 1;
+  // A band whose last member left.
+  PROFILE_STATUS_INACTIVE = 2;
+  // The owner's account is being deleted. Not shown to anyone.
+  PROFILE_STATUS_HIDDEN = 3;
+  // Personal data has been erased.
+  PROFILE_STATUS_DELETED = 4;
+}
+
+// An entry from a fixed list, such as an instrument or a genre.
+message CatalogItem {
+  string id = 1;
+  string name = 2;
+}
+
+// A location that is safe to show publicly.
+message PublicLocation {
+  string city = 1;
+  // ISO 3166-1 alpha-2, uppercase.
+  string country = 2;
+  // Set only for jam pads and venues. Jam pad coordinates are rounded to two
+  // decimals (about 1 km) unless the owner has made the address public.
+  optional double latitude = 3;
+  optional double longitude = 4;
+}

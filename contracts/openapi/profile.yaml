@@ -1,0 +1,843 @@
+openapi: 3.1.0
+info:
+  title: Frikkinwave Profile API
+  version: 1.0.0
+  description: >
+    Musicians, bands, jam pads, venues, band membership, requests and blocks.
+    Hidden and deleted profiles return 404 everywhere.
+security:
+  - accessCookie: []
+
+paths:
+  /v1/me/profiles:
+    get:
+      operationId: listMyProfiles
+      summary: Profiles the user owns or administers, for the profile switcher
+      responses:
+        '200':
+          description: All of them; not paginated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/ProfileSummary' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+
+  /v1/instruments:
+    get:
+      operationId: listInstruments
+      summary: The fixed list of instruments
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/Catalog' }
+
+  /v1/genres:
+    get:
+      operationId: listGenres
+      summary: The fixed list of genres
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/Catalog' }
+
+  /v1/profiles:
+    post:
+      operationId: createProfile
+      summary: Create a musician, band, jam pad or venue
+      description: >
+        Creating a band makes the user's musician its first member and admin, so
+        the user needs a musician profile first.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateProfile' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '409':
+          description: 'Codes: handle_taken, musician_exists, musician_required.'
+          content:
+            application/problem+json:
+              schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+
+  /v1/profiles/by-handle/{handle}:
+    get:
+      operationId: getProfileByHandle
+      security: [{}, { accessCookie: [] }]
+      parameters:
+        - name: handle
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/Handle' }
+      responses:
+        '200': { $ref: '#/components/responses/Profile' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+
+  /v1/profiles/{profile_id}:
+    parameters:
+      - $ref: '#/components/parameters/ProfileId'
+    get:
+      operationId: getProfile
+      security: [{}, { accessCookie: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Profile' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+    patch:
+      operationId: updateProfile
+      summary: Change some fields
+      description: >
+        Fields left out are unchanged. Lists are replaced as a whole. A field
+        that does not belong to the profile's type returns 400.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateProfile' }
+      responses:
+        '200': { $ref: '#/components/responses/Profile' }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '409':
+          description: 'Codes: version_conflict (reload and retry), handle_taken.'
+          content:
+            application/problem+json:
+              schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+
+  /v1/profiles/{profile_id}/avatar-uploads:
+    parameters:
+      - $ref: '#/components/parameters/ProfileId'
+    post:
+      operationId: startAvatarUpload
+      summary: Get a short-lived URL to upload an image straight to storage
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [content_type, size_bytes]
+              properties:
+                content_type: { enum: [image/jpeg, image/png, image/webp] }
+                size_bytes: { type: integer, minimum: 1, maximum: 10485760 }
+      responses:
+        '201':
+          description: PUT the file to upload_url with exactly these headers.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [upload_id, upload_url, headers, expires_at]
+                properties:
+                  upload_id: { $ref: 'common.yaml#/components/schemas/Id' }
+                  upload_url: { type: string, format: uri }
+                  headers:
+                    type: object
+                    additionalProperties: { type: string }
+                  expires_at: { type: string, format: date-time }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+
+  /v1/profiles/{profile_id}/avatar-uploads/{upload_id}/complete:
+    parameters:
+      - $ref: '#/components/parameters/ProfileId'
+      - name: upload_id
+        in: path
+        required: true
+        schema: { $ref: 'common.yaml#/components/schemas/Id' }
+    post:
+      operationId: completeAvatarUpload
+      summary: Say the file is uploaded, so it can be checked
+      description: >
+        The old avatar stays until the new one passes its checks. Starting
+        another upload replaces this one. Repeating the call is harmless.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+      responses:
+        '202': { description: Queued for checking }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '409':
+          description: 'Code: upload_replaced.'
+          content:
+            application/problem+json:
+              schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+
+  /v1/musicians/{profile_id}/videos:
+    parameters:
+      - $ref: '#/components/parameters/ProfileId'
+    get:
+      operationId: listVideos
+      security: [{}, { accessCookie: [] }]
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/Cursor'
+        - $ref: 'common.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Video' }
+                  next_cursor: { type: [string, 'null'] }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+    post:
+      operationId: addVideo
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [url, title, share_to_feed]
+              properties:
+                url:
+                  type: string
+                  maxLength: 200
+                  description: A YouTube link. Only the video ID is stored.
+                title: { type: string, minLength: 1, maxLength: 200 }
+                share_to_feed: { type: boolean }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Video' }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '409':
+          description: 'Code: video_exists.'
+          content:
+            application/problem+json:
+              schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+
+  /v1/musicians/{profile_id}/videos/{video_id}:
+    parameters:
+      - $ref: '#/components/parameters/ProfileId'
+      - name: video_id
+        in: path
+        required: true
+        schema: { $ref: 'common.yaml#/components/schemas/Id' }
+    delete:
+      operationId: removeVideo
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+      responses:
+        '204': { description: Removed }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+
+  /v1/bands/{band_id}/members:
+    parameters:
+      - $ref: '#/components/parameters/BandId'
+    get:
+      operationId: listBandMembers
+      security: [{}, { accessCookie: [] }]
+      parameters:
+        - name: state
+          in: query
+          description: >
+            Past members are listed only if the band shows them. Otherwise the
+            list is empty, except for the band's admins.
+          schema: { enum: [active, past], default: active }
+        - $ref: 'common.yaml#/components/parameters/Cursor'
+        - $ref: 'common.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Longest-serving first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/BandMember' }
+                  next_cursor: { type: [string, 'null'] }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+
+  /v1/bands/{band_id}/members/{musician_id}:
+    parameters:
+      - $ref: '#/components/parameters/BandId'
+      - name: musician_id
+        in: path
+        required: true
+        schema: { $ref: 'common.yaml#/components/schemas/Id' }
+    patch:
+      operationId: updateBandMember
+      summary: Promote, demote, or set what an active member plays in this band
+      description: >
+        Only an admin may change is_admin. An admin or the member may change
+        instrument_ids.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                is_admin: { type: boolean }
+                instrument_ids: { $ref: '#/components/schemas/IdList' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BandMember' }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '409':
+          description: 'Code: last_admin. Promote someone else first.'
+          content:
+            application/problem+json:
+              schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+    delete:
+      operationId: endBandMembership
+      summary: Leave the band, or remove a member as an admin
+      description: >
+        If the last admin goes, the longest-serving member is promoted. If the
+        last member goes, the band becomes inactive.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+      responses:
+        '204': { description: No longer a member }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+
+  /v1/membership-requests:
+    get:
+      operationId: listMembershipRequests
+      summary: Requests to or from the acting musician or band
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+        - name: box
+          in: query
+          required: true
+          schema: { enum: [incoming, outgoing] }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/RequestStatus' }
+        - $ref: 'common.yaml#/components/parameters/Cursor'
+        - $ref: 'common.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/MembershipRequest' }
+                  next_cursor: { type: [string, 'null'] }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+    post:
+      operationId: createMembershipRequest
+      summary: Invite a musician, ask to join a band, or list a past member
+      description: >
+        The acting profile is the band for invite and past_member, and the
+        musician for join_request; target_profile_id is the other side.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateMembershipRequest' }
+      responses:
+        '200':
+          description: >
+            The other side had already asked, so that request is now accepted
+            and is returned here.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MembershipRequest' }
+        '201':
+          description: Pending
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MembershipRequest' }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '409':
+          description: >
+            Codes: already_member, already_pending, join_requests_closed,
+            rejected_recently (wait 30 days), not_allowed (includes blocks, and
+            does not say so).
+          content:
+            application/problem+json:
+              schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+
+  /v1/membership-requests/{request_id}/accept:
+    parameters:
+      - $ref: '#/components/parameters/RequestId'
+    post:
+      operationId: acceptMembershipRequest
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [share_to_feed]
+              properties:
+                share_to_feed:
+                  type: boolean
+                  description: Ignored for past_member, which is never posted.
+      responses:
+        '200': { $ref: '#/components/responses/MembershipRequest' }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/NotPending' }
+
+  /v1/membership-requests/{request_id}/reject:
+    parameters:
+      - $ref: '#/components/parameters/RequestId'
+    post:
+      operationId: rejectMembershipRequest
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      responses:
+        '200': { $ref: '#/components/responses/MembershipRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/NotPending' }
+
+  /v1/membership-requests/{request_id}/withdraw:
+    parameters:
+      - $ref: '#/components/parameters/RequestId'
+    post:
+      operationId: withdrawMembershipRequest
+      summary: Take back a request your side made
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      responses:
+        '200': { $ref: '#/components/responses/MembershipRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/NotPending' }
+
+  /v1/blocks:
+    get:
+      operationId: listBlocks
+      summary: Profiles the acting profile has blocked
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+        - $ref: 'common.yaml#/components/parameters/Cursor'
+        - $ref: 'common.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/ProfileSummary' }
+                  next_cursor: { type: [string, 'null'] }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+
+  /v1/blocks/{profile_id}:
+    parameters:
+      - $ref: '#/components/parameters/ProfileId'
+    put:
+      operationId: blockProfile
+      summary: Block a profile and cancel pending requests between the two
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      responses:
+        '204': { description: Blocked. Repeating is harmless. }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+    delete:
+      operationId: unblockProfile
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      responses:
+        '204': { description: Not blocked. Repeating is harmless. }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+
+components:
+  securitySchemes:
+    accessCookie:
+      $ref: 'common.yaml#/components/securitySchemes/accessCookie'
+
+  parameters:
+    ProfileId:
+      name: profile_id
+      in: path
+      required: true
+      schema: { $ref: 'common.yaml#/components/schemas/Id' }
+    BandId:
+      name: band_id
+      in: path
+      required: true
+      schema: { $ref: 'common.yaml#/components/schemas/Id' }
+    RequestId:
+      name: request_id
+      in: path
+      required: true
+      schema: { $ref: 'common.yaml#/components/schemas/Id' }
+
+  responses:
+    Catalog:
+      description: The whole list, sorted by name
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [items]
+            properties:
+              items:
+                type: array
+                items: { $ref: '#/components/schemas/CatalogItem' }
+    Profile:
+      description: The profile
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Profile' }
+    MembershipRequest:
+      description: The request in its new state
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MembershipRequest' }
+    NotPending:
+      description: 'Code: not_pending. Already answered, or expired.'
+      content:
+        application/problem+json:
+          schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+
+  schemas:
+    Handle:
+      type: string
+      pattern: '^[a-z0-9_]{3,30}$'
+    ProfileType:
+      enum: [musician, band, jampad, venue]
+    RequestKind:
+      enum: [invite, join_request, past_member]
+    RequestStatus:
+      enum: [pending, accepted, rejected, withdrawn, expired, cancelled]
+    SkillLevel:
+      enum: [beginner, intermediate, advanced, professional]
+    IdList:
+      type: array
+      maxItems: 20
+      uniqueItems: true
+      items: { $ref: 'common.yaml#/components/schemas/Id' }
+    CatalogItem:
+      type: object
+      required: [id, name]
+      properties:
+        id: { $ref: 'common.yaml#/components/schemas/Id' }
+        name: { type: string }
+    MusicianInstrumentInput:
+      type: object
+      additionalProperties: false
+      required: [instrument_id, skill_level]
+      properties:
+        instrument_id: { $ref: 'common.yaml#/components/schemas/Id' }
+        skill_level: { $ref: '#/components/schemas/SkillLevel' }
+    HourlyRate:
+      type: object
+      additionalProperties: false
+      required: [amount, currency]
+      properties:
+        amount:
+          type: string
+          pattern: '^\d{1,8}(\.\d{1,2})?$'
+          description: A decimal as text, so no precision is lost.
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+
+    ProfileSummary:
+      type: object
+      required: [id, type, status, handle, display_name, avatar_url, city, country]
+      properties:
+        id: { $ref: 'common.yaml#/components/schemas/Id' }
+        type: { $ref: '#/components/schemas/ProfileType' }
+        status: { enum: [active, inactive] }
+        handle: { $ref: '#/components/schemas/Handle' }
+        display_name: { type: string }
+        avatar_url: { type: [string, 'null'], format: uri }
+        city: { type: string }
+        country: { type: string }
+
+    Profile:
+      description: The details object matches the type; the other three are absent.
+      allOf:
+        - $ref: '#/components/schemas/ProfileSummary'
+        - type: object
+          required: [bio, genres, version, can_edit, created_at]
+          properties:
+            bio: { type: string }
+            genres:
+              type: array
+              items: { $ref: '#/components/schemas/CatalogItem' }
+            version:
+              type: integer
+              format: int64
+              description: Send this back when updating.
+            can_edit:
+              type: boolean
+              description: Whether this user owns or administers the profile.
+            created_at: { type: string, format: date-time }
+            musician:
+              type: object
+              required: [experience_years, instruments]
+              properties:
+                experience_years: { type: [integer, 'null'] }
+                instruments:
+                  type: array
+                  items:
+                    type: object
+                    required: [instrument, skill_level]
+                    properties:
+                      instrument: { $ref: '#/components/schemas/CatalogItem' }
+                      skill_level: { $ref: '#/components/schemas/SkillLevel' }
+            band:
+              type: object
+              required: [formed_on, show_past_members, accepts_join_requests]
+              properties:
+                formed_on: { type: [string, 'null'], format: date }
+                show_past_members: { type: boolean }
+                accepts_join_requests: { type: boolean }
+            jampad:
+              type: object
+              required: [area, address, lat, lng, is_address_public, hourly_rate, capacity]
+              properties:
+                area: { type: string }
+                address:
+                  type: [string, 'null']
+                  description: Null unless public or the owner is asking.
+                lat:
+                  type: number
+                  description: Rounded to two decimals whenever address is null.
+                lng:
+                  type: number
+                  description: Rounded to two decimals whenever address is null.
+                is_address_public: { type: boolean }
+                hourly_rate:
+                  oneOf:
+                    - $ref: '#/components/schemas/HourlyRate'
+                    - type: 'null'
+                capacity: { type: [integer, 'null'] }
+            venue:
+              type: object
+              required: [address, lat, lng, capacity]
+              properties:
+                address: { type: string }
+                lat: { type: number }
+                lng: { type: number }
+                capacity: { type: [integer, 'null'] }
+
+    CreateProfile:
+      type: object
+      additionalProperties: false
+      description: Send the details object that matches the type, and no other.
+      required: [type, handle, display_name, city, country, share_to_feed]
+      properties:
+        type: { $ref: '#/components/schemas/ProfileType' }
+        handle: { $ref: '#/components/schemas/Handle' }
+        display_name: { type: string, minLength: 1, maxLength: 80 }
+        bio: { type: string, maxLength: 2000 }
+        city: { type: string, minLength: 1, maxLength: 100 }
+        country: { type: string, pattern: '^[A-Z]{2}$' }
+        genre_ids: { $ref: '#/components/schemas/IdList' }
+        share_to_feed: { type: boolean }
+        musician: { $ref: '#/components/schemas/MusicianInput' }
+        band: { $ref: '#/components/schemas/BandInput' }
+        jampad:
+          allOf:
+            - $ref: '#/components/schemas/JampadInput'
+            - required: [area, address, lat, lng]
+        venue:
+          allOf:
+            - $ref: '#/components/schemas/VenueInput'
+            - required: [address, lat, lng]
+      oneOf:
+        - properties: { type: { const: musician }, band: false, jampad: false, venue: false }
+        - properties: { type: { const: band }, musician: false, jampad: false, venue: false }
+        - properties: { type: { const: jampad }, musician: false, band: false, venue: false }
+          required: [jampad]
+        - properties: { type: { const: venue }, musician: false, band: false, jampad: false }
+          required: [venue]
+
+    UpdateProfile:
+      type: object
+      additionalProperties: false
+      minProperties: 2
+      required: [version]
+      properties:
+        version:
+          type: integer
+          format: int64
+          description: The version being edited. A newer one on the server returns 409.
+        handle: { $ref: '#/components/schemas/Handle' }
+        display_name: { type: string, minLength: 1, maxLength: 80 }
+        bio: { type: string, maxLength: 2000 }
+        city: { type: string, minLength: 1, maxLength: 100 }
+        country: { type: string, pattern: '^[A-Z]{2}$' }
+        genre_ids: { $ref: '#/components/schemas/IdList' }
+        musician: { $ref: '#/components/schemas/MusicianInput' }
+        band: { $ref: '#/components/schemas/BandInput' }
+        jampad: { $ref: '#/components/schemas/JampadInput' }
+        venue: { $ref: '#/components/schemas/VenueInput' }
+
+    MusicianInput:
+      type: object
+      additionalProperties: false
+      properties:
+        experience_years: { type: [integer, 'null'], minimum: 0, maximum: 100 }
+        instruments:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/MusicianInstrumentInput' }
+    BandInput:
+      type: object
+      additionalProperties: false
+      properties:
+        formed_on: { type: [string, 'null'], format: date }
+        show_past_members: { type: boolean }
+        accepts_join_requests: { type: boolean }
+    JampadInput:
+      type: object
+      additionalProperties: false
+      properties:
+        area: { type: string, minLength: 1, maxLength: 100 }
+        address: { type: string, minLength: 1, maxLength: 300 }
+        lat: { type: number, minimum: -90, maximum: 90 }
+        lng: { type: number, minimum: -180, maximum: 180 }
+        is_address_public: { type: boolean, default: false }
+        hourly_rate:
+          oneOf:
+            - $ref: '#/components/schemas/HourlyRate'
+            - type: 'null'
+        capacity: { type: [integer, 'null'], minimum: 1 }
+    VenueInput:
+      type: object
+      additionalProperties: false
+      properties:
+        address: { type: string, minLength: 1, maxLength: 300 }
+        lat: { type: number, minimum: -90, maximum: 90 }
+        lng: { type: number, minimum: -180, maximum: 180 }
+        capacity: { type: [integer, 'null'], minimum: 1 }
+
+    Video:
+      type: object
+      required: [id, youtube_video_id, title, share_to_feed, created_at]
+      properties:
+        id: { $ref: 'common.yaml#/components/schemas/Id' }
+        youtube_video_id: { type: string }
+        title: { type: string }
+        share_to_feed: { type: boolean }
+        created_at: { type: string, format: date-time }
+
+    BandMember:
+      type: object
+      required: [musician, is_admin, instruments, joined_at, left_at]
+      properties:
+        musician: { $ref: '#/components/schemas/ProfileSummary' }
+        is_admin: { type: boolean }
+        instruments:
+          type: array
+          items: { $ref: '#/components/schemas/CatalogItem' }
+        joined_at: { type: string, format: date-time }
+        left_at: { type: [string, 'null'], format: date-time }
+
+    CreateMembershipRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, target_profile_id]
+      properties:
+        kind: { $ref: '#/components/schemas/RequestKind' }
+        target_profile_id: { $ref: 'common.yaml#/components/schemas/Id' }
+        share_to_feed:
+          type: boolean
+          default: false
+          description: Used only if this immediately accepts the other side's request.
+        past_joined_on: { type: string, format: date }
+        past_left_on: { type: string, format: date }
+      oneOf:
+        - properties: { kind: { const: past_member } }
+          required: [past_joined_on, past_left_on]
+        - properties:
+            kind: { enum: [invite, join_request] }
+            past_joined_on: false
+            past_left_on: false
+
+    MembershipRequest:
+      type: object
+      required: [id, kind, status, band, musician, created_at, expires_at, responded_at,
+                 past_joined_on, past_left_on]
+      properties:
+        id: { $ref: 'common.yaml#/components/schemas/Id' }
+        kind: { $ref: '#/components/schemas/RequestKind' }
+        status: { $ref: '#/components/schemas/RequestStatus' }
+        band: { $ref: '#/components/schemas/ProfileSummary' }
+        musician: { $ref: '#/components/schemas/ProfileSummary' }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        responded_at: { type: [string, 'null'], format: date-time }
+        past_joined_on: { type: [string, 'null'], format: date }
+        past_left_on: { type: [string, 'null'], format: date }

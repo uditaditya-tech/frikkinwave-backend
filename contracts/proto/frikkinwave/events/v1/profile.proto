@@ -1,0 +1,175 @@
+syntax = "proto3";
+
+package frikkinwave.events.v1;
+
+import "frikkinwave/common/v1/types.proto";
+import "frikkinwave/events/v1/metadata.proto";
+import "google/protobuf/timestamp.proto";
+
+// Topic: profile.events. Key: the profile that changed.
+// Membership facts use the band's ID. Block facts use the blocker's ID.
+//
+// Never carries a jam pad's private address or exact position.
+//
+// share_to_feed is the user's "don't share" choice. Feed creates an item only
+// when it is true, so a missing value never publishes anything.
+message ProfileEvent {
+  EventMetadata metadata = 1;
+
+  oneof payload {
+    ProfileCreated profile_created = 10;
+    ProfileUpdated profile_updated = 11;
+    ProfileStatusChanged profile_status_changed = 12;
+    PerformanceVideoAdded performance_video_added = 13;
+    PerformanceVideoRemoved performance_video_removed = 14;
+    MemberJoined member_joined = 15;
+    MemberLeft member_left = 16;
+    BandAdminChanged band_admin_changed = 17;
+    PastMemberListed past_member_listed = 18;
+    MembershipRequested membership_requested = 19;
+    MembershipRequestClosed membership_request_closed = 20;
+    ProfileBlocked profile_blocked = 21;
+    ProfileUnblocked profile_unblocked = 22;
+  }
+}
+
+// The full public state, so Search can index and Feed can cache without a call.
+message ProfileSnapshot {
+  string id = 1;
+  frikkinwave.common.v1.ProfileType type = 2;
+  frikkinwave.common.v1.ProfileStatus status = 3;
+  string handle = 4;
+  string display_name = 5;
+  string bio = 6;
+  string avatar_key = 7;
+  frikkinwave.common.v1.PublicLocation location = 8;
+  repeated frikkinwave.common.v1.CatalogItem genres = 9;
+  // Musicians only.
+  repeated frikkinwave.common.v1.CatalogItem instruments = 10;
+  // Empty for bands, which have no owner.
+  string owner_user_id = 11;
+}
+
+message ProfileCreated {
+  ProfileSnapshot profile = 1;
+  bool share_to_feed = 2;
+}
+
+// Never appears in the feed.
+message ProfileUpdated {
+  ProfileSnapshot profile = 1;
+}
+
+message ProfileStatusChanged {
+  string profile_id = 1;
+  frikkinwave.common.v1.ProfileType type = 2;
+  frikkinwave.common.v1.ProfileStatus status = 3;
+}
+
+message PerformanceVideoAdded {
+  string video_id = 1;
+  string profile_id = 2;
+  string youtube_video_id = 3;
+  string title = 4;
+  bool share_to_feed = 5;
+}
+
+message PerformanceVideoRemoved {
+  string video_id = 1;
+  string profile_id = 2;
+}
+
+message MemberJoined {
+  string band_id = 1;
+  string musician_id = 2;
+  string musician_user_id = 3;
+  bool is_admin = 4;
+  google.protobuf.Timestamp joined_at = 5;
+  bool share_to_feed = 6;
+}
+
+enum MemberLeftReason {
+  MEMBER_LEFT_REASON_UNSPECIFIED = 0;
+  MEMBER_LEFT_REASON_LEFT = 1;
+  // Notify the musician. Never appears in the feed.
+  MEMBER_LEFT_REASON_REMOVED = 2;
+  MEMBER_LEFT_REASON_ACCOUNT_DELETED = 3;
+}
+
+message MemberLeft {
+  string band_id = 1;
+  string musician_id = 2;
+  string musician_user_id = 3;
+  MemberLeftReason reason = 4;
+  google.protobuf.Timestamp left_at = 5;
+}
+
+// Sent whenever admin rights start or end, including when an admin leaves and
+// when the longest-serving member is promoted. Chat clears cached access and
+// closes the user's open sockets for this band.
+message BandAdminChanged {
+  string band_id = 1;
+  string musician_id = 2;
+  string musician_user_id = 3;
+  bool is_admin = 4;
+}
+
+// The musician agreed to be shown as a former member.
+message PastMemberListed {
+  string band_id = 1;
+  string musician_id = 2;
+  google.protobuf.Timestamp joined_at = 3;
+  google.protobuf.Timestamp left_at = 4;
+}
+
+enum MembershipRequestKind {
+  MEMBERSHIP_REQUEST_KIND_UNSPECIFIED = 0;
+  // Band to musician.
+  MEMBERSHIP_REQUEST_KIND_INVITE = 1;
+  // Musician to band.
+  MEMBERSHIP_REQUEST_KIND_JOIN_REQUEST = 2;
+  // Band to musician.
+  MEMBERSHIP_REQUEST_KIND_PAST_MEMBER = 3;
+}
+
+enum MembershipRequestStatus {
+  MEMBERSHIP_REQUEST_STATUS_UNSPECIFIED = 0;
+  MEMBERSHIP_REQUEST_STATUS_PENDING = 1;
+  MEMBERSHIP_REQUEST_STATUS_ACCEPTED = 2;
+  MEMBERSHIP_REQUEST_STATUS_REJECTED = 3;
+  MEMBERSHIP_REQUEST_STATUS_WITHDRAWN = 4;
+  MEMBERSHIP_REQUEST_STATUS_EXPIRED = 5;
+  MEMBERSHIP_REQUEST_STATUS_CANCELLED = 6;
+}
+
+// Never appears in the feed.
+message MembershipRequested {
+  string request_id = 1;
+  MembershipRequestKind kind = 2;
+  string band_id = 3;
+  string musician_id = 4;
+  string musician_user_id = 5;
+  google.protobuf.Timestamp expires_at = 6;
+}
+
+// Never appears in the feed. An accepted request also produces MemberJoined or
+// PastMemberListed, which is what the feed uses.
+message MembershipRequestClosed {
+  string request_id = 1;
+  MembershipRequestKind kind = 2;
+  string band_id = 3;
+  string musician_id = 4;
+  string musician_user_id = 5;
+  MembershipRequestStatus status = 6;
+}
+
+// Must never cause a notification: the blocked side is not told.
+message ProfileBlocked {
+  string blocker_profile_id = 1;
+  string blocked_profile_id = 2;
+}
+
+message ProfileUnblocked {
+  string blocker_profile_id = 1;
+  string blocked_profile_id = 2;
+}

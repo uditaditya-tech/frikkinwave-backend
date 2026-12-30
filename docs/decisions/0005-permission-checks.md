@@ -1,0 +1,14 @@
+# 0005. Profile answers permission checks, and failure means no
+
+Date: 2026-12-30. Status: accepted.
+
+**Decision:** Chat, Social, Concert and Opportunity ask Profile over gRPC whether a user may act as a profile, on every write. Profile answers from its primary database. If it cannot answer in time, the write is refused with 503.
+
+**Why:** Profile owns ownership and band admin data. A removed admin must lose access at once.
+
+**Cost:** if Profile is down, writes in those services stop. Reads continue. Profile therefore runs at least two pods.
+
+**Rejected:**
+- Permissions inside the access token: wrong for up to 15 minutes after a removal.
+- A copy in each service, kept up to date by events: wrong whenever Kafka lags.
+- Falling back to a cached answer: wrong exactly when it matters.

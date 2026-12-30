@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package frikkinwave.events.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// The envelope. It is field 1 of every message on a *.events topic.
+//
+// Each topic carries exactly one message type, whose oneof holds the facts that
+// topic can announce. A consumer that finds no known payload was built before
+// that fact existed: it must skip the message, not send it to a dead-letter topic.
+message EventMetadata {
+  // Equal to outbox_events.id. Consumers use it to ignore repeats.
+  string event_id = 1;
+  google.protobuf.Timestamp occurred_at = 2;
+  // Name of the publishing service, such as "profile".
+  string producer = 3;
+  // The thing that changed. Equal to the Kafka key, except on topics whose key
+  // is deliberately spread across partitions.
+  string aggregate_id = 4;
+  // Rises with every change to the aggregate. A consumer holding a copy ignores
+  // any state older than what it already has. Zero when not versioned.
+  int64 aggregate_version = 5;
+  // The person who caused the change. Empty when the system did.
+  string actor_user_id = 6;
+  // W3C trace context, so a trace continues across Kafka.
+  string traceparent = 7;
+}

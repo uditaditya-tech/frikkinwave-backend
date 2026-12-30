@@ -1,0 +1,90 @@
+openapi: 3.1.0
+info:
+  title: Frikkinwave shared REST parts
+  version: 1.0.0
+  description: Has no endpoints. The other files reference these components.
+paths: {}
+components:
+  securitySchemes:
+    accessCookie:
+      type: apiKey
+      in: cookie
+      name: access_token
+      description: Auth's 15-minute access token. HttpOnly.
+
+  parameters:
+    CsrfToken:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      description: Required on every write.
+      schema: { type: string }
+    ActingProfile:
+      name: X-Acting-Profile-Id
+      in: header
+      required: true
+      description: >
+        The profile the user is acting as. Used where the path does not already
+        name it. The service checks ownership or band admin status every time.
+      schema: { $ref: '#/components/schemas/Id' }
+    Cursor:
+      name: cursor
+      in: query
+      description: The next_cursor from the previous page.
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+
+  responses:
+    BadRequest:
+      description: The request is malformed or breaks a field rule.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: No valid access token.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: The item is public, but this user may not change it.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Does not exist, or is private and not visible to this user.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: The current state does not allow this. See code.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    Id:
+      type: string
+      format: uuid
+    Problem:
+      type: object
+      description: RFC 9457 problem details, plus a stable code.
+      required: [title, status, code]
+      properties:
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code:
+          type: string
+          description: Stable and machine-readable. Clients branch on this, never on text.
+        errors:
+          type: array
+          description: One entry per invalid field.
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string }
+              message: { type: string }

@@ -1,0 +1,106 @@
+syntax = "proto3";
+
+package frikkinwave.profile.v1;
+
+import "frikkinwave/common/v1/types.proto";
+
+// Internal only; never routed through the API gateway.
+//
+// Every request accepts 1 to 200 entries, otherwise INVALID_ARGUMENT.
+// Callers set a deadline of about 200 ms.
+service ProfileService {
+  // For showing names and avatars. May be served from the cache or a replica.
+  // Fallback: the caller's cached copy.
+  rpc BatchGetProfiles(BatchGetProfilesRequest) returns (BatchGetProfilesResponse);
+
+  // May this user act as this profile? Always answered from the primary.
+  // Fallback: refuse the write. Never use a cached answer.
+  rpc BatchCheckPermissions(BatchCheckPermissionsRequest) returns (BatchCheckPermissionsResponse);
+
+  // Has either profile blocked the other? Always answered from the primary.
+  // Fallback: refuse the write.
+  rpc BatchCheckBlocks(BatchCheckBlocksRequest) returns (BatchCheckBlocksResponse);
+
+  // Which users run each profile: the owner, or a band's current admins.
+  // Used for shared inboxes. Always answered from the primary.
+  // Fallback: do not deliver live. The saved message is still there on refresh.
+  rpc BatchListControllers(BatchListControllersRequest) returns (BatchListControllersResponse);
+}
+
+message BatchGetProfilesRequest {
+  repeated string profile_ids = 1;
+}
+
+message BatchGetProfilesResponse {
+  // In no particular order. Unknown, hidden and deleted profiles are left out,
+  // so a caller must handle a missing ID.
+  repeated ProfileSummary profiles = 1;
+}
+
+message ProfileSummary {
+  string id = 1;
+  frikkinwave.common.v1.ProfileType type = 2;
+  frikkinwave.common.v1.ProfileStatus status = 3;
+  string handle = 4;
+  string display_name = 5;
+  // Empty when there is no approved avatar.
+  string avatar_key = 6;
+  frikkinwave.common.v1.PublicLocation location = 7;
+  int64 version = 8;
+}
+
+message BatchCheckPermissionsRequest {
+  repeated PermissionCheck checks = 1;
+}
+
+message PermissionCheck {
+  string user_id = 1;
+  string profile_id = 2;
+}
+
+message BatchCheckPermissionsResponse {
+  // Same length and order as the request.
+  repeated PermissionResult results = 1;
+}
+
+message PermissionResult {
+  // True only if the user owns or administers the profile and it is active.
+  bool allowed = 1;
+  // Lets a caller add its own rule, such as "only a venue creates concerts".
+  // Unspecified when the profile does not exist.
+  frikkinwave.common.v1.ProfileType profile_type = 2;
+}
+
+message BatchCheckBlocksRequest {
+  repeated ProfilePair pairs = 1;
+}
+
+message ProfilePair {
+  string first_profile_id = 1;
+  string second_profile_id = 2;
+}
+
+message BatchCheckBlocksResponse {
+  // Same length and order as the request.
+  repeated BlockResult results = 1;
+}
+
+message BlockResult {
+  // True if either side blocked the other. Which side is not revealed.
+  bool blocked = 1;
+}
+
+message BatchListControllersRequest {
+  repeated string profile_ids = 1;
+}
+
+message BatchListControllersResponse {
+  // Same length and order as the request.
+  repeated ProfileControllers results = 1;
+}
+
+message ProfileControllers {
+  string profile_id = 1;
+  // Empty when the profile is unknown or not active.
+  repeated string user_ids = 2;
+}

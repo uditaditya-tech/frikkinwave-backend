@@ -1,0 +1,41 @@
+# Frikkinwave
+
+Musician social platform, built to learn and prove distributed-system scaling. Solo developer, strong in Python.
+
+## Read first
+- `docs/STATUS.md`: current step and next action. Read at the start of every session; update it at the end.
+- `docs/PLAN.md`: the approved plan. It is long, so read only the sections the task needs.
+- `docs/SCHEMA_NOTES.md`: column-level tables and tricky SQL. Read before touching a schema.
+
+## Hard rules
+- Build each part once, in its final form. No throwaway versions and no simplified stand-ins.
+- Follow the build order in `docs/PLAN.md`. Do not start a later step early.
+- Do not add a technology that is not in the plan. If the plan seems wrong, stop and say so.
+- Never create or change real cloud resources without explicit approval. No cloud account until step 13.
+- No secrets in Git.
+
+## Architecture rules
+- A user has no role. Permission comes from profile ownership or active band admin status, checked in the service on every write.
+- A service never reads another service's tables. It uses gRPC when it needs an answer and Kafka when it announces a fact.
+- Events go through the outbox table, in the same transaction as the change. Never publish straight to Kafka from a request.
+- Every consumer must handle the same event twice safely.
+- Every gRPC call has a deadline and a fallback. Prefer batch calls.
+- Protobuf and event fields are only added, never renamed, removed or reused.
+- Migrations must work with both the old and new code.
+- `libs/` holds technical code only, never business logic or database models.
+- DMs and portfolio files are never indexed or logged.
+- Text from users, news and models is untrusted. Validate LLM output against a schema.
+- Experiments are configuration switches, not separate code.
+
+## Stack
+Python, FastAPI, gRPC, Postgres, PgBouncer, Redis, Kafka, Qdrant, Next.js, Docker Compose, Terraform, Helm, Argo CD, GKE, GitHub Actions. Tests: pytest, Testcontainers, k6. Quality: Ruff, mypy, buf.
+
+## Working style
+- Plan before multi-file changes and wait for approval.
+- Write tests with the code. Concurrency rules need a real Postgres test, not a mock.
+- Say directly when something is a bad idea.
+- Explain new infrastructure concepts one at a time, with small diagrams.
+
+## Commands
+Add build, test and run commands here as they are created.
+- Lint protobuf: `cd contracts && npx --yes @bufbuild/buf lint`
