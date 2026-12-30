@@ -353,13 +353,9 @@ def test_a_concert_can_be_followed_and_gets_one_reminder() -> None:
         conn.execute(
             "UPDATE concerts SET starts_at = now() + interval '20 hours' WHERE id = %s", (concert,)
         )
+    remind = "docker compose exec -T concert service remind"
     for _ in range(2):
-        subprocess.run(
-            ["docker", "compose", "exec", "-T", "concert", "service", "remind"],
-            cwd=ROOT,
-            capture_output=True,
-            check=True,
-        )
+        subprocess.run(remind.split(), cwd=ROOT, capture_output=True, check=True)  # noqa: S603
     with connect("concert", 16432, "concert") as conn:
         row = conn.execute(
             "SELECT version, reminded_for = starts_at FROM concerts WHERE id = %s", (concert,)
