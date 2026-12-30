@@ -3,9 +3,8 @@ info:
   title: Frikkinwave Notification API
   version: 1.0.0
   description: >
-    Alerts, the live stream, and how each person wants to be told. Everything
-    here belongs to the signed-in user, not to one profile. Served by the live
-    workload.
+    Alerts and the live stream. Everything here belongs to the signed-in user,
+    not to one profile. Served by the live workload.
 security:
   - accessCookie: []
 
@@ -40,6 +39,7 @@ paths:
             text/event-stream:
               schema: { type: string }
         '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '429': { $ref: 'common.yaml#/components/responses/TooManyRequests' }
 
   /v1/notifications:
     get:
@@ -106,206 +106,11 @@ paths:
         '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
         '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
 
-  /v1/notification-preferences:
-    get:
-      operationId: getPreferences
-      responses:
-        '200': { $ref: '#/components/responses/Preferences' }
-        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
-    patch:
-      operationId: updatePreferences
-      parameters:
-        - $ref: 'common.yaml#/components/parameters/CsrfToken'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [changes]
-              properties:
-                changes:
-                  type: array
-                  minItems: 1
-                  maxItems: 24
-                  items: { $ref: '#/components/schemas/Preference' }
-      responses:
-        '200': { $ref: '#/components/responses/Preferences' }
-        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
-        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
-        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
-        '409':
-          description: 'Code: phone_required. Add a phone number before turning on SMS or WhatsApp.'
-          content:
-            application/problem+json:
-              schema: { $ref: 'common.yaml#/components/schemas/Problem' }
-
-  /v1/notification-preferences/unsubscribe:
-    post:
-      operationId: unsubscribeByEmail
-      summary: One-click unsubscribe from an email
-      description: >
-        Needs no sign-in, because mail apps call it. The signed token names one
-        user and one category, and can do nothing but turn that email off.
-      security: []
-      parameters:
-        - name: token
-          in: query
-          required: true
-          schema: { type: string, maxLength: 500 }
-      responses:
-        '204': { description: Turned off. Repeating is harmless. }
-        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
-
-  /v1/phone:
-    get:
-      operationId: getPhone
-      responses:
-        '200':
-          description: The confirmed number, mostly hidden
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [phone]
-                properties:
-                  phone: { type: [string, 'null'], examples: ['+91******3210'] }
-        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
-    put:
-      operationId: startPhoneCheck
-      summary: Send a six-digit code to a new number
-      description: The old number stays until the new one is confirmed. At most 3 codes an hour.
-      parameters:
-        - $ref: 'common.yaml#/components/parameters/CsrfToken'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [phone, channel]
-              properties:
-                phone: { type: string, pattern: '^\+[1-9][0-9]{6,14}$' }
-                channel: { enum: [sms, whatsapp] }
-      responses:
-        '202': { description: Code on its way. Valid for 10 minutes. }
-        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
-        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
-        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
-        '429': { $ref: 'common.yaml#/components/responses/TooManyRequests' }
-    delete:
-      operationId: removePhone
-      summary: Forget the number and turn off SMS and WhatsApp
-      parameters:
-        - $ref: 'common.yaml#/components/parameters/CsrfToken'
-      responses:
-        '204': { description: Removed }
-        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
-        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
-
-  /v1/phone/confirm:
-    post:
-      operationId: confirmPhone
-      parameters:
-        - $ref: 'common.yaml#/components/parameters/CsrfToken'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [code]
-              properties:
-                code: { type: string, pattern: '^[0-9]{6}$' }
-      responses:
-        '204': { description: Confirmed }
-        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
-        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
-        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
-        '409':
-          description: 'Codes: wrong_code, code_expired (also after 5 wrong tries).'
-          content:
-            application/problem+json:
-              schema: { $ref: 'common.yaml#/components/schemas/Problem' }
-
-  /v1/push-subscriptions:
-    put:
-      operationId: savePushSubscription
-      summary: Allow alerts in this browser when the site is closed
-      parameters:
-        - $ref: 'common.yaml#/components/parameters/CsrfToken'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [endpoint, p256dh, auth]
-              properties:
-                endpoint:
-                  type: string
-                  format: uri
-                  maxLength: 1000
-                  description: Must belong to a known browser push service.
-                p256dh: { type: string, maxLength: 200 }
-                auth: { type: string, maxLength: 100 }
-      responses:
-        '204': { description: Saved. Repeating is harmless. }
-        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
-        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
-        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
-
-  /v1/push-subscriptions/remove:
-    post:
-      operationId: removePushSubscription
-      parameters:
-        - $ref: 'common.yaml#/components/parameters/CsrfToken'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [endpoint]
-              properties:
-                endpoint: { type: string, maxLength: 1000 }
-      responses:
-        '204': { description: Removed. Repeating is harmless. }
-        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
-        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
-
 components:
   securitySchemes:
     accessCookie:
       $ref: 'common.yaml#/components/securitySchemes/accessCookie'
-  responses:
-    Preferences:
-      description: Every allowed combination, with defaults filled in
-      content:
-        application/json:
-          schema:
-            type: object
-            required: [items]
-            properties:
-              items:
-                type: array
-                items: { $ref: '#/components/schemas/Preference' }
   schemas:
-    Preference:
-      type: object
-      additionalProperties: false
-      required: [category, channel, enabled]
-      properties:
-        category: { enum: [requests, bands, concerts, opportunities, comments, messages] }
-        channel:
-          enum: [email, sms, whatsapp, push]
-          description: sms and whatsapp are possible only for requests and concerts.
-        enabled: { type: boolean }
     NotificationType:
       description: Clients must ignore types they do not know.
       enum:
@@ -336,10 +141,8 @@ components:
         seq: { type: integer, format: int64 }
         type: { $ref: '#/components/schemas/NotificationType' }
         profile_id:
+          $ref: 'common.yaml#/components/schemas/Id'
           description: Which of the user's profiles it is about.
-          oneOf:
-            - $ref: 'common.yaml#/components/schemas/Id'
-            - type: 'null'
         actor:
           description: Null when the system did it, or that profile is gone.
           oneOf:

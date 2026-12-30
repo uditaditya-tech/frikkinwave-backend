@@ -139,4 +139,4 @@ outbox_events (id PK, topic, key, type, payload, created_at, published_at NULL)
 The relay reads unpublished rows in order. A crash after publishing sends the event again, so consumers must ignore repeats.
 
 ## Notification
-The final design is `contracts/tables/notification.sql`.
+The final design is `services/notification/src/notification_service/migrations/versions/v0001_tables.sql`.

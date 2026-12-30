@@ -37,9 +37,9 @@ def notify(conn: Conn, event: UUID, users: list[UUID], collapse_key: str | None 
         if known:
             continue
         conn.execute(
-            """INSERT INTO notifications (user_id, seq, type, subject_type, subject_id,
-                                          source_event_id, collapse_key)
-               VALUES (%s, %s, 'comment', 'post', gen_random_uuid(), %s, %s)""",
+            """INSERT INTO notifications (user_id, seq, type, profile_id, subject_type,
+                                          subject_id, source_event_id, collapse_key)
+               VALUES (%s, %s, 'comment', gen_random_uuid(), 'post', gen_random_uuid(), %s, %s)""",
             (user, last_seq + 1, event, collapse_key),
         )
         conn.execute("UPDATE recipients SET last_seq = %s WHERE user_id = %s", (last_seq + 1, user))
@@ -93,28 +93,9 @@ def test_many_messages_make_one_unread_alert(db: Database) -> None:
     assert db.value(count) == 2
 
 
-def test_a_delivery_is_claimed_once(db: Database) -> None:
-    (user,), delivery = people(db, 1), uuid.uuid4()
-    notify(db.conn, uuid.uuid4(), [user])
-    db.run(
-        "INSERT INTO deliveries (id, user_id, seq, channel) VALUES (%s, %s, 1, 'sms')",
-        delivery,
-        user,
-    )
-
-    def claim(conn: Conn) -> int:
-        return conn.execute(
-            """UPDATE deliveries SET status = 'sending', attempts = attempts + 1
-               WHERE id = %s AND status = 'pending'""",
-            (delivery,),
-        ).rowcount
-
-    assert sorted(db.race(claim, claim, claim)) == [0, 0, 1]
-
-
 def test_rules(db: Database) -> None:
-    (user,) = people(db, 1)
-    prefer = "INSERT INTO preferences VALUES (%s, %s, 'sms', true)"
-    db.rejects("paid_channels_are_limited", prefer, user, "comments")
-    db.run(prefer, user, "concerts")
-    db.rejects("phone", "UPDATE recipients SET phone = '98765' WHERE user_id = %s", user)
+    profile = "INSERT INTO known_profiles VALUES (gen_random_uuid(), %s, %s, 1)"
+    db.run(profile, "Rude", "hidden")
+    db.run(profile, "", "deleted")
+    db.rejects("deleted_profiles_have_no_name", profile, "Rude", "deleted")
+    db.rejects("status", profile, "Rude", "gone")

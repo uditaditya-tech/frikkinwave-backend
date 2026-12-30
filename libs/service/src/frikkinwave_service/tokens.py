@@ -13,6 +13,7 @@ import uuid
 from base64 import urlsafe_b64encode
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from time import monotonic
 
 import jwt
@@ -33,6 +34,8 @@ class User:
     id: uuid.UUID
     session_id: uuid.UUID
     csrf_hash: str
+    # A connection that stays open must end here, or signing out would not end it.
+    expires_at: datetime
 
     def csrf_matches(self, header: str | None) -> bool:
         """Another site can make the browser send cookies, but cannot read the
@@ -126,6 +129,11 @@ class TokenVerifier:
                 leeway=5,
                 options={"require": REQUIRED},
             )
-            return User(uuid.UUID(claims["sub"]), uuid.UUID(claims["sid"]), str(claims["csrf"]))
+            return User(
+                uuid.UUID(claims["sub"]),
+                uuid.UUID(claims["sid"]),
+                str(claims["csrf"]),
+                datetime.fromtimestamp(claims["exp"], UTC),
+            )
         except (jwt.InvalidTokenError, ValueError, AttributeError) as error:
             raise InvalidToken from error

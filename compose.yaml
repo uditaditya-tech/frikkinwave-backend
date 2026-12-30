@@ -110,6 +110,17 @@ x-feed: &feed
     AUTH_KEYS_URL: http://auth:8000/.well-known/jwks.json
     MEDIA_URL: ${R2_PUBLIC_URL:-}
 
+x-notification: &notification
+  image: frikkinwave/notification
+  build: { context: ., args: { SERVICE: notification } }
+  environment:
+    DATABASE_URL: postgresql://notification:${NOTIFICATION_DB_PASSWORD:?run make up}@pgbouncer-activity:6432/notification
+    KAFKA_BOOTSTRAP: kafka:9092
+    LIVE_URL: redis://redis-live:6379/0
+    TOKEN_ISSUER: frikkinwave-local
+    TOKEN_AUDIENCE: frikkinwave
+    AUTH_KEYS_URL: http://auth:8000/.well-known/jwks.json
+
 x-health: &health
   interval: 3s
   timeout: 3s
@@ -438,6 +449,33 @@ services:
       DATABASE_URL: postgresql://feed:${FEED_DB_PASSWORD:?run make up}@pgbouncer-activity:6432/feed
       KAFKA_BOOTSTRAP: kafka:9092
     depends_on: *feed-needs
+
+  notification-migrate:
+    <<: [*notification, *service]
+    command: ["migrate"]
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://notification:${NOTIFICATION_DB_PASSWORD:?run make up}@postgres-activity:5432/notification
+    healthcheck: { disable: true }
+    depends_on:
+      postgres-activity: { condition: service_healthy }
+
+  notify-worker:
+    <<: [*notification, *service]
+    command: ["decide"]
+    depends_on:
+      notification-migrate: { condition: service_completed_successfully }
+      pgbouncer-activity: { condition: service_healthy }
+      redis-live: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  live:
+    <<: [*notification, *service]
+    command: ["live"]
+    ports: ["127.0.0.1:18007:8000"]
+    depends_on:
+      notification-migrate: { condition: service_completed_successfully }
+      pgbouncer-activity: { condition: service_healthy }
+      redis-live: { condition: service_healthy }
 
   media-worker:
     <<: *service

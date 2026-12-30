@@ -16,9 +16,6 @@ topics:
   media.events:        { partitions: 6, retention_hours: 168 }
   moderation.events:   { partitions: 3, retention_hours: 168 }
   feed.fanout-jobs:    { partitions: 12, retention_hours: 24 }
-  notify.email:        { partitions: 6, retention_hours: 24 }
-  notify.sms:          { partitions: 3, retention_hours: 24 }
-  notify.push:         { partitions: 6, retention_hours: 24 }
   media.uploads:       { partitions: 6, retention_hours: 72 }
   media.deletions:     { partitions: 3, retention_hours: 168 }
   search.reindex:      { partitions: 6, retention_hours: 24 }
@@ -46,3 +43,9 @@ topics:
   opportunity.events.feed.dlq:    { partitions: 1, retention_hours: 312 }
   profile.events.feed.dlq:        { partitions: 1, retention_hours: 312 }
   social.events.feed.dlq:         { partitions: 1, retention_hours: 312 }
+  auth.events.notification.dlq:   { partitions: 1, retention_hours: 96 }  # may hold an email address
+  chat.events.notification.dlq:   { partitions: 1, retention_hours: 312 }
+  concert.events.notification.dlq: { partitions: 1, retention_hours: 312 }
+  opportunity.events.notification.dlq: { partitions: 1, retention_hours: 312 }
+  profile.events.notification-profiles.dlq: { partitions: 1, retention_hours: 312 }
+  social.events.notification.dlq: { partitions: 1, retention_hours: 312 }

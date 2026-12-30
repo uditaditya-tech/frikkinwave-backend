@@ -296,6 +296,8 @@ async def update(
     )
     if "starts_at" in changed:
         fact.previous_starts_at.FromDatetime(before["starts_at"])
+    if "title" in changed:
+        fact.previous_title = before["title"]
     await publish(conn, row, ConcertEvent(concert_updated=fact), user)
     return await show_one(conn, row)
 

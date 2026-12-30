@@ -1,6 +1,6 @@
 # 0012. Who is notified, and how
 
-Date: 2026-12-30. Status: accepted.
+Date: 2026-12-30. Status: accepted. Everything about sending outside the app is replaced by decision 0028: the defaults, the categories, "Sending twice", and the reason that an email needs an address.
 
 **Decision:** Notification keeps small copies of names, who runs each profile, and who follows each concert, all from events. It writes one row per person, then sends outside messages as separate jobs.
 

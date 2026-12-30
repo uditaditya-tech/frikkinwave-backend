@@ -23,7 +23,7 @@ dependencies = [
 [project.optional-dependencies]
 # For services that hand out upload links, and media-worker.
 storage = ["boto3"]
-# For services that use Redis.
+# For services that use Redis, as a cache or for live messages.
 cache = ["redis"]
 
 [tool.uv.sources]

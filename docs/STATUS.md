@@ -1,8 +1,8 @@
 # Status
 
-**Current step:** 8, Notification and Chat, not started (see Build order in `PLAN.md`)
+**Current step:** 8, Notification and Chat. Alerts are done, Chat is next (see Build order in `PLAN.md`)
 
-**Next action:** propose step 8 for approval. One real Google sign-in is still untested.
+**Next action:** build Chat. One real Google sign-in is still untested.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
@@ -37,6 +37,11 @@
 - [x] Opening feeds: ranking, nearby, scrolling, outages
 - [x] The follower limits 0, 10,000 and unlimited, measured. See `MEASUREMENTS.md`.
 
+## Step 8 checklist
+- [x] Alerts in the app: who is told, the list, the live stream
+- [ ] Chat: messages, requests, sockets
+- [ ] 5,000 open connections on one container, measured
+
 ## Decisions made since the plan
 All 2026-12-30:
 - **Layout:** `contracts/`, `services/`, `libs/`, `web/`, `tools/`, `deploy/`, `infra/`, `tests/e2e/`, `docs/decisions/`. Each folder is created at its own step. Generated code is not committed. A service's table design becomes its first migration, so there is only one copy.
@@ -52,7 +57,7 @@ All 2026-12-30:
 - **`jam_invites` and `pdf_uploads` tables added to Opportunity,** for direct jam invites, and so PDFs are checked before they are attached.
 - **`viewer_blocks` table added to Feed,** a copy of blocks used only for display, so nearby items leave out blocked people without a call to the US.
 - **Opening a feed may use a slightly old permission check** (`allow_stale`), the only exception to decision 0005.
-- **Five tables added to Notification.** Four are copies built from events, so alerts do not depend on other services and a reminder can find a concert's followers. `phone_verifications` confirms a number before SMS or WhatsApp.
+- **Four tables added to Notification.** They are copies built from events, so alerts do not depend on other services and a reminder can find a concert's followers.
 - **`search.reindex` topic added,** so the search index can be rebuilt without reading other services' tables or replaying real events.
 - **`contracts/catalog/`, `contracts/qdrant/` and `contracts/llm/` added** for the fixed lists, the search index and the model output schemas.
 - **Reporting content added,** with a `moderation.events` topic, three tables in Social, and a moderator list in Social's settings. See decision 0018.
@@ -85,6 +90,7 @@ All 2026-12-30:
 - **How a feed is opened:** newest first with a head start for the reader's country, and limits on news and nearby items. See decision 0027.
 - **Three fields added to Social's gRPC answers** (an image's ID, a post's creation time, a follower count), because `feed.yaml` promises them.
 - **`redis` is the Python client for Redis,** used through `Cache` in `libs/service`.
+- **Nothing is sent outside the app.** `notify-sender` and everything it needed are gone. See decision 0028.
 - **Build order unchanged.**
 
 ## Known gaps

@@ -9,6 +9,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -479,3 +480,36 @@ def test_a_shared_audition_reaches_a_follower() -> None:
     post = send(leader, "http://127.0.0.1:18005/v1/opportunities", body, acting=band)["id"]
     item = open_feed(fan, me, "audition", band)
     assert item["audition"]["opportunity_id"] == post
+
+
+def hint(user: dict[str, str], after: Callable[[], object]) -> int:
+    """Opens the live stream, does something, and waits for the number of the new alert."""
+    request = urllib.request.Request(
+        "http://127.0.0.1:18007/v1/live",
+        headers={"Cookie": f"access_token={user['access_token']}"},
+    )
+    with urllib.request.urlopen(request, timeout=30) as stream:  # noqa: S310
+        assert stream.readline() == b": connected\n"
+        after()
+        for line in stream:
+            if line.startswith(b"data: "):
+                return int(json.loads(line[6:])["seq"])
+    pytest.fail("The stream ended without a hint")
+
+
+def test_a_band_invites_a_musician_who_hears_at_once() -> None:
+    """Profile, Kafka, notify-worker, Redis and live together."""
+    leader, drummer = make_fake_user(), make_fake_user()
+    make_profile(leader)
+    band = make_profile(leader, "band", display_name="The Rudes")["id"]
+    me = make_profile(drummer)["id"]
+    body = {"kind": "invite", "target_profile_id": me}
+    seq = hint(
+        drummer,
+        lambda: send(leader, "http://127.0.0.1:18002/v1/membership-requests", body, acting=band),
+    )
+    found = send(drummer, f"http://127.0.0.1:18007/v1/notifications?min_seq={seq}")
+    assert found["unread_count"] == 1
+    (alert,) = found["items"]
+    assert (alert["type"], alert["profile_id"]) == ("band_invite", me)
+    assert alert["actor"] == {"profile_id": band, "display_name": "The Rudes"}

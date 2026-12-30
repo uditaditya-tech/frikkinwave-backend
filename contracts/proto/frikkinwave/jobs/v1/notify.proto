@@ -4,8 +4,11 @@ package frikkinwave.jobs.v1;
 
 import "frikkinwave/events/v1/metadata.proto";
 
-// Topics: notify.email, notify.sms (SMS and WhatsApp) and notify.push.
-// Key: user ID. Read by notify-sender, which runs separately for each topic, so
+// Not used. Alerts are only shown in the app (decision 0028). It stays because
+// published messages are never removed, and would serve as it is if sending is added.
+//
+// It was meant for one topic per channel: email, SMS and WhatsApp, and browser.
+// Key: user ID. Meant for a notify-sender that runs separately for each topic, so
 // a slow provider delays only its own channel.
 //
 // Carries no address, text or code. The sender reads those from Notification's

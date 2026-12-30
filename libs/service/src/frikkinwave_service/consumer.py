@@ -38,7 +38,8 @@ CLEAN = """DELETE FROM processed_events WHERE (consumer, event_id) IN (
                WHERE processed_at < now() - interval '14 days' LIMIT 5000)"""
 
 type Partition = tuple[str, int]
-type Handler[M: Message] = Callable[[Connection, Sequence[M]], Awaitable[None]]
+type AfterCommit = Callable[[], Awaitable[None]]
+type Handler[M: Message] = Callable[[Connection, Sequence[M]], Awaitable[AfterCommit | None]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -337,6 +338,9 @@ class _Consumer[M: Message]:
 class EventConsumer[M: Message](_Consumer[M]):
     """handle(conn, events) makes its changes through conn and nothing else, so
     that they are saved or undone together with the record that they happened.
+
+    It may return something to do once they are saved, such as a live hint. A crash
+    can skip that, so nothing may depend on it.
     """
 
     def __init__(
@@ -368,12 +372,15 @@ class EventConsumer[M: Message](_Consumer[M]):
             tasks.create_task(self._consume_until(stop))
 
     async def _effect(self, events: Sequence[_Event[M]]) -> int:
+        afterwards: AfterCommit | None = None
         async with self._database.transaction() as conn:
             found = await conn.execute(REMEMBER, (self._name, [e.id for e in events]))
             new = {row[0] for row in await found.fetchall()}
             fresh = {event.id: event for event in events if event.id in new}
             if fresh:
-                await self._handle(conn, [event.message for event in fresh.values()])
+                afterwards = await self._handle(conn, [event.message for event in fresh.values()])
+        if afterwards:
+            await afterwards()
         return len(fresh)
 
 

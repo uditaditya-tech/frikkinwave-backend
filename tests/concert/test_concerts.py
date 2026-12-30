@@ -122,6 +122,7 @@ async def test_changing_a_concert(world: World) -> None:
     assert answer.body["performer_band_ids"] == [comes.id, stays.id]
     event = world.events(concert)[-1].concert_updated
     assert event.previous_starts_at.ToJsonString()[:19] == concert["starts_at"][:19]
+    assert event.previous_title == concert["title"]
     assert list(event.added_band_ids) == [comes.id]
     assert [(r.band_id, r.removed_by) for r in event.removed_performers] == [
         (goes.id, BY.PERFORMER_REMOVED_BY_VENUE)
@@ -136,6 +137,7 @@ async def test_changing_a_concert(world: World) -> None:
     assert len(world.events(concert)) == 2
     text = await venue.change(answer.body, description="New")
     assert not world.events(concert)[-1].concert_updated.HasField("previous_starts_at")
+    assert not world.events(concert)[-1].concert_updated.previous_title
     # Only the order. And the venue may change its mind about a band it removed.
     turned = await venue.change(text.body, performer_band_ids=[stays.id, comes.id, goes.id])
     assert turned.body["performer_band_ids"] == [stays.id, comes.id, goes.id]

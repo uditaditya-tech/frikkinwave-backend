@@ -112,7 +112,7 @@ Consent is required when an action makes a public claim about someone or gives s
 
 - Semantic search covers the feed, people and all other profiles. DMs and portfolio files are never indexed.
 - News comes only from an approved list of sources, links out, and never copies article text or photos. About one feed item in eight at most.
-- Notifications go by email, SMS or WhatsApp, and browser. SMS and WhatsApp are kept for confirmations and reminders because each message costs money.
+- Notifications are shown in the app, live while it is open. Nothing is sent outside it: no email, SMS, WhatsApp or browser alerts for a closed tab (decision 0028).
 
 ## Architecture and regions
 
@@ -153,7 +153,7 @@ gRPC is used for Feed to Profile, Feed to Social, and Chat, Social, Concert and 
 
 ## Services and workloads
 
-Ten services run as 19 workloads: 16 long-running containers and 3 scheduled jobs. A service is split into several workloads only when the parts scale on different signals.
+Ten services run as 18 workloads: 15 long-running containers and 3 scheduled jobs. A service is split into several workloads only when the parts scale on different signals.
 
 | Service | Purpose | Workloads |
 | --- | --- | --- |
@@ -164,14 +164,13 @@ Ten services run as 19 workloads: 16 long-running containers and 3 scheduled job
 | Opportunity | Auditions, jam posts, applications | `opportunity` |
 | Feed | Builds and serves feeds | `feed-api`, `feed-fanout` |
 | Chat | DMs over WebSocket | `chat` |
-| Notification | Decides, sends and streams alerts | `notify-worker`, `notify-sender`, `live` |
+| Notification | Decides and streams alerts | `notify-worker`, `live` |
 | Search | Query parsing, hybrid search, indexing | `search-api`, `search-indexer` |
 | News | Fetches and classifies music news | `news-job` (scheduled) |
 | Shared | Image checks and resizing; event publishing | `media-worker`, `outbox-relay` |
 
 - **`account-erasure-job`** runs daily and erases accounts whose 30-day deletion period is over.
 - **`counter-worker`** batches likes and follower counts so a viral post does not queue thousands of updates on one row.
-- **`notify-sender`** runs per channel, so slow email never delays browser alerts.
 - **`media-worker`** checks type and size, removes location data, creates thumbnails and runs moderation before an image is shown.
 - **`outbox-relay`** is one image with a small instance for each service that publishes events.
 - **Next split, only if measured:** move follows out of Social if fan-out reads slow down posts.
@@ -256,12 +255,8 @@ Prometheus stays inside the cluster so that autoscaling and rollbacks do not dep
 | Need | Choice |
 | --- | --- |
 | Sign-in | Google (OpenID Connect) |
-| Browser alerts when the tab is closed | Web Push |
-| Email, SMS and WhatsApp | One provider each, behind a common interface |
 | Embeddings and LLM | Model API, behind a common interface; embeddings must handle several languages, including Japanese |
 | News | Approved RSS feeds, then NewsData.io if coverage is thin |
-
-Fake users must never trigger real emails or messages. Synthetic accounts always use a test sender, which can also be made slow on purpose.
 
 ## Data model and events
 
@@ -278,7 +273,7 @@ Postgres is the source of truth. Redis, Qdrant and precomputed feeds can all be 
 | Opportunity | `opportunities`, `applications`, `application_attachments`, `pdf_uploads`, `jam_invites` |
 | Feed | `feed_items`, `feed_item_audiences`, `feed_entries`, `viewer_blocks` |
 | Chat | `conversations`, `messages`, `read_states` |
-| Notification | `notifications`, `deliveries`, `preferences`, `push_subscriptions`, `recipients`, `known_profiles`, `profile_controllers`, `concert_followers`, `phone_verifications` |
+| Notification | `notifications`, `recipients`, `known_profiles`, `profile_controllers`, `concert_followers` |
 | News | `news_sources`, `news_stories`, `news_articles`, `news_story_genres` |
 
 Every service that publishes events also has an `outbox_events` table. Every consumer records the event IDs it has handled, unless a unique key already does that job.
@@ -312,7 +307,6 @@ Every service that publishes events also has an `outbox_events` table. Every con
 | `chat.events` | Conversation ID | Notification only |
 | `news.events` | Story ID | Feed, Search |
 | `feed.fanout-jobs` | Batch ID | `feed-fanout` workers |
-| `notify.email`, `notify.sms`, `notify.push` | User ID | `notify-sender` |
 | `search.reindex` | ID of the thing | `search-indexer` |
 | `moderation.events` | User or profile ID | Auth, Profile |
 | `media.uploads` | File ID | `media-worker` |
@@ -362,7 +356,7 @@ The hybrid feed is built once, with a follower limit that decides how each autho
 
 - **SSE:** the notification is saved to Postgres, then announced on a Redis channel for that user. The pod holding the connection pushes a small hint, and the browser fetches the details.
 - **Reconnecting:** the browser sends the last event ID it saw, and missed alerts are resent from Postgres. Random delays prevent everyone reconnecting or refetching together.
-- **Chat:** a message is acknowledged only after it is saved. Redis delivers it to the right pod, and Kafka tells Notification in case the recipient is offline.
+- **Chat:** a message is acknowledged only after it is saved. Redis delivers it to the right pod, and Kafka tells Notification, which keeps one alert until the conversation is read.
 - **Removed admins:** `BandAdminChanged` clears cached access and closes their open sockets, because a socket is otherwise checked only when it connects.
 
 ### Search
@@ -399,7 +393,7 @@ Pods needed = current pods × (current value ÷ target), rounded up. Four pods a
 | `feed-api`, `search-api` | Requests per pod | 70% of one pod’s measured limit | 2–10 |
 | `feed-fanout` | Kafka lag | 1,000 messages per pod | 1–12 |
 | `counter-worker`, `notify-worker` | Kafka lag | 500 messages per pod | 1–6 |
-| `notify-sender`, `media-worker`, `search-indexer` | Kafka lag | 200 messages per pod | 1–4 |
+| `media-worker`, `search-indexer` | Kafka lag | 200 messages per pod | 1–4 |
 | `live`, `chat` | Open connections | 5,000 per pod | 2–6 |
 | `outbox-relay` | Fixed | – | 1 per publishing service |
 
@@ -503,7 +497,6 @@ Each one uses a setting or a script on the finished system.
 | Popular cache key expires | Stampede on the database | One refresh at a time, random expiry |
 | 10,000 users like one post | Updates queue on one row | Batched counters |
 | Celebrity posts to 1M followers | Huge fan-out delay | Hybrid feed limit |
-| Very slow email provider | Growing backlog | Timeouts, retries, dead letters |
 | Kill a node | Dropped requests | Disruption budgets, graceful shutdown |
 | Release during load | Dropped requests | Probes and drain delay |
 | Release a deliberately slow version | p99 rises | Canary rolls back |
@@ -552,7 +545,7 @@ Each step is finished in its final form before the next begins. The cloud is not
 5. **Social and media.** Posts, uploads, moderation, follows, likes with batched counters, comments.
 6. **Concert and Opportunity.** Line-ups, reminders, auditions, applications, jam posts.
 7. **Feed.** Hybrid design with the follower limit, nearby items and country ranking.
-8. **Notification and Chat.** Email, SMS and WhatsApp, Web Push, SSE and WebSockets.
+8. **Notification and Chat.** Alerts in the app, SSE and WebSockets.
 9. **Search and News.** Indexing, hybrid search, “posts like this”, news pipeline, and both evaluation sets.
 10. **Frontend.** The complete Next.js app with the profile switcher.
 11. **Data and traffic tools.** Fake user generator, k6 scenarios, failure scripts.
@@ -583,7 +576,6 @@ The largest risk is launching everything at once: the first cloud start-up will 
 | Work stops halfway | Each finished service works and is tested on its own |
 | Trial vCPU limit is too low | Check the quota on day one; lower the maximums or run one region at a time |
 | Credit runs out | Pay for occasional sessions, or run the US region alone |
-| SMS and WhatsApp need sender approval | Apply early; the test sender works meanwhile |
 
 ### Decisions to confirm
 
@@ -594,7 +586,7 @@ Each has a default, so none blocks step 1.
 - [x] **Edit and delete messages.** Default: delete only, leaving “message deleted”.
 - [x] **Band group chat.** Default: not included; DMs are between two profiles.
 - [x] **Two database instances** instead of one. Decided: two (decision 0016).
-- [ ] **Model and message providers.** Choose at steps 8 and 9, after comparing current prices.
+- [ ] **Model provider.** Choose at step 9, after comparing current prices. Message providers are not needed (decision 0028).
 
 ### Deliberately left out
 

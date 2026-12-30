@@ -10,7 +10,7 @@ import pytest
 import yaml
 from frikkinwave.events.v1.metadata_pb2 import EventMetadata
 from frikkinwave.events.v1.moderation_pb2 import ModerationEvent, UserBanDecided
-from frikkinwave_service.consumer import EventConsumer, Handler
+from frikkinwave_service.consumer import AfterCommit, EventConsumer, Handler
 from frikkinwave_service.database import Connection, Database
 from frikkinwave_service.kafka import Publisher, Record
 from frikkinwave_service.outbox import announcer
@@ -114,6 +114,26 @@ async def test_an_event_is_saved_only_with_its_change(db: conftest.Database) -> 
     assert (metadata.event_id, metadata.producer) == (str(rows[0][0]), "social")
     assert metadata.aggregate_version == 7
     db.run("TRUNCATE outbox_events")
+
+
+async def test_what_follows_an_event_happens_once_it_is_saved(
+    db: conftest.Database, kafka: Kafka
+) -> None:
+    """Such as a live hint: whoever gets it must find what it announces."""
+    topic = kafka.create("afterwards")
+    found: list[object] = []
+
+    async def handle(conn: Connection, _: Sequence[ModerationEvent]) -> AfterCommit:
+        await conn.execute("INSERT INTO effects (topic, person) VALUES (%s, 'a')", (topic,))
+
+        async def look() -> None:
+            found.append(people(db, topic))
+
+        return look
+
+    async with Database(db.dsn) as database, running(consumer(kafka, topic, database, handle)):
+        await put(kafka, topic, [ready_made("a")])
+        await until(lambda: found == [["a"]])
 
 
 async def test_a_crash_after_publishing_repeats_the_event_but_not_its_effect(

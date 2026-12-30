@@ -25,7 +25,7 @@ message AuthEvent {
 message UserRegistered {
   string user_id = 1;
   string email = 2;
-  // A generated account. Notification must use the test sender for it.
+  // A generated account.
   bool is_synthetic = 3;
 }
 
@@ -36,7 +36,6 @@ message UserEmailChanged {
 }
 
 // Profile hides the user's profiles and ends their band memberships at once.
-// Notification stops sending to them.
 message UserDeletionRequested {
   string user_id = 1;
   // When UserErased is due.
@@ -44,7 +43,6 @@ message UserDeletionRequested {
 }
 
 // Profile hides the user's profiles and ends their band memberships.
-// Notification stops sending to them.
 message UserBanned {
   string user_id = 1;
 }
