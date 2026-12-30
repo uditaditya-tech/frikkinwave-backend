@@ -1,0 +1,264 @@
+openapi: 3.1.0
+info:
+  title: Frikkinwave Moderation API
+  version: 1.0.0
+  description: >
+    Reporting, and the page where moderators decide. Served by Social.
+    Everything under /v1/moderation returns 404 to anyone who is not on the
+    moderator list, so the page does not reveal that it exists.
+security:
+  - accessCookie: []
+
+paths:
+  /v1/reports:
+    post:
+      operationId: report
+      summary: Report a post, comment or profile
+      description: >
+        Nobody is told who reported. Reporting the same thing again while it is
+        waiting changes nothing. At most 20 a day for each person.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [target_type, target_id, reason]
+              properties:
+                target_type: { $ref: '#/components/schemas/TargetType' }
+                target_id: { $ref: 'common.yaml#/components/schemas/Id' }
+                reason: { $ref: '#/components/schemas/Reason' }
+                note: { type: string, maxLength: 1000 }
+      responses:
+        '204': { description: Received }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '429': { $ref: 'common.yaml#/components/responses/TooManyRequests' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/moderation/cases:
+    get:
+      operationId: listCases
+      parameters:
+        - name: status
+          in: query
+          schema: { enum: [open, closed], default: open }
+        - $ref: 'common.yaml#/components/parameters/Cursor'
+        - $ref: 'common.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Case' }
+                  next_cursor: { type: [string, 'null'] }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+
+  /v1/moderation/cases/{case_id}:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      operationId: getCase
+      responses:
+        '200':
+          description: The case, with what is needed to decide
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Case'
+                  - type: object
+                    required: [notes, controllers, decision]
+                    properties:
+                      notes:
+                        type: array
+                        maxItems: 100
+                        description: What reporters wrote, newest first, without names.
+                        items: { type: string }
+                      controllers:
+                        type: array
+                        description: Who runs the owner profile now, for choosing whom to ban.
+                        items: { $ref: 'common.yaml#/components/schemas/Id' }
+                      decision:
+                        oneOf:
+                          - $ref: '#/components/schemas/Action'
+                          - type: 'null'
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/moderation/cases/{case_id}/decide:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    post:
+      operationId: decideCase
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Decision' }
+      responses:
+        '200':
+          description: Decided. Hiding and bans take effect within seconds.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Action' }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '409':
+          description: >
+            Codes: already_decided, is_moderator (a moderator cannot be banned
+            here), not_a_controller (user_id does not run this profile).
+          content:
+            application/problem+json:
+              schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/moderation/actions:
+    get:
+      operationId: listActions
+      summary: The record of every decision
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/Cursor'
+        - $ref: 'common.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Action' }
+                  next_cursor: { type: [string, 'null'] }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+
+  /v1/moderation/actions/{action_id}/undo:
+    parameters:
+      - name: action_id
+        in: path
+        required: true
+        schema: { $ref: 'common.yaml#/components/schemas/Id' }
+    post:
+      operationId: undoAction
+      summary: Lift a ban or show a hidden profile again
+      description: >
+        Band memberships, future concerts and open auditions that ended because
+        of it do not come back. Removed posts and comments cannot be restored.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [note]
+              properties:
+                note: { type: string, minLength: 1, maxLength: 1000 }
+      responses:
+        '200':
+          description: The new action that undoes it
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Action' }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '409':
+          description: 'Codes: cannot_undo, already_undone.'
+          content:
+            application/problem+json:
+              schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+
+components:
+  securitySchemes:
+    accessCookie:
+      $ref: 'common.yaml#/components/securitySchemes/accessCookie'
+  parameters:
+    CaseId:
+      name: case_id
+      in: path
+      required: true
+      schema: { $ref: 'common.yaml#/components/schemas/Id' }
+  schemas:
+    TargetType:
+      enum: [post, comment, profile]
+    Reason:
+      enum: [spam, harassment, hate, sexual, violence, impersonation, illegal, other]
+    Case:
+      type: object
+      required: [id, target_type, target_id, owner_profile_id, evidence, status, report_count, reasons, created_at]
+      properties:
+        id: { $ref: 'common.yaml#/components/schemas/Id' }
+        target_type: { $ref: '#/components/schemas/TargetType' }
+        target_id: { $ref: 'common.yaml#/components/schemas/Id' }
+        owner_profile_id: { $ref: 'common.yaml#/components/schemas/Id' }
+        evidence:
+          description: What it said when first reported. Null once cleared.
+          oneOf:
+            - type: object
+              required: [text, image_urls]
+              properties:
+                text: { type: string }
+                image_urls: { type: array, items: { type: string, format: uri } }
+            - type: 'null'
+        status: { enum: [open, closed] }
+        report_count: { type: integer, minimum: 1 }
+        reasons:
+          type: object
+          description: How many reports gave each reason.
+          propertyNames: { $ref: '#/components/schemas/Reason' }
+          additionalProperties: { type: integer, minimum: 1 }
+        created_at: { type: string, format: date-time }
+    Decision:
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties:
+        action: { enum: [dismiss, remove_content, hide_profile, ban_user] }
+        user_id: { $ref: 'common.yaml#/components/schemas/Id', description: Only for ban_user. }
+        note: { type: string, maxLength: 1000, description: Seen by moderators only. }
+      if: { properties: { action: { const: ban_user } } }
+      then: { required: [user_id, note] }
+      else: { properties: { user_id: false } }
+    Action:
+      type: object
+      required: [id, case_id, moderator_user_id, action, subject_id, undoes_action_id, note, created_at]
+      properties:
+        id: { $ref: 'common.yaml#/components/schemas/Id' }
+        case_id: { $ref: 'common.yaml#/components/schemas/Id' }
+        moderator_user_id: { $ref: 'common.yaml#/components/schemas/Id' }
+        action: { enum: [dismiss, remove_content, hide_profile, ban_user, lift_hide, lift_ban] }
+        subject_id:
+          oneOf:
+            - $ref: 'common.yaml#/components/schemas/Id'
+            - type: 'null'
+        undoes_action_id:
+          oneOf:
+            - $ref: 'common.yaml#/components/schemas/Id'
+            - type: 'null'
+        note: { type: string }
+        created_at: { type: string, format: date-time }

@@ -1,0 +1,40 @@
+syntax = "proto3";
+
+package frikkinwave.events.v1;
+
+import "frikkinwave/events/v1/metadata.proto";
+
+// Topic: moderation.events. Key: the user or profile ID. Published by Social,
+// read by Auth and Profile only.
+//
+// Decisions made by a moderator. Never says who reported anything.
+// Removing a post or comment is not here: Social does it itself and sends the
+// usual PostDeleted or CommentDeleted.
+message ModerationEvent {
+  EventMetadata metadata = 1;
+
+  oneof payload {
+    // Read by Auth, which then sends UserBanned or UserUnbanned.
+    UserBanDecided user_ban_decided = 10;
+    UserBanLifted user_ban_lifted = 11;
+    // Read by Profile, which then sends ProfileStatusChanged.
+    ProfileHideDecided profile_hide_decided = 12;
+    ProfileHideLifted profile_hide_lifted = 13;
+  }
+}
+
+message UserBanDecided {
+  string user_id = 1;
+}
+
+message UserBanLifted {
+  string user_id = 1;
+}
+
+message ProfileHideDecided {
+  string profile_id = 1;
+}
+
+message ProfileHideLifted {
+  string profile_id = 1;
+}

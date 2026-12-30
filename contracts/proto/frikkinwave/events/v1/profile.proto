@@ -94,6 +94,7 @@ enum MemberLeftReason {
   // Notify the musician. Never appears in the feed.
   MEMBER_LEFT_REASON_REMOVED = 2;
   MEMBER_LEFT_REASON_ACCOUNT_DELETED = 3;
+  MEMBER_LEFT_REASON_ACCOUNT_BANNED = 4;
 }
 
 message MemberLeft {

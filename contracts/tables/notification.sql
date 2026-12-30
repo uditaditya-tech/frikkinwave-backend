@@ -13,7 +13,7 @@ CREATE TABLE recipients (
     -- E.164, such as +919876543210. Set only after the code was entered.
     phone             text        CHECK (phone ~ '^\+[1-9][0-9]{6,14}$'),
     is_synthetic      boolean     NOT NULL DEFAULT false,  -- always the test sender
-    is_active         boolean     NOT NULL DEFAULT true,   -- false once deletion starts
+    is_active         boolean     NOT NULL DEFAULT true,   -- false when banned or deleting
     -- The newest notification's number. Taken by locking this row.
     last_seq          bigint      NOT NULL DEFAULT 0
 );
@@ -149,5 +149,6 @@ CREATE TABLE phone_verifications (
     expires_at timestamptz NOT NULL DEFAULT now() + interval '10 minutes'
 );
 
--- UserDeletionRequested: set is_active = false.
+-- UserDeletionRequested, UserBanned: set is_active = false.
+-- UserUnbanned: set is_active = true.
 -- UserErased: delete every row holding that user_id.

@@ -15,7 +15,7 @@ Musician social platform, built to learn and prove distributed-system scaling. S
 - No secrets in Git.
 
 ## Architecture rules
-- A user has no role. Permission comes from profile ownership or active band admin status, checked in the service on every write.
+- A user has no role. Permission comes from profile ownership or active band admin status, checked in the service on every write. One exception: moderators are a list of user IDs in Social's settings (decision 0018).
 - A service never reads another service's tables. It uses gRPC when it needs an answer and Kafka when it announces a fact.
 - Events go through the outbox table, in the same transaction as the change. Never publish straight to Kafka from a request.
 - Every consumer must handle the same event twice safely.
@@ -28,7 +28,7 @@ Musician social platform, built to learn and prove distributed-system scaling. S
 - Experiments are configuration switches, not separate code.
 
 ## Stack
-Python, FastAPI, gRPC, Postgres, PgBouncer, Redis, Kafka, Qdrant, Next.js, Docker Compose, Terraform, Helm, Argo CD, GKE, GitHub Actions. Tests: pytest, Testcontainers, k6. Quality: Ruff, mypy, buf.
+Python, FastAPI, gRPC, Postgres, PgBouncer, Redis, Kafka, Qdrant, Next.js, Docker Compose, Terraform, Helm, Argo CD, GKE, GitHub Actions. Tests: pytest, Testcontainers, k6. Quality: Ruff, mypy, buf. Python packages: uv.
 
 ## Working style
 - Plan before multi-file changes and wait for approval.

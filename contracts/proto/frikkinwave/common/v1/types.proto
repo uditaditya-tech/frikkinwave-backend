@@ -17,7 +17,8 @@ enum ProfileStatus {
   PROFILE_STATUS_ACTIVE = 1;
   // A band whose last member left.
   PROFILE_STATUS_INACTIVE = 2;
-  // The owner's account is being deleted. Not shown to anyone.
+  // The owner is banned or deleting their account, or a moderator hid the
+  // profile. Not shown to anyone. Can become active again.
   PROFILE_STATUS_HIDDEN = 3;
   // Personal data has been erased.
   PROFILE_STATUS_DELETED = 4;

@@ -17,6 +17,8 @@ message AuthEvent {
     UserEmailChanged user_email_changed = 11;
     UserDeletionRequested user_deletion_requested = 12;
     UserErased user_erased = 13;
+    UserBanned user_banned = 14;
+    UserUnbanned user_unbanned = 15;
   }
 }
 
@@ -39,6 +41,17 @@ message UserDeletionRequested {
   string user_id = 1;
   // When UserErased is due.
   google.protobuf.Timestamp erase_after = 2;
+}
+
+// Profile hides the user's profiles and ends their band memberships.
+// Notification stops sending to them.
+message UserBanned {
+  string user_id = 1;
+}
+
+// Profiles are shown again. Memberships do not come back.
+message UserUnbanned {
+  string user_id = 1;
 }
 
 // Every service holding this user's personal data must now erase it.

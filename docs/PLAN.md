@@ -273,7 +273,7 @@ Postgres is the source of truth. Redis, Qdrant and precomputed feeds can all be 
 | --- | --- |
 | Auth | `users`, `identities`, `sessions` |
 | Profile | `profiles`, `musicians`, `bands`, `jampads`, `venues`, `band_members`, `band_member_instruments`, `membership_requests`, `instruments`, `genres`, `musician_instruments`, `profile_genres`, `profile_videos`, `blocks` |
-| Social | `posts`, `post_images`, `follows`, `follower_counts`, `likes`, `like_counts`, `comments`, `unavailable_profiles` |
+| Social | `posts`, `post_images`, `follows`, `follower_counts`, `likes`, `like_counts`, `comments`, `unavailable_profiles`, `report_cases`, `reports`, `moderation_actions` |
 | Concert | `concerts`, `concert_performers` |
 | Opportunity | `opportunities`, `applications`, `application_attachments`, `pdf_uploads`, `jam_invites` |
 | Feed | `feed_items`, `feed_item_audiences`, `feed_entries`, `viewer_blocks` |
@@ -314,6 +314,7 @@ Every service that publishes events also has an `outbox_events` table. Every con
 | `feed.fanout-jobs` | Batch ID | `feed-fanout` workers |
 | `notify.email`, `notify.sms`, `notify.push` | User ID | `notify-sender` |
 | `search.reindex` | ID of the thing | `search-indexer` |
+| `moderation.events` | User or profile ID | Auth, Profile |
 | `media.uploads` | File ID | `media-worker` |
 | `media.events` | File ID | Profile, Social, Opportunity |
 
@@ -601,7 +602,7 @@ The largest risk is launching everything at once: the first cloud start-up will 
 Each has a default, so none blocks step 1.
 
 - [x] **Account deletion.** Default: hide profiles at once, delete personal data after 30 days, and apply the “last admin leaves” rule to bands.
-- [ ] **Reporting content.** Default: users can report posts and profiles, and a simple admin page handles them.
+- [x] **Reporting content.** Default: users can report posts and profiles, and a simple admin page handles them.
 - [x] **Edit and delete messages.** Default: delete only, leaving “message deleted”.
 - [x] **Band group chat.** Default: not included; DMs are between two profiles.
 - [x] **Two database instances** instead of one. Decided: two (decision 0016).

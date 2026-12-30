@@ -1,20 +1,11 @@
 # Status
 
-**Current step:** 1, Contracts (see Build order in `PLAN.md`)
+**Current step:** 2, Repository and CI (see Build order in `PLAN.md`)
 
-**Next action:** write the reporting contracts, the last part of step 1.
-
-## Step 1 checklist
-- [x] Monorepo layout
-- [x] gRPC definitions: Profile, Social
-- [x] Event envelope and event schemas for every Kafka topic
-- [x] REST API definitions for all services. News has none
-- [x] Table designs for all services, and the Qdrant collection
-- [x] Decision records for the major choices: 0001 to 0017
-- [ ] Confirm the open decisions listed at the end of `PLAN.md`: only reporting content is left. Providers wait for steps 5, 8 and 9
+**Next action:** agree the step 2 plan, then build it.
 
 ## Done
-- 2026-12-30: contracts approved for all ten services.
+- 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
 
 ## Decisions made since the plan
 All 2026-12-30:
@@ -34,9 +25,10 @@ All 2026-12-30:
 - **Five tables added to Notification.** Four are copies built from events, so alerts do not depend on other services and a reminder can find a concert's followers. `phone_verifications` confirms a number before SMS or WhatsApp.
 - **`search.reindex` topic added,** so the search index can be rebuilt without reading other services' tables or replaying real events.
 - **`contracts/catalog/`, `contracts/qdrant/` and `contracts/llm/` added** for the fixed lists, the search index and the model output schemas.
-- **Reporting content will be built,** with an admin page and bans.
+- **Reporting content added,** with a `moderation.events` topic, three tables in Social, and a moderator list in Social's settings. See decision 0018.
+- **uv is the Python package manager.**
 - **Build order unchanged,** accepting that the trial and its credit may expire before launch.
 
 ## Waiting for a decision
 - Image moderation needs a provider by step 5, but the plan chooses model providers at steps 8 and 9.
-- uv as the package manager (step 2) and Alembic for migrations (by step 4). Neither is in the plan.
+- Alembic for migrations, by step 4. It is not in the plan.

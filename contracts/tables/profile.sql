@@ -22,6 +22,11 @@ CREATE TABLE profiles (
     country           char(2)     NOT NULL CHECK (country ~ '^[A-Z]{2}$'),
     status            text        NOT NULL DEFAULT 'active'
                                   CHECK (status IN ('active', 'inactive', 'hidden', 'deleted')),
+    -- Why it is hidden. There can be several, and it is shown again only when
+    -- none is left, so lifting a ban does not undo a moderator's decision. A band
+    -- without members then becomes inactive, anything else active.
+    hidden_reasons    text[]      NOT NULL DEFAULT '{}'
+                                  CHECK (hidden_reasons <@ ARRAY['owner_deleting', 'owner_banned', 'moderator']),
     -- Rises with every change that publishes an event, including membership.
     -- Used for edit conflicts and as aggregate_version.
     version           bigint      NOT NULL DEFAULT 1,
@@ -29,6 +34,7 @@ CREATE TABLE profiles (
 
     -- Bands are run by their admins, so they alone have no owner.
     CONSTRAINT only_bands_have_no_owner CHECK ((type = 'band') = (owner_user_id IS NULL)),
+    CONSTRAINT hidden_has_a_reason CHECK ((status = 'hidden') = (cardinality(hidden_reasons) > 0)),
     -- Target of the subtype foreign keys below.
     UNIQUE (id, type)
 );

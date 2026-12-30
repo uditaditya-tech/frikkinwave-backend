@@ -1,4 +1,5 @@
--- Auth service tables. Also uses outbox_events from _shared.sql.
+-- Auth service tables. Also uses outbox_events and processed_events from
+-- _shared.sql.
 -- Signing keys are never stored here; they live in the secret store.
 
 CREATE TABLE users (
@@ -20,6 +21,10 @@ CREATE TABLE users (
         (status IN ('deleting', 'deleted')) = (deletion_requested_at IS NOT NULL)
     )
 );
+
+-- A ban arrives on moderation.events. It moves active to banned, revokes every
+-- session and sends UserBanned. Lifting it moves banned back to active. Any other
+-- status is left alone.
 
 -- Finds accounts whose 30 days are over.
 CREATE INDEX users_awaiting_erasure
