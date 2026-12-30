@@ -2,19 +2,19 @@
 
 **Current step:** 1, Contracts (see Build order in `PLAN.md`)
 
-**Next action:** write the Notification and Chat contracts. The writing order after that is Search and News.
+**Next action:** write the Search and News contracts, the last in step 1.
 
 ## Step 1 checklist
 - [x] Monorepo layout
 - [x] gRPC definitions: Profile, Social
-- [ ] Event envelope (done) and event schemas for every Kafka topic: auth, profile, social, likes, media, concert, opportunity and feed topics done; chat, news and notify to do
-- [ ] REST API definitions for all services: Auth, Profile, Social, Concert, Opportunity and Feed done
-- [ ] Table designs for all services: shared tables, Auth, Profile, Social, Concert, Opportunity and Feed done
-- [ ] Decision records for the major choices: 0001 to 0010 written. To do: two database instances, Qdrant, US home region
+- [ ] Event envelope (done) and event schemas for every Kafka topic: auth, profile, social, likes, media, concert, opportunity, feed, chat and notify topics done; news to do
+- [ ] REST API definitions for all services: Auth, Profile, Social, Concert, Opportunity, Feed, Chat and Notification done
+- [ ] Table designs for all services: shared tables, Auth, Profile, Social, Concert, Opportunity, Feed, Chat and Notification done
+- [ ] Decision records for the major choices: 0001 to 0012 written. To do: two database instances, Qdrant, US home region
 - [ ] Confirm the open decisions listed at the end of `PLAN.md`
 
 ## Done
-- 2026-12-30: Profile, Auth, Social, media, Concert, Opportunity and Feed contracts approved.
+- 2026-12-30: Profile, Auth, Social, media, Concert, Opportunity, Feed, Chat and Notification contracts approved.
 
 ## Decisions made since the plan
 All 2026-12-30:
@@ -31,9 +31,9 @@ All 2026-12-30:
 - **`jam_invites` and `pdf_uploads` tables added to Opportunity,** for direct jam invites, and so PDFs are checked before they are attached.
 - **`viewer_blocks` table added to Feed,** a copy of blocks used only for display, so nearby items leave out blocked people without a call to the US.
 - **Opening a feed may use a slightly old permission check** (`allow_stale`), the only exception to decision 0005.
+- **Five tables added to Notification.** Four are copies built from events, so alerts do not depend on other services and a reminder can find a concert's followers. `phone_verifications` confirms a number before SMS or WhatsApp.
 - **Build order unchanged,** accepting that the trial and its credit may expire before launch.
 
 ## Waiting for a decision
 - Image moderation needs a provider by step 5, but the plan chooses model providers at steps 8 and 9.
-- For the Notification contracts: how it finds a concert's followers when a reminder is due. It reads `social.events`, but has no gRPC path to Social.
 - uv as the package manager (step 2) and Alembic for migrations (by step 4). Neither is in the plan.

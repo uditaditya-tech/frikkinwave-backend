@@ -1,0 +1,358 @@
+openapi: 3.1.0
+info:
+  title: Frikkinwave Notification API
+  version: 1.0.0
+  description: >
+    Alerts, the live stream, and how each person wants to be told. Everything
+    here belongs to the signed-in user, not to one profile. Served by the live
+    workload.
+security:
+  - accessCookie: []
+
+paths:
+  /v1/live:
+    get:
+      operationId: openLiveStream
+      summary: Server-sent events
+      description: |
+        A small hint each time something new is ready; the browser then fetches
+        it. Each hint's id is the notification's seq:
+
+            id: 42
+            event: notification
+            data: {"seq": 42}
+
+        The browser reconnects by itself and sends Last-Event-ID. If anything is
+        newer, one hint with the newest seq is sent at once. A comment line every
+        20 seconds keeps the connection open.
+
+        The stream ends when the access token expires. Before a restart, the
+        server sends a random retry time of up to 30 seconds, so everyone does
+        not come back together.
+      parameters:
+        - name: Last-Event-ID
+          in: header
+          schema: { type: string }
+      responses:
+        '200':
+          description: The stream
+          content:
+            text/event-stream:
+              schema: { type: string }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+
+  /v1/notifications:
+    get:
+      operationId: listNotifications
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/Cursor'
+        - $ref: 'common.yaml#/components/parameters/Limit'
+        - name: min_seq
+          in: query
+          description: >
+            The seq from a live hint. If the nearest database copy has not
+            received it yet, the answer comes from the primary instead.
+          schema: { type: integer, format: int64, minimum: 1 }
+      responses:
+        '200':
+          description: Newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor, unread_count]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Notification' }
+                  next_cursor: { type: [string, 'null'] }
+                  unread_count:
+                    type: integer
+                    minimum: 0
+                    maximum: 100
+                    description: 100 means 100 or more.
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+
+  /v1/notifications/read:
+    post:
+      operationId: markNotificationsRead
+      summary: Mark some as read, or everything up to one
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [seqs]
+                  properties:
+                    seqs:
+                      type: array
+                      minItems: 1
+                      maxItems: 100
+                      items: { type: integer, format: int64, minimum: 1 }
+                - type: object
+                  additionalProperties: false
+                  required: [up_to_seq]
+                  properties:
+                    up_to_seq: { type: integer, format: int64, minimum: 1 }
+      responses:
+        '204': { description: Marked. Repeating is harmless. }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+
+  /v1/notification-preferences:
+    get:
+      operationId: getPreferences
+      responses:
+        '200': { $ref: '#/components/responses/Preferences' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+    patch:
+      operationId: updatePreferences
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [changes]
+              properties:
+                changes:
+                  type: array
+                  minItems: 1
+                  maxItems: 24
+                  items: { $ref: '#/components/schemas/Preference' }
+      responses:
+        '200': { $ref: '#/components/responses/Preferences' }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '409':
+          description: 'Code: phone_required. Add a phone number before turning on SMS or WhatsApp.'
+          content:
+            application/problem+json:
+              schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+
+  /v1/notification-preferences/unsubscribe:
+    post:
+      operationId: unsubscribeByEmail
+      summary: One-click unsubscribe from an email
+      description: >
+        Needs no sign-in, because mail apps call it. The signed token names one
+        user and one category, and can do nothing but turn that email off.
+      security: []
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema: { type: string, maxLength: 500 }
+      responses:
+        '204': { description: Turned off. Repeating is harmless. }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+
+  /v1/phone:
+    get:
+      operationId: getPhone
+      responses:
+        '200':
+          description: The confirmed number, mostly hidden
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [phone]
+                properties:
+                  phone: { type: [string, 'null'], examples: ['+91******3210'] }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+    put:
+      operationId: startPhoneCheck
+      summary: Send a six-digit code to a new number
+      description: The old number stays until the new one is confirmed. At most 3 codes an hour.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [phone, channel]
+              properties:
+                phone: { type: string, pattern: '^\+[1-9][0-9]{6,14}$' }
+                channel: { enum: [sms, whatsapp] }
+      responses:
+        '202': { description: Code on its way. Valid for 10 minutes. }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '429': { $ref: 'common.yaml#/components/responses/TooManyRequests' }
+    delete:
+      operationId: removePhone
+      summary: Forget the number and turn off SMS and WhatsApp
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+      responses:
+        '204': { description: Removed }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+
+  /v1/phone/confirm:
+    post:
+      operationId: confirmPhone
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code]
+              properties:
+                code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '204': { description: Confirmed }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '409':
+          description: 'Codes: wrong_code, code_expired (also after 5 wrong tries).'
+          content:
+            application/problem+json:
+              schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+
+  /v1/push-subscriptions:
+    put:
+      operationId: savePushSubscription
+      summary: Allow alerts in this browser when the site is closed
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [endpoint, p256dh, auth]
+              properties:
+                endpoint:
+                  type: string
+                  format: uri
+                  maxLength: 1000
+                  description: Must belong to a known browser push service.
+                p256dh: { type: string, maxLength: 200 }
+                auth: { type: string, maxLength: 100 }
+      responses:
+        '204': { description: Saved. Repeating is harmless. }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+
+  /v1/push-subscriptions/remove:
+    post:
+      operationId: removePushSubscription
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [endpoint]
+              properties:
+                endpoint: { type: string, maxLength: 1000 }
+      responses:
+        '204': { description: Removed. Repeating is harmless. }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+
+components:
+  securitySchemes:
+    accessCookie:
+      $ref: 'common.yaml#/components/securitySchemes/accessCookie'
+  responses:
+    Preferences:
+      description: Every allowed combination, with defaults filled in
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [items]
+            properties:
+              items:
+                type: array
+                items: { $ref: '#/components/schemas/Preference' }
+  schemas:
+    Preference:
+      type: object
+      additionalProperties: false
+      required: [category, channel, enabled]
+      properties:
+        category: { enum: [requests, bands, concerts, opportunities, comments, messages] }
+        channel:
+          enum: [email, sms, whatsapp, push]
+          description: sms and whatsapp are possible only for requests and concerts.
+        enabled: { type: boolean }
+    NotificationType:
+      description: Clients must ignore types they do not know.
+      enum:
+        - band_invite
+        - join_request
+        - past_member_request
+        - request_accepted
+        - removed_from_band
+        - admin_changed
+        - concert_added
+        - concert_removed
+        - band_withdrew
+        - concert_changed
+        - concert_cancelled
+        - concert_reminder
+        - application_received
+        - application_rejected
+        - jam_invite
+        - jam_accepted
+        - comment
+        - message
+        - message_request
+        - message_request_accepted
+    Notification:
+      type: object
+      required: [seq, type, profile_id, actor, subject_type, subject_id, payload, read, created_at]
+      properties:
+        seq: { type: integer, format: int64 }
+        type: { $ref: '#/components/schemas/NotificationType' }
+        profile_id:
+          description: Which of the user's profiles it is about.
+          oneOf:
+            - $ref: 'common.yaml#/components/schemas/Id'
+            - type: 'null'
+        actor:
+          description: Null when the system did it, or that profile is gone.
+          oneOf:
+            - type: object
+              required: [profile_id, display_name]
+              properties:
+                profile_id: { $ref: 'common.yaml#/components/schemas/Id' }
+                display_name: { type: string }
+            - type: 'null'
+        subject_type: { enum: [band, membership_request, concert, opportunity, application, jam_invite, post, conversation] }
+        subject_id: { $ref: 'common.yaml#/components/schemas/Id' }
+        payload:
+          type: object
+          description: Small details for display, such as a concert's title and start. Never message text.
+        read: { type: boolean }
+        created_at: { type: string, format: date-time }

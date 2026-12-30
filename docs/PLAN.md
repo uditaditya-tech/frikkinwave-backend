@@ -278,7 +278,7 @@ Postgres is the source of truth. Redis, Qdrant and precomputed feeds can all be 
 | Opportunity | `opportunities`, `applications`, `application_attachments`, `pdf_uploads`, `jam_invites` |
 | Feed | `feed_items`, `feed_item_audiences`, `feed_entries`, `viewer_blocks` |
 | Chat | `conversations`, `messages`, `read_states` |
-| Notification | `notifications`, `deliveries`, `preferences`, `push_subscriptions` |
+| Notification | `notifications`, `deliveries`, `preferences`, `push_subscriptions`, `recipients`, `known_profiles`, `profile_controllers`, `concert_followers`, `phone_verifications` |
 | News | `news_sources`, `news_stories`, `news_articles`, `news_story_genres` |
 
 Every service that publishes events also has an `outbox_events` table. Every consumer records the event IDs it has handled, unless a unique key already does that job.

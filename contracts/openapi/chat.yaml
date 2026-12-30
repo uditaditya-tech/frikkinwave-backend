@@ -1,0 +1,317 @@
+openapi: 3.1.0
+info:
+  title: Frikkinwave Chat API
+  version: 1.0.0
+  description: >
+    Direct messages between two profiles. A band's inbox is shared by its admins.
+    Always served from the US. Every request names the acting profile, and access
+    is checked with Profile each time; if that fails, the answer is 503.
+    Conversations return 404 to anyone outside them.
+security:
+  - accessCookie: []
+
+paths:
+  /v1/chat/socket:
+    get:
+      operationId: openChatSocket
+      summary: Open the WebSocket
+      description: |
+        One socket covers every profile the user runs. Frames are JSON: the
+        browser sends ClientFrame and receives ServerFrame. An Origin other than
+        the web app is refused, because cookies are sent with cross-site sockets
+        too.
+
+        A socket never outlives the access token that opened it. Close codes:
+
+        | Code | Meaning | The browser should |
+        | --- | --- | --- |
+        | 4401 | Access token expired | Refresh, then reconnect |
+        | 4403 | The user's access to a band changed | Reconnect |
+        | 1001 | The server is restarting | Reconnect after a random 0 to 30 seconds |
+
+        After reconnecting, fetch what was missed with after_seq.
+      responses:
+        '101': { description: Switched to WebSocket }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+
+  /v1/conversations:
+    get:
+      operationId: listConversations
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+        - name: box
+          in: query
+          description: requests holds first messages waiting for this profile's answer.
+          schema: { enum: [inbox, requests], default: inbox }
+        - $ref: 'common.yaml#/components/parameters/Cursor'
+        - $ref: 'common.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Most recently active first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Conversation' }
+                  next_cursor: { type: [string, 'null'] }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/messages:
+    post:
+      operationId: sendMessage
+      summary: Send a message, including the first one to someone
+      description: >
+        The same as a send frame, for starting a conversation and for when the
+        socket is down.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [to_profile_id, client_message_id, body]
+              properties:
+                to_profile_id: { $ref: 'common.yaml#/components/schemas/Id' }
+                client_message_id: { $ref: '#/components/schemas/ClientMessageId' }
+                body: { $ref: '#/components/schemas/Body' }
+      responses:
+        '201':
+          description: Saved. A retry returns the same message.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '409':
+          description: >
+            Codes: awaiting_reply (one message only until they accept; also
+            returned after a decline, which stays silent), not_allowed (includes
+            blocks, and does not say so).
+          content:
+            application/problem+json:
+              schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/conversations/{conversation_id}/messages:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      operationId: listMessages
+      description: >
+        Send before_seq to scroll back, after_seq to catch up, or neither for the
+        newest. Sending both returns 400.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+        - { name: before_seq, in: query, schema: { type: integer, format: int64, minimum: 1 } }
+        - { name: after_seq, in: query, schema: { type: integer, format: int64, minimum: 0 } }
+        - $ref: 'common.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: In seq order, oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, has_more]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Message' }
+                  has_more: { type: boolean, description: In the direction asked for. }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/conversations/{conversation_id}/messages/{seq}:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+      - name: seq
+        in: path
+        required: true
+        schema: { type: integer, format: int64, minimum: 1 }
+    delete:
+      operationId: deleteMessage
+      summary: Delete a message your side sent, for everyone
+      description: It stays as "message deleted". Repeating is harmless.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/conversations/{conversation_id}/read:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+    put:
+      operationId: markRead
+      summary: Say how far this user has read
+      description: Never moves backwards. The other side is not told.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [seq]
+              properties:
+                seq: { type: integer, format: int64, minimum: 1 }
+      responses:
+        '204': { description: Saved }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/conversations/{conversation_id}/{answer}:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+      - name: answer
+        in: path
+        required: true
+        schema: { enum: [accept, decline] }
+    post:
+      operationId: answerConversation
+      summary: Answer a first message. Replying also accepts.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      responses:
+        '200':
+          description: The conversation in its new state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Conversation' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '409':
+          description: 'Code: not_requested. Already answered, or this side asked.'
+          content:
+            application/problem+json:
+              schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+components:
+  securitySchemes:
+    accessCookie:
+      $ref: 'common.yaml#/components/securitySchemes/accessCookie'
+  parameters:
+    ConversationId:
+      name: conversation_id
+      in: path
+      required: true
+      schema: { $ref: 'common.yaml#/components/schemas/Id' }
+  schemas:
+    Seq: { type: integer, format: int64, minimum: 1 }
+    Body: { type: string, minLength: 1, maxLength: 4000, pattern: '\S' }
+    ClientMessageId:
+      $ref: 'common.yaml#/components/schemas/Id'
+      description: New for each message, the same for each retry.
+    Message:
+      type: object
+      required: [conversation_id, seq, sender_profile_id, sent_by_me, body, deleted, created_at]
+      properties:
+        conversation_id: { $ref: 'common.yaml#/components/schemas/Id' }
+        seq: { $ref: '#/components/schemas/Seq' }
+        sender_profile_id: { $ref: 'common.yaml#/components/schemas/Id' }
+        sent_by_me:
+          type: boolean
+          description: False when another admin of the same band wrote it.
+        body: { type: string, description: Empty when deleted. }
+        deleted: { type: boolean }
+        created_at: { type: string, format: date-time }
+    Conversation:
+      type: object
+      required: [id, other_profile, status, last_message, unread_count, other_is_online]
+      properties:
+        id: { $ref: 'common.yaml#/components/schemas/Id' }
+        other_profile:
+          description: Null when that profile no longer exists.
+          oneOf:
+            - $ref: 'profile.yaml#/components/schemas/ProfileSummary'
+            - type: 'null'
+        status:
+          enum: [requested, accepted, declined]
+          description: The requester sees requested after a decline.
+        last_message: { $ref: '#/components/schemas/Message' }
+        unread_count: { type: integer, minimum: 0 }
+        other_is_online:
+          type: boolean
+          description: Only for accepted conversations, otherwise false.
+
+    ClientFrame:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [type, acting_profile_id, conversation_id, client_message_id, body]
+          properties:
+            type: { const: send }
+            acting_profile_id: { $ref: 'common.yaml#/components/schemas/Id' }
+            conversation_id: { $ref: 'common.yaml#/components/schemas/Id' }
+            client_message_id: { $ref: '#/components/schemas/ClientMessageId' }
+            body: { $ref: '#/components/schemas/Body' }
+        - type: object
+          additionalProperties: false
+          required: [type, acting_profile_id, conversation_id, seq]
+          properties:
+            type: { const: read }
+            acting_profile_id: { $ref: 'common.yaml#/components/schemas/Id' }
+            conversation_id: { $ref: 'common.yaml#/components/schemas/Id' }
+            seq: { $ref: '#/components/schemas/Seq' }
+
+    ServerFrame:
+      description: Clients must ignore types they do not know.
+      oneOf:
+        - type: object
+          description: Sent only after the message is saved. Without it, retry with the same client_message_id.
+          required: [type, client_message_id, message]
+          properties:
+            type: { const: ack }
+            client_message_id: { $ref: 'common.yaml#/components/schemas/Id' }
+            message: { $ref: '#/components/schemas/Message' }
+        - type: object
+          description: >
+            A new message for one of the user's profiles, also sent to their
+            other tabs. A jump in seq means one was missed: fetch after_seq.
+          required: [type, profile_id, message]
+          properties:
+            type: { const: message }
+            profile_id:
+              $ref: 'common.yaml#/components/schemas/Id'
+              description: Which of the user's profiles it belongs to.
+            message: { $ref: '#/components/schemas/Message' }
+        - type: object
+          required: [type, conversation_id, seq]
+          properties:
+            type: { const: deleted }
+            conversation_id: { $ref: 'common.yaml#/components/schemas/Id' }
+            seq: { $ref: '#/components/schemas/Seq' }
+        - type: object
+          required: [type, client_message_id, code]
+          properties:
+            type: { const: error }
+            client_message_id: { type: [string, 'null'] }
+            code:
+              type: string
+              description: The codes used by sendMessage, plus invalid, not_found, rate_limited and try_again.

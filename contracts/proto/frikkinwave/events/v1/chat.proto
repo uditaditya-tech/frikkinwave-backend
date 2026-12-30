@@ -1,0 +1,42 @@
+syntax = "proto3";
+
+package frikkinwave.events.v1;
+
+import "frikkinwave/events/v1/metadata.proto";
+
+// Topic: chat.events. Key: conversation ID. Read by Notification only.
+//
+// Never carries message text, and must never be read by Search.
+message ChatEvent {
+  EventMetadata metadata = 1;
+
+  oneof payload {
+    MessageSent message_sent = 10;
+    ConversationAccepted conversation_accepted = 11;
+    ConversationRead conversation_read = 12;
+  }
+}
+
+message MessageSent {
+  string conversation_id = 1;
+  int64 seq = 2;
+  string sender_profile_id = 3;
+  string recipient_profile_id = 4;
+  // Everyone who runs the recipient profile at that moment.
+  repeated string recipient_user_ids = 5;
+  // The first message to someone who has not accepted yet.
+  bool is_request = 6;
+}
+
+// Declining sends no event, because it stays silent.
+message ConversationAccepted {
+  string conversation_id = 1;
+  string requester_profile_id = 2;
+  string accepter_profile_id = 3;
+}
+
+// Lets Notification clear its alert for this conversation.
+message ConversationRead {
+  string conversation_id = 1;
+  string user_id = 2;
+}

@@ -65,6 +65,13 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    TooManyRequests:
+      description: 'Code: rate_limited. Wait for Retry-After seconds.'
+      headers:
+        Retry-After: { schema: { type: integer } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     Unavailable:
       description: >
         Code: try_again. Another service did not answer in time. Nothing was

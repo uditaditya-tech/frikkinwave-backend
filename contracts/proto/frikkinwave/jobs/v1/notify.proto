@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package frikkinwave.jobs.v1;
+
+import "frikkinwave/events/v1/metadata.proto";
+
+// Topics: notify.email, notify.sms (SMS and WhatsApp) and notify.push.
+// Key: user ID. Read by notify-sender, which runs separately for each topic, so
+// a slow provider delays only its own channel.
+//
+// Carries no address, text or code. The sender reads those from Notification's
+// database, so nothing personal sits in Kafka.
+message NotifyJob {
+  frikkinwave.events.v1.EventMetadata metadata = 1;
+  string user_id = 2;
+
+  oneof work {
+    SendDelivery send_delivery = 10;
+    // The sender creates the code, stores its hash, and sends it.
+    SendPhoneCode send_phone_code = 11;
+  }
+}
+
+message SendDelivery {
+  string delivery_id = 1;
+}
+
+message SendPhoneCode {
+  string verification_id = 1;
+}
