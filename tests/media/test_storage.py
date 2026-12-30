@@ -101,16 +101,28 @@ async def test_a_link_takes_only_the_promised_file(r2: R2) -> None:
     await r2.delete(private=[key])
 
 
+def fetch(url: str) -> tuple[int, str, bytes]:
+    # Cloudflare refuses Python's own name.
+    request = urllib.request.Request(url, headers={"User-Agent": "storage-test"})  # noqa: S310
+    try:
+        with urllib.request.urlopen(request, timeout=30) as answer:  # noqa: S310
+            return answer.status, str(answer.headers["Content-Type"]), answer.read()
+    except urllib.error.HTTPError as error:
+        return error.code, "", b""
+
+
 async def test_public_files_open_and_private_ones_do_not(r2: R2) -> None:
     address, name = setting("R2_TEST_PUBLIC_URL").rstrip("/"), f"test/{uuid.uuid4()}"
     await r2.publish(f"{name}/320.webp", b"picture", "image/webp")
-
-    def fetch() -> tuple[str, bytes]:
-        with urllib.request.urlopen(f"{address}/{name}/320.webp", timeout=30) as answer:  # noqa: S310
-            return str(answer.headers["Content-Type"]), answer.read()
-
-    assert await asyncio.to_thread(fetch) == ("image/webp", b"picture")
-    await r2.delete(images=[name])
+    await upload(r2, f"{name}/raw", b"private")
+    shown = await asyncio.to_thread(fetch, f"{address}/{name}/320.webp")
+    assert shown == (200, "image/webp", b"picture")
+    unsigned = f"{settings().endpoint}/frikkinwave-test-private/{name}/raw"
+    for url in (f"{address}/{name}/raw", unsigned):
+        status, _, body = await asyncio.to_thread(fetch, url)
+        assert status in {400, 401, 403, 404}
+        assert body == b""
+    await r2.delete(images=[name], private=[f"{name}/raw"])
 
 
 @pytest.mark.parametrize("down", ["unreachable", "wrong key"])
