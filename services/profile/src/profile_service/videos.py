@@ -8,10 +8,11 @@ from frikkinwave.events.v1.profile_pb2 import (
     PerformanceVideoRemoved,
     ProfileEvent,
 )
+from frikkinwave_service import paging
 from frikkinwave_service.database import Connection, fetch_all, fetch_one
 from frikkinwave_service.http import Problem, invalid
 
-from profile_service import access, paging
+from profile_service import access
 from profile_service.events import publish
 from profile_service.models import AddVideo, youtube_video_id
 

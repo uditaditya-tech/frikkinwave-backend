@@ -8,7 +8,7 @@ BASE  ?= refs/heads/main
 DOCKER_RUN := docker run --rm -v "$(CURDIR)":/repo:ro -w /repo
 
 .DEFAULT_GOAL := help
-.PHONY: help generate images image up down reset check lint contracts scan test test-stack load format
+.PHONY: help generate images image up down reset check lint contracts scan test test-stack load load-likes format
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /|/' | column -t -s '|'
@@ -71,6 +71,15 @@ load: ## Measure Profile: make load RATES=100,200 SECONDS=30
 		-v "$(CURDIR)/.secrets/load-users.jsonl":/users.jsonl:ro \
 		-e URL=http://profile:8000 -e TOKENS=/users.jsonl \
 		-e RATES=$(RATES) -e SECONDS=$(SECONDS) $(K6) run --quiet /load/profile.js
+
+RATE    ?= 200
+BATCHES ?= 1,500
+WORKERS ?= 1
+load-likes: ## Many likes on one post, with counting in batches and without
+	@(umask 077; docker compose exec -T auth service fake-users --count 500 \
+		--output /dev/stdout > .secrets/load-users.jsonl)
+	@python3 scripts/load_likes.py --k6 $(K6) --rate $(RATE) --seconds $(SECONDS) \
+		--batches $(BATCHES) --workers $(WORKERS)
 
 format: ## Format the code and apply safe fixes
 	uv run ruff format .

@@ -11,6 +11,7 @@ members = [
     "media-worker",
     "outbox-relay",
     "profile-service",
+    "social-service",
 ]
 
 [[package]]
@@ -365,6 +366,7 @@ dependencies = [
     { name = "media-worker" },
     { name = "outbox-relay" },
     { name = "profile-service" },
+    { name = "social-service" },
 ]
 
 [package.dev-dependencies]
@@ -396,6 +398,7 @@ requires-dist = [
     { name = "media-worker", editable = "services/media-worker" },
     { name = "outbox-relay", editable = "services/outbox-relay" },
     { name = "profile-service", editable = "services/profile" },
+    { name = "social-service", editable = "services/social" },
 ]
 
 [package.metadata.requires-dev]
@@ -1431,6 +1434,27 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/94/e7/b2c673351809dca68a0e064b6af791aa332cf192da575fd474ed7d6f16a2/six-1.17.0.tar.gz", hash = "sha256:ff70335d468e7eb6ec65b95b99d3a2836546063f63acc5171de367e834932a81", size = 34031, upload-time = "2024-12-04T17:35:28.174Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/b7/ce/149a00dd41f10bc29e5921b496af8b574d8413afcd5e30dfa0ed46c2cc5e/six-1.17.0-py2.py3-none-any.whl", hash = "sha256:4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274", size = 11050, upload-time = "2024-12-04T17:35:26.475Z" },
+]
+
+[[package]]
+name = "social-service"
+version = "0.0.0"
+source = { editable = "services/social" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "frikkinwave-contracts" },
+    { name = "frikkinwave-service", extra = ["storage"] },
+    { name = "grpcio" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi" },
+    { name = "frikkinwave-contracts", editable = "libs/contracts" },
+    { name = "frikkinwave-service", extras = ["storage"], editable = "libs/service" },
+    { name = "grpcio" },
+    { name = "pydantic" },
 ]
 
 [[package]]

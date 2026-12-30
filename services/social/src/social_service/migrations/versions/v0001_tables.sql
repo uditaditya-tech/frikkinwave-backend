@@ -23,9 +23,12 @@ CREATE INDEX visible_posts_by_author
     ON posts (author_profile_id, published_at DESC, id DESC)
     WHERE status = 'published' AND deleted_at IS NULL;
 
+-- Posts whose images never came are removed after two days.
+CREATE INDEX unfinished_posts ON posts (created_at) WHERE status = 'uploading';
+
 CREATE TABLE post_images (
     id            uuid      PRIMARY KEY,  -- the file ID used by media-worker
-    post_id       uuid      NOT NULL REFERENCES posts (id),
+    post_id       uuid      NOT NULL REFERENCES posts (id) ON DELETE CASCADE,
     position      smallint  NOT NULL CHECK (position BETWEEN 0 AND 9),
     content_type  text      NOT NULL CHECK (content_type IN ('image/jpeg', 'image/png', 'image/webp')),
     status        text      NOT NULL DEFAULT 'pending'
@@ -132,4 +135,22 @@ CREATE TABLE unavailable_profiles (
     status     text        NOT NULL CHECK (status IN ('hidden', 'deleted')),
     version    bigint      NOT NULL,  -- ignore events older than this
     updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Who has blocked whom, from profile.events. Profile is asked before every follow,
+-- but a block can happen between its answer and our insert. This copy closes that gap.
+CREATE TABLE blocks (
+    blocker_profile_id uuid NOT NULL,
+    blocked_profile_id uuid NOT NULL,
+    PRIMARY KEY (blocker_profile_id, blocked_profile_id)
+);
+CREATE INDEX blocks_by_blocked ON blocks (blocked_profile_id);
+
+-- Concerts and news stories that exist, from concert.events and news.events, so
+-- nobody can like something made up. A cancelled concert stays. A news story that
+-- was taken down goes.
+CREATE TABLE known_targets (
+    target_type text NOT NULL CHECK (target_type IN ('concert', 'news_story')),
+    target_id   uuid NOT NULL,
+    PRIMARY KEY (target_type, target_id)
 );

@@ -15,10 +15,11 @@ from frikkinwave.events.v1.profile_pb2 import (
     MemberLeftReason,
     ProfileEvent,
 )
+from frikkinwave_service import paging
 from frikkinwave_service.database import Connection, fetch_all, fetch_one
 from frikkinwave_service.http import Problem, invalid
 
-from profile_service import access, paging
+from profile_service import access
 from profile_service.closing import cancel_for_band
 from profile_service.events import publish, publish_status
 from profile_service.models import UpdateMember

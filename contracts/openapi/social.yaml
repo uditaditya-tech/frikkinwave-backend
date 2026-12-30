@@ -146,6 +146,7 @@ paths:
                         target_type: { $ref: '#/components/schemas/FollowTargetType' }
                         target_id: { $ref: 'common.yaml#/components/schemas/Id' }
                   next_cursor: { type: [string, 'null'] }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
         '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
         '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
 

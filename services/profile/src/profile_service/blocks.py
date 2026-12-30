@@ -2,10 +2,11 @@ from typing import Any
 from uuid import UUID
 
 from frikkinwave.events.v1.profile_pb2 import ProfileBlocked, ProfileEvent, ProfileUnblocked
+from frikkinwave_service import paging
 from frikkinwave_service.database import Connection, fetch_all
 from frikkinwave_service.http import invalid
 
-from profile_service import access, paging
+from profile_service import access
 from profile_service.closing import cancel_between
 from profile_service.events import publish
 from profile_service.profiles import summaries

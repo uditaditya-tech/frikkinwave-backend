@@ -130,7 +130,14 @@ def make_fake_user() -> dict[str, str]:
     return user
 
 
-def send(user: dict[str, str], url: str, body: object = None) -> dict[str, Any]:
+def send(
+    user: dict[str, str],
+    url: str,
+    body: object = None,
+    *,
+    method: str | None = None,
+    acting: str = "",
+) -> dict[str, Any]:
     request = urllib.request.Request(  # noqa: S310
         url,
         data=None if body is None else json.dumps(body).encode(),
@@ -138,11 +145,25 @@ def send(user: dict[str, str], url: str, body: object = None) -> dict[str, Any]:
             "Content-Type": "application/json",
             "Cookie": f"access_token={user['access_token']}",
             "X-CSRF-Token": user["csrf_token"],
+            **({"X-Acting-Profile-Id": acting} if acting else {}),
         },
+        method=method,
     )
     with urllib.request.urlopen(request, timeout=10) as answer:  # noqa: S310
         found: dict[str, Any] = json.loads(answer.read() or b"{}")
         return found
+
+
+def make_profile(user: dict[str, str]) -> dict[str, Any]:
+    profile = {
+        "type": "musician",
+        "handle": uuid.uuid4().hex[:20],
+        "display_name": "Stack test",
+        "city": "Noida",
+        "country": "IN",
+        "share_to_feed": False,
+    }
+    return send(user, "http://127.0.0.1:18002/v1/profiles", profile)
 
 
 def wait_for_event(topic: str, key: str) -> bytes:
@@ -175,15 +196,7 @@ def test_auth_works_from_its_image_to_kafka() -> None:
 def test_profile_trusts_auth_and_hears_from_it() -> None:
     """Auth's token works at Profile. Deleting the account hides the profile."""
     user = make_fake_user()
-    profile = {
-        "type": "musician",
-        "handle": uuid.uuid4().hex[:20],
-        "display_name": "Stack test",
-        "city": "Noida",
-        "country": "IN",
-        "share_to_feed": False,
-    }
-    made = send(user, "http://127.0.0.1:18002/v1/profiles", profile)
+    made = make_profile(user)
     event = ProfileEvent.FromString(wait_for_event("profile.events", made["id"]))
     assert event.profile_created.profile.owner_user_id == user["user_id"]
 
@@ -204,15 +217,7 @@ def test_an_avatar_goes_from_the_browser_to_the_public_address() -> None:
     """Profile, R2, Kafka and media-worker together."""
     user = make_fake_user()
     profiles = "http://127.0.0.1:18002/v1/profiles"
-    profile = {
-        "type": "musician",
-        "handle": uuid.uuid4().hex[:20],
-        "display_name": "Stack test",
-        "city": "Noida",
-        "country": "IN",
-        "share_to_feed": False,
-    }
-    me = send(user, profiles, profile)["id"]
+    me = make_profile(user)["id"]
     photo = io.BytesIO()
     Image.new("RGB", (900, 600), "teal").save(photo, "JPEG")
     wanted = {"content_type": "image/jpeg", "size_bytes": len(photo.getvalue())}
@@ -234,3 +239,31 @@ def test_an_avatar_goes_from_the_browser_to_the_public_address() -> None:
         time.sleep(0.5)
     with urllib.request.urlopen(address, timeout=30) as answer:  # noqa: S310
         assert Image.open(io.BytesIO(answer.read())).size == (256, 256)
+
+
+def test_a_follow_is_counted_and_a_block_ends_it() -> None:
+    """Social asks Profile over gRPC, counter-worker counts, and Social hears of the
+    block through Kafka.
+    """
+    fan, star = make_fake_user(), make_fake_user()
+    me, them = make_profile(fan)["id"], make_profile(star)["id"]
+    social = "http://127.0.0.1:18003/v1"
+
+    def followers() -> int:
+        found = send(fan, f"{social}/engagement?target=profile:{them}")
+        return int(found["items"][0]["follower_count"])
+
+    def wait_for(count: int) -> None:
+        deadline = time.monotonic() + 30
+        while followers() != count:
+            assert time.monotonic() < deadline, f"the count never became {count}"
+            time.sleep(0.2)
+
+    send(fan, f"{social}/follows/profile/{them}", method="PUT", acting=me)
+    wait_for(1)
+    blocks = f"http://127.0.0.1:18002/v1/blocks/{me}"
+    send(star, blocks, method="PUT", acting=them)
+    wait_for(0)
+    with pytest.raises(urllib.error.HTTPError) as refused:
+        send(fan, f"{social}/follows/profile/{them}", method="PUT", acting=me)
+    assert refused.value.code == 409

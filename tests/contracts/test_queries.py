@@ -7,7 +7,7 @@ import re
 
 from tests.conftest import ROOT
 
-STAR = re.compile(r"\b(?:SELECT|RETURNING) \*(?! FROM (?:\(|unnest))|\b\w+\.\*[,\s]")
+STAR = re.compile(r"\b(?:SELECT|RETURNING) \*(?! FROM \()|\b\w+\.\*[,\s]")
 
 
 def test_no_query_asks_for_every_column() -> None:

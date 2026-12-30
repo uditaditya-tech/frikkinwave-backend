@@ -21,6 +21,7 @@ TABLES = {
     "auth.sql": ROOT / "services/auth/src/auth_service/migrations/versions/v0001_tables.sql",
     "profile.sql": ROOT
     / "services/profile/src/profile_service/migrations/versions/v0001_tables.sql",
+    "social.sql": ROOT / "services/social/src/social_service/migrations/versions/v0001_tables.sql",
 }
 
 type Conn = psycopg.Connection

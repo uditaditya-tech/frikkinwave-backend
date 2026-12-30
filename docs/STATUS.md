@@ -20,7 +20,7 @@
 - [x] Files: upload links, `media-worker`, deletion, avatars
 - [ ] R2 account, buckets and keys, then the real storage tests
 - [ ] Google Vision switched on, and one real check
-- [ ] Social and `counter-worker`
+- [x] Social and `counter-worker`
 - [ ] Reporting
 
 ## Decisions made since the plan
@@ -60,6 +60,7 @@ All 2026-12-30:
 - **Step 5, deleting files:** a new `media.deletions` topic, handled by `media-worker`. A deleted post's images go at once, unless a report is open; then they go once a moderator decides. Erasing an account always deletes them. Raw uploads are deleted after a day.
 - **Step 5, likes, comments and follows on concerts and news:** Social keeps a list of valid IDs from `concert.events` and `news.events`. Unknown IDs get "not found".
 - **`avatar_upload` added to a profile's own view,** so people learn why an avatar was refused. Avatars always have the widths 64, 256 and 512. See decision 0022.
+- **Social keeps its own copy of blocks,** besides asking Profile, so a follow cannot slip past a block. See decision 0023.
 - **Build order unchanged.**
 
 ## Known gaps

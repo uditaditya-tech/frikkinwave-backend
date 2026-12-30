@@ -7,10 +7,9 @@ from typing import Annotated, Any, Literal, Self
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
+from frikkinwave_service.inputs import Input, storable
 from pydantic import (
     AfterValidator,
-    BaseModel,
-    ConfigDict,
     Field,
     StringConstraints,
     model_validator,
@@ -25,12 +24,6 @@ RequestStatus = Literal["pending", "accepted", "rejected", "withdrawn", "expired
 LEFT_OUT: Any = None
 
 
-def _storable(text: str) -> str:
-    if "\0" in text:
-        raise ValueError("contains a character that cannot be stored")
-    return text
-
-
 def _unique[T](items: list[T]) -> list[T]:
     if len(set(items)) != len(items):
         raise ValueError("contains the same entry twice")
@@ -40,25 +33,25 @@ def _unique[T](items: list[T]) -> list[T]:
 Name = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=80),
-    AfterValidator(_storable),
+    AfterValidator(storable),
 ]
 Place = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=100),
-    AfterValidator(_storable),
+    AfterValidator(storable),
 ]
 Address = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=300),
-    AfterValidator(_storable),
+    AfterValidator(storable),
 ]
 Title = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
-    AfterValidator(_storable),
+    AfterValidator(storable),
 ]
 Bio = Annotated[
-    str, StringConstraints(strip_whitespace=True, max_length=2000), AfterValidator(_storable)
+    str, StringConstraints(strip_whitespace=True, max_length=2000), AfterValidator(storable)
 ]
 Handle = Annotated[str, StringConstraints(pattern=r"^[a-z0-9_]{3,30}\z")]
 Country = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}\z")]
@@ -66,10 +59,6 @@ IdList = Annotated[list[UUID], Field(max_length=20), AfterValidator(_unique)]
 Latitude = Annotated[float, Field(ge=-90, le=90, allow_inf_nan=False)]
 Longitude = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
 Capacity = Annotated[int, Field(ge=1, le=2_147_483_647)] | None
-
-
-class Input(BaseModel):
-    model_config = ConfigDict(extra="forbid")
 
 
 class InstrumentInput(Input):

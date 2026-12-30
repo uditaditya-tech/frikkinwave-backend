@@ -13,10 +13,11 @@ from frikkinwave.events.v1.profile_pb2 import (
     PastMemberListed,
     ProfileEvent,
 )
+from frikkinwave_service import paging
 from frikkinwave_service.database import Connection, fetch_all, fetch_one
 from frikkinwave_service.http import Problem, invalid
 
-from profile_service import access, members, paging
+from profile_service import access, members
 from profile_service.closing import expire, kind_number, publish_closed
 from profile_service.events import publish
 from profile_service.models import CreateRequest

@@ -52,6 +52,20 @@ x-profile: &profile
     AUTH_KEYS_URL: http://auth:8000/.well-known/jwks.json
     <<: *storage
 
+x-social: &social
+  image: frikkinwave/social
+  build: { context: ., args: { SERVICE: social } }
+  environment: &social-environment
+    DATABASE_URL: postgresql://social:${SOCIAL_DB_PASSWORD:?run make up}@pgbouncer-core:6432/social
+    KAFKA_BOOTSTRAP: kafka:9092
+    TOKEN_ISSUER: frikkinwave-local
+    TOKEN_AUDIENCE: frikkinwave
+    AUTH_KEYS_URL: http://auth:8000/.well-known/jwks.json
+    PROFILE_ADDRESS: dns:///profile:50051
+    # 1 turns batching off, to see what it is worth (decision 0008).
+    COUNT_BATCH: ${COUNT_BATCH:-500}
+    <<: *storage
+
 x-health: &health
   interval: 3s
   timeout: 3s
@@ -254,6 +268,39 @@ services:
       profile-migrate: { condition: service_completed_successfully }
       pgbouncer-core: { condition: service_healthy }
       kafka: { condition: service_healthy }
+
+  social-migrate:
+    <<: [*social, *service]
+    command: ["migrate"]
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://social:${SOCIAL_DB_PASSWORD:?run make up}@postgres-core:5432/social
+    healthcheck: { disable: true }
+    depends_on:
+      postgres-core: { condition: service_healthy }
+
+  social:
+    <<: [*social, *service]
+    command: ["serve"]
+    ports: ["127.0.0.1:18003:8000"]
+    depends_on: &social-needs
+      social-migrate: { condition: service_completed_successfully }
+      pgbouncer-core: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  counter-worker:
+    <<: [*social, *service]
+    command: ["count"]
+    depends_on: *social-needs
+
+  outbox-relay-social:
+    <<: *service
+    image: frikkinwave/outbox-relay
+    build: { context: ., args: { SERVICE: outbox-relay } }
+    environment:
+      SERVICE_NAME: social
+      DATABASE_URL: postgresql://social:${SOCIAL_DB_PASSWORD:?run make up}@pgbouncer-core:6432/social
+      KAFKA_BOOTSTRAP: kafka:9092
+    depends_on: *social-needs
 
   media-worker:
     <<: *service
