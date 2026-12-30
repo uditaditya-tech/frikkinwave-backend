@@ -60,6 +60,6 @@ enum MediaPurpose {
   MEDIA_PURPOSE_AVATAR = 1;
   // Owner: a post. Read by Social.
   MEDIA_PURPOSE_POST_IMAGE = 2;
-  // Owner: an application. Read by Opportunity.
+  // Owner: the musician who uploaded it. Read by Opportunity.
   MEDIA_PURPOSE_APPLICATION_PDF = 3;
 }

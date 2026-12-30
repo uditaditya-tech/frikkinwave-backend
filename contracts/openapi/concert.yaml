@@ -1,0 +1,226 @@
+openapi: 3.1.0
+info:
+  title: Frikkinwave Concert API
+  version: 1.0.0
+  description: >
+    Concerts and line-ups. Every write names the acting profile. If Profile
+    cannot confirm permission or blocks in time, the write returns 503 and
+    changes nothing.
+security:
+  - accessCookie: []
+
+paths:
+  /v1/concerts:
+    get:
+      operationId: listConcerts
+      summary: Concerts at a venue, or that a band plays
+      description: Send exactly one of venue_id and band_id.
+      security: [{}, { accessCookie: [] }]
+      parameters:
+        - { name: venue_id, in: query, schema: { $ref: 'common.yaml#/components/schemas/Id' } }
+        - { name: band_id, in: query, schema: { $ref: 'common.yaml#/components/schemas/Id' } }
+        - name: when
+          in: query
+          description: Upcoming is soonest first and leaves out cancelled concerts. Past is newest first.
+          schema: { enum: [upcoming, past], default: upcoming }
+        - $ref: 'common.yaml#/components/parameters/Cursor'
+        - $ref: 'common.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of concerts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Concert' }
+                  next_cursor: { type: [string, 'null'] }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+    post:
+      operationId: createConcert
+      summary: Create and announce a concert
+      description: >
+        The acting profile must be a venue the user created. Bands do not have
+        to accept, but each is told and can withdraw.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [client_request_id, title, starts_at, time_zone, performer_band_ids, share_to_feed]
+              properties:
+                client_request_id:
+                  $ref: 'common.yaml#/components/schemas/Id'
+                  description: New for each concert, the same for each retry.
+                title: { $ref: '#/components/schemas/Title' }
+                description: { $ref: '#/components/schemas/Description' }
+                starts_at: { type: string, format: date-time, description: Must be in the future. }
+                time_zone: { $ref: '#/components/schemas/TimeZone' }
+                performer_band_ids: { $ref: '#/components/schemas/LineUp' }
+                share_to_feed: { type: boolean }
+      responses:
+        '201':
+          description: Created. A retry returns the same concert.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Concert' }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/BandNotAllowed' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/concerts/{concert_id}:
+    parameters:
+      - $ref: '#/components/parameters/ConcertId'
+    get:
+      operationId: getConcert
+      security: [{}, { accessCookie: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Concert' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+    patch:
+      operationId: updateConcert
+      summary: Change details, the time or the line-up
+      description: >
+        Only a scheduled concert that has not started. Fields left out are
+        unchanged. The line-up is replaced as a whole.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 2
+              required: [version]
+              properties:
+                version:
+                  type: integer
+                  format: int64
+                  description: The version being edited. A newer one on the server returns 409.
+                title: { $ref: '#/components/schemas/Title' }
+                description: { $ref: '#/components/schemas/Description' }
+                starts_at: { type: string, format: date-time, description: Must be in the future. }
+                time_zone: { $ref: '#/components/schemas/TimeZone' }
+                performer_band_ids: { $ref: '#/components/schemas/LineUp' }
+      responses:
+        '200': { $ref: '#/components/responses/Concert' }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '409':
+          description: >
+            Codes: version_conflict (reload and retry), not_editable (started or
+            cancelled), band_withdrew, band_not_allowed.
+          content:
+            application/problem+json:
+              schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/concerts/{concert_id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/ConcertId'
+    post:
+      operationId: cancelConcert
+      summary: Cancel for good. Repeating is harmless.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      responses:
+        '200': { $ref: '#/components/responses/Concert' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '409':
+          description: 'Code: not_editable. Already started.'
+          content:
+            application/problem+json:
+              schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/concerts/{concert_id}/withdraw:
+    parameters:
+      - $ref: '#/components/parameters/ConcertId'
+    post:
+      operationId: withdrawFromConcert
+      summary: Take the acting band off the line-up
+      description: >
+        The venue is told, and cannot add the band back to this concert.
+        Repeating is harmless.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      responses:
+        '204': { description: No longer on the line-up }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '409':
+          description: 'Code: not_editable. Already started.'
+          content:
+            application/problem+json:
+              schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+components:
+  securitySchemes:
+    accessCookie:
+      $ref: 'common.yaml#/components/securitySchemes/accessCookie'
+  parameters:
+    ConcertId:
+      name: concert_id
+      in: path
+      required: true
+      schema: { $ref: 'common.yaml#/components/schemas/Id' }
+  responses:
+    Concert:
+      description: The concert
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Concert' }
+    BandNotAllowed:
+      description: 'Code: band_not_allowed. Includes blocks, and does not say so.'
+      content:
+        application/problem+json:
+          schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+  schemas:
+    Title: { type: string, minLength: 1, maxLength: 120 }
+    Description: { type: string, maxLength: 4000 }
+    TimeZone:
+      type: string
+      maxLength: 64
+      description: An IANA name, such as Asia/Kolkata. Unknown names return 400.
+    LineUp:
+      type: array
+      maxItems: 50
+      uniqueItems: true
+      description: Band IDs in playing order. May be empty.
+      items: { $ref: 'common.yaml#/components/schemas/Id' }
+    Concert:
+      type: object
+      required: [id, venue_id, title, description, starts_at, time_zone, status, performer_band_ids, version]
+      properties:
+        id: { $ref: 'common.yaml#/components/schemas/Id' }
+        venue_id: { $ref: 'common.yaml#/components/schemas/Id' }
+        title: { type: string }
+        description: { type: string }
+        starts_at: { type: string, format: date-time }
+        time_zone: { type: string }
+        status: { enum: [scheduled, cancelled] }
+        performer_band_ids:
+          type: array
+          items: { $ref: 'common.yaml#/components/schemas/Id' }
+        version: { type: integer, format: int64 }

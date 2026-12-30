@@ -275,7 +275,7 @@ Postgres is the source of truth. Redis, Qdrant and precomputed feeds can all be 
 | Profile | `profiles`, `musicians`, `bands`, `jampads`, `venues`, `band_members`, `band_member_instruments`, `membership_requests`, `instruments`, `genres`, `musician_instruments`, `profile_genres`, `profile_videos`, `blocks` |
 | Social | `posts`, `post_images`, `follows`, `follower_counts`, `likes`, `like_counts`, `comments`, `unavailable_profiles` |
 | Concert | `concerts`, `concert_performers` |
-| Opportunity | `opportunities`, `applications`, `application_attachments` |
+| Opportunity | `opportunities`, `applications`, `application_attachments`, `pdf_uploads`, `jam_invites` |
 | Feed | `feed_items`, `feed_item_audiences`, `feed_entries` |
 | Chat | `conversations`, `messages`, `read_states` |
 | Notification | `notifications`, `deliveries`, `preferences`, `push_subscriptions` |

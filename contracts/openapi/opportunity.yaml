@@ -1,0 +1,585 @@
+openapi: 3.1.0
+info:
+  title: Frikkinwave Opportunity API
+  version: 1.0.0
+  description: >
+    Auditions, jam posts, applications and direct jam invites. Every request
+    that needs sign-in names the acting profile. If Profile cannot confirm
+    permission or blocks in time, a write returns 503 and changes nothing.
+    Applications, files and invites return 404 to anyone not involved.
+security:
+  - accessCookie: []
+
+paths:
+  /v1/opportunities:
+    get:
+      operationId: listOpportunities
+      summary: What a band or musician has posted
+      security: [{}, { accessCookie: [] }]
+      parameters:
+        - name: author_profile_id
+          in: query
+          required: true
+          schema: { $ref: 'common.yaml#/components/schemas/Id' }
+        - name: state
+          in: query
+          schema: { enum: [open, closed], default: open }
+        - $ref: 'common.yaml#/components/parameters/Cursor'
+        - $ref: 'common.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Opportunity' }
+                  next_cursor: { type: [string, 'null'] }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+    post:
+      operationId: postOpportunity
+      summary: Post an audition as a band, or a jam as a musician
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateOpportunity' }
+      responses:
+        '201':
+          description: Posted. A retry returns the same one.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Opportunity' }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/opportunities/{opportunity_id}:
+    parameters:
+      - $ref: '#/components/parameters/OpportunityId'
+    get:
+      operationId: getOpportunity
+      security: [{}, { accessCookie: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Opportunity' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+    patch:
+      operationId: updateOpportunity
+      summary: Change some fields while it is open
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 2
+              required: [version]
+              properties:
+                version: { type: integer, format: int64 }
+                title: { $ref: '#/components/schemas/Title' }
+                description: { $ref: '#/components/schemas/Description' }
+                jampad_id:
+                  description: Jams only.
+                  oneOf:
+                    - $ref: 'common.yaml#/components/schemas/Id'
+                    - type: 'null'
+                closes_at: { $ref: '#/components/schemas/ClosesAt' }
+      responses:
+        '200': { $ref: '#/components/responses/Opportunity' }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '409':
+          description: 'Codes: version_conflict (reload and retry), closed.'
+          content:
+            application/problem+json:
+              schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/opportunities/{opportunity_id}/close:
+    parameters:
+      - $ref: '#/components/parameters/OpportunityId'
+    post:
+      operationId: closeOpportunity
+      summary: Stop new applications for good
+      description: Applications already sent can still be decided. Repeating is harmless.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      responses:
+        '200': { $ref: '#/components/responses/Opportunity' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/opportunities/{opportunity_id}/applications:
+    parameters:
+      - $ref: '#/components/parameters/OpportunityId'
+    get:
+      operationId: listReceivedApplications
+      summary: Applications received, for the author
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/ApplicationStatus' }
+        - $ref: 'common.yaml#/components/parameters/Cursor'
+        - $ref: 'common.yaml#/components/parameters/Limit'
+      responses:
+        '200': { $ref: '#/components/responses/Applications' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+    post:
+      operationId: apply
+      summary: Apply as a musician
+      description: Applying is not agreeing to join. Being selected leads to an invite.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                message: { type: string, maxLength: 2000 }
+                attachments:
+                  type: array
+                  maxItems: 10
+                  items: { $ref: '#/components/schemas/AttachmentInput' }
+      responses:
+        '201':
+          description: Sent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Application' }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '409':
+          description: >
+            Codes: already_applied, closed, own_opportunity, file_not_ready,
+            not_allowed (includes blocks, and does not say so).
+          content:
+            application/problem+json:
+              schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/applications:
+    get:
+      operationId: listMyApplications
+      summary: Applications sent by the acting musician
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+        - $ref: 'common.yaml#/components/parameters/Cursor'
+        - $ref: 'common.yaml#/components/parameters/Limit'
+      responses:
+        '200': { $ref: '#/components/responses/Applications' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/applications/{application_id}:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    get:
+      operationId: getApplication
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      responses:
+        '200': { $ref: '#/components/responses/Application' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/applications/{application_id}/{decision}:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+      - name: decision
+        in: path
+        required: true
+        description: >
+          shortlist, select and reject are for the author. withdraw is for the
+          applicant. Selecting for an audition sends a band invite soon after.
+        schema: { enum: [shortlist, select, reject, withdraw] }
+    post:
+      operationId: decideApplication
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      responses:
+        '200': { $ref: '#/components/responses/Application' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '409':
+          description: 'Code: already_decided. Withdrawing from a declined jam succeeds, so the decline stays silent.'
+          content:
+            application/problem+json:
+              schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/pdf-uploads:
+    post:
+      operationId: startPdfUpload
+      summary: Get a short-lived URL to upload a PDF before applying
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [file_name, size_bytes]
+              properties:
+                file_name: { type: string, minLength: 1, maxLength: 200 }
+                size_bytes: { type: integer, minimum: 1, maximum: 20971520 }
+      responses:
+        '201':
+          description: PUT the file to upload_url with exactly these headers.
+          content:
+            application/json:
+              schema: { $ref: 'common.yaml#/components/schemas/Upload' }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/pdf-uploads/{upload_id}:
+    parameters:
+      - $ref: '#/components/parameters/UploadId'
+    get:
+      operationId: getPdfUpload
+      summary: See whether the file passed its checks
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      responses:
+        '200': { $ref: '#/components/responses/PdfUpload' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/pdf-uploads/{upload_id}/complete:
+    parameters:
+      - $ref: '#/components/parameters/UploadId'
+    post:
+      operationId: completePdfUpload
+      summary: Say the file is uploaded, so it can be checked. Repeating is harmless.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      responses:
+        '202': { $ref: '#/components/responses/PdfUpload' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/attachments/{attachment_id}/download:
+    parameters:
+      - name: attachment_id
+        in: path
+        required: true
+        schema: { $ref: 'common.yaml#/components/schemas/Id' }
+    get:
+      operationId: downloadAttachment
+      summary: Get a five-minute URL for a PDF
+      description: Only for the applicant and the author's side. The URL is never logged.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      responses:
+        '200':
+          description: Always downloads, never opens inside our site.
+          headers:
+            Cache-Control: { schema: { const: no-store } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, expires_at]
+                properties:
+                  url: { type: string, format: uri }
+                  expires_at: { type: string, format: date-time }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/jam-invites:
+    get:
+      operationId: listJamInvites
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+        - name: box
+          in: query
+          required: true
+          schema: { enum: [incoming, outgoing] }
+        - $ref: 'common.yaml#/components/parameters/Cursor'
+        - $ref: 'common.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/JamInvite' }
+                  next_cursor: { type: [string, 'null'] }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+    post:
+      operationId: sendJamInvite
+      summary: Ask another musician to jam
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [invitee_profile_id]
+              properties:
+                invitee_profile_id: { $ref: 'common.yaml#/components/schemas/Id' }
+                jampad_id: { $ref: 'common.yaml#/components/schemas/Id' }
+                message: { type: string, maxLength: 1000 }
+      responses:
+        '201':
+          description: Sent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JamInvite' }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '409':
+          description: >
+            Codes: already_pending, not_allowed (includes blocks, and does not
+            say so). already_pending is also returned after a decline, until the
+            original invite would have expired, so the decline stays silent.
+          content:
+            application/problem+json:
+              schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/jam-invites/{invite_id}/{answer}:
+    parameters:
+      - name: invite_id
+        in: path
+        required: true
+        schema: { $ref: 'common.yaml#/components/schemas/Id' }
+      - name: answer
+        in: path
+        required: true
+        description: accept and reject are for the invitee. withdraw is for the inviter.
+        schema: { enum: [accept, reject, withdraw] }
+    post:
+      operationId: answerJamInvite
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CsrfToken'
+        - $ref: 'common.yaml#/components/parameters/ActingProfile'
+      responses:
+        '200':
+          description: The invite in its new state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JamInvite' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '409':
+          description: 'Code: not_pending. Withdrawing a declined invite succeeds, so the decline stays silent.'
+          content:
+            application/problem+json:
+              schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+components:
+  securitySchemes:
+    accessCookie:
+      $ref: 'common.yaml#/components/securitySchemes/accessCookie'
+  parameters:
+    OpportunityId:
+      name: opportunity_id
+      in: path
+      required: true
+      schema: { $ref: 'common.yaml#/components/schemas/Id' }
+    ApplicationId:
+      name: application_id
+      in: path
+      required: true
+      schema: { $ref: 'common.yaml#/components/schemas/Id' }
+    UploadId:
+      name: upload_id
+      in: path
+      required: true
+      schema: { $ref: 'common.yaml#/components/schemas/Id' }
+  responses:
+    Opportunity:
+      description: The opportunity
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Opportunity' }
+    Application:
+      description: The application
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Application' }
+    Applications:
+      description: Newest first
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [items, next_cursor]
+            properties:
+              items:
+                type: array
+                items: { $ref: '#/components/schemas/Application' }
+              next_cursor: { type: [string, 'null'] }
+    PdfUpload:
+      description: The upload
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [id, file_name, status]
+            properties:
+              id: { $ref: 'common.yaml#/components/schemas/Id' }
+              file_name: { type: string }
+              status: { enum: [uploading, checking, approved, rejected] }
+  schemas:
+    Title: { type: string, minLength: 1, maxLength: 120 }
+    Description: { type: string, maxLength: 4000 }
+    ClosesAt:
+      type: string
+      format: date-time
+      description: In the future, and at most 90 days after posting.
+    ApplicationStatus:
+      enum: [applied, shortlisted, selected, rejected, withdrawn, cancelled]
+    CreateOpportunity:
+      type: object
+      additionalProperties: false
+      required: [client_request_id, type, title, closes_at, share_to_feed]
+      properties:
+        client_request_id:
+          $ref: 'common.yaml#/components/schemas/Id'
+          description: New for each opportunity, the same for each retry.
+        type: { enum: [audition, jam] }
+        title: { $ref: '#/components/schemas/Title' }
+        description: { $ref: '#/components/schemas/Description' }
+        jampad_id: { $ref: 'common.yaml#/components/schemas/Id' }
+        closes_at: { $ref: '#/components/schemas/ClosesAt' }
+        share_to_feed: { type: boolean }
+      if: { properties: { type: { const: audition } } }
+      then: { properties: { jampad_id: false } }
+    Opportunity:
+      type: object
+      required: [id, type, author_profile_id, title, description, jampad_id, state, closes_at, version, created_at]
+      properties:
+        id: { $ref: 'common.yaml#/components/schemas/Id' }
+        type: { enum: [audition, jam] }
+        author_profile_id: { $ref: 'common.yaml#/components/schemas/Id' }
+        title: { type: string }
+        description: { type: string }
+        jampad_id:
+          oneOf:
+            - $ref: 'common.yaml#/components/schemas/Id'
+            - type: 'null'
+        state: { enum: [open, closed], description: Closed once closes_at has passed. }
+        closes_at: { type: string, format: date-time }
+        version: { type: integer, format: int64 }
+        created_at: { type: string, format: date-time }
+    AttachmentInput:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [kind, upload_id]
+          properties:
+            kind: { const: pdf }
+            upload_id:
+              $ref: 'common.yaml#/components/schemas/Id'
+              description: An approved upload by the same musician.
+        - type: object
+          additionalProperties: false
+          required: [kind, url]
+          properties:
+            kind: { const: link }
+            url: { type: string, pattern: '^https://', maxLength: 2000 }
+        - type: object
+          additionalProperties: false
+          required: [kind, url]
+          properties:
+            kind: { const: youtube }
+            url: { type: string, maxLength: 200, description: Only the video ID is stored. }
+    Attachment:
+      type: object
+      description: One of file_name, url and youtube_video_id is set, to match kind.
+      required: [id, kind]
+      properties:
+        id: { $ref: 'common.yaml#/components/schemas/Id' }
+        kind: { enum: [pdf, link, youtube] }
+        file_name: { type: string }
+        url: { type: string }
+        youtube_video_id: { type: string }
+    Application:
+      type: object
+      required: [id, opportunity_id, applicant_profile_id, message, attachments, status, created_at]
+      properties:
+        id: { $ref: 'common.yaml#/components/schemas/Id' }
+        opportunity_id: { $ref: 'common.yaml#/components/schemas/Id' }
+        applicant_profile_id: { $ref: 'common.yaml#/components/schemas/Id' }
+        message: { type: string }
+        attachments:
+          type: array
+          items: { $ref: '#/components/schemas/Attachment' }
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+          description: >
+            The applicant sees applied while shortlisted, and also after a jam
+            author declines.
+        created_at: { type: string, format: date-time }
+    JamInvite:
+      type: object
+      required: [id, inviter_profile_id, invitee_profile_id, jampad_id, message, status, created_at, expires_at]
+      properties:
+        id: { $ref: 'common.yaml#/components/schemas/Id' }
+        inviter_profile_id: { $ref: 'common.yaml#/components/schemas/Id' }
+        invitee_profile_id: { $ref: 'common.yaml#/components/schemas/Id' }
+        jampad_id:
+          oneOf:
+            - $ref: 'common.yaml#/components/schemas/Id'
+            - type: 'null'
+        message: { type: string }
+        status:
+          enum: [pending, accepted, rejected, withdrawn, expired, cancelled]
+          description: The inviter sees a declined invite as pending, then expired.
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }

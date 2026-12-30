@@ -1,0 +1,74 @@
+syntax = "proto3";
+
+package frikkinwave.events.v1;
+
+import "frikkinwave/events/v1/metadata.proto";
+import "google/protobuf/timestamp.proto";
+
+// Topic: concert.events. Key: concert ID.
+//
+// One change makes one event, so Feed can show a concert once however many of
+// its bands someone follows.
+message ConcertEvent {
+  EventMetadata metadata = 1;
+
+  oneof payload {
+    ConcertCreated concert_created = 10;
+    ConcertUpdated concert_updated = 11;
+    ConcertCancelled concert_cancelled = 12;
+    ConcertReminderDue concert_reminder_due = 13;
+  }
+}
+
+message ConcertSnapshot {
+  string id = 1;
+  string venue_id = 2;
+  string title = 3;
+  string description = 4;
+  google.protobuf.Timestamp starts_at = 5;
+  // IANA name, such as "Asia/Kolkata". "Tomorrow at 7pm" is worked out from
+  // starts_at and this when shown, never stored as text.
+  string time_zone = 6;
+  // Current bands, in playing order.
+  repeated string performer_band_ids = 7;
+}
+
+// Every band in the snapshot is new, so Notification tells each one.
+message ConcertCreated {
+  ConcertSnapshot concert = 1;
+  // The "don't share" choice.
+  bool share_to_feed = 2;
+}
+
+enum PerformerRemovedBy {
+  PERFORMER_REMOVED_BY_UNSPECIFIED = 0;
+  // Notify the band.
+  PERFORMER_REMOVED_BY_VENUE = 1;
+  // Notify the venue.
+  PERFORMER_REMOVED_BY_BAND = 2;
+  // The band no longer exists. Notify the venue.
+  PERFORMER_REMOVED_BY_SYSTEM = 3;
+}
+
+message RemovedPerformer {
+  string band_id = 1;
+  PerformerRemovedBy removed_by = 2;
+}
+
+// Feed updates its existing item; it does not add another.
+message ConcertUpdated {
+  ConcertSnapshot concert = 1;
+  // Set only when the start time changed.
+  google.protobuf.Timestamp previous_starts_at = 2;
+  repeated string added_band_ids = 3;
+  repeated RemovedPerformer removed_performers = 4;
+}
+
+message ConcertCancelled {
+  ConcertSnapshot concert = 1;
+}
+
+// Sent about 24 hours before the start, and again if the concert is moved.
+message ConcertReminderDue {
+  ConcertSnapshot concert = 1;
+}

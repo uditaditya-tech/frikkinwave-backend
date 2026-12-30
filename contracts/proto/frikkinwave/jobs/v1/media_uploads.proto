@@ -12,7 +12,7 @@ message MediaUploadJob {
   frikkinwave.events.v1.EventMetadata metadata = 1;
   string file_id = 2;
   frikkinwave.common.v1.MediaPurpose purpose = 3;
-  // The profile, post or application the file belongs to.
+  // The profile or post the file belongs to.
   string owner_id = 4;
   // Where the raw upload is, in the private bucket. Must not be logged for
   // application PDFs.

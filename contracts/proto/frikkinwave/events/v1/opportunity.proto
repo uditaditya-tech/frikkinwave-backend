@@ -1,0 +1,118 @@
+syntax = "proto3";
+
+package frikkinwave.events.v1;
+
+import "frikkinwave/events/v1/metadata.proto";
+import "google/protobuf/timestamp.proto";
+
+// Topic: opportunity.events. Key: the opportunity, or the invite for jam
+// invites.
+//
+// Never carries an application's message, links or files. Only opportunities
+// themselves may reach the feed or search: applications and jam invites are
+// between the people involved.
+message OpportunityEvent {
+  EventMetadata metadata = 1;
+
+  oneof payload {
+    OpportunityPosted opportunity_posted = 10;
+    OpportunityUpdated opportunity_updated = 11;
+    OpportunityClosed opportunity_closed = 12;
+    ApplicationReceived application_received = 13;
+    ApplicationSelected application_selected = 14;
+    ApplicationRejected application_rejected = 15;
+    ApplicationEnded application_ended = 16;
+    JamInviteSent jam_invite_sent = 17;
+    JamInviteAccepted jam_invite_accepted = 18;
+    JamInviteEnded jam_invite_ended = 19;
+  }
+}
+
+enum OpportunityType {
+  OPPORTUNITY_TYPE_UNSPECIFIED = 0;
+  // Posted by a band.
+  OPPORTUNITY_TYPE_AUDITION = 1;
+  // Posted by a musician.
+  OPPORTUNITY_TYPE_JAM = 2;
+}
+
+message OpportunitySnapshot {
+  string id = 1;
+  OpportunityType type = 2;
+  string author_profile_id = 3;
+  string title = 4;
+  string description = 5;
+  // Jams only, and only a suggestion. Empty when none.
+  string jampad_id = 6;
+  // No event is sent when this passes. Consumers stop showing it by themselves.
+  google.protobuf.Timestamp closes_at = 7;
+}
+
+message OpportunityPosted {
+  OpportunitySnapshot opportunity = 1;
+  // The "don't share" choice.
+  bool share_to_feed = 2;
+}
+
+message OpportunityUpdated {
+  OpportunitySnapshot opportunity = 1;
+}
+
+// Closed early, or its author is gone.
+message OpportunityClosed {
+  string opportunity_id = 1;
+  OpportunityType type = 2;
+  string author_profile_id = 3;
+}
+
+message ApplicationReceived {
+  string application_id = 1;
+  string opportunity_id = 2;
+  OpportunityType type = 3;
+  string author_profile_id = 4;
+  string applicant_profile_id = 5;
+}
+
+// Audition: Profile creates a band invite, which the musician must still accept.
+// Jam: the author accepted. Notify the applicant; Profile ignores it.
+message ApplicationSelected {
+  string application_id = 1;
+  string opportunity_id = 2;
+  OpportunityType type = 3;
+  string author_profile_id = 4;
+  string applicant_profile_id = 5;
+  // Recorded by Profile as the invite's creator.
+  string selected_by_user_id = 6;
+}
+
+// Notify the applicant for auditions only. A declined jam stays silent.
+message ApplicationRejected {
+  string application_id = 1;
+  string opportunity_id = 2;
+  OpportunityType type = 3;
+  string author_profile_id = 4;
+  string applicant_profile_id = 5;
+}
+
+// Withdrawn, or cancelled by a block or a deleted account. Notify nobody.
+message ApplicationEnded {
+  string application_id = 1;
+  string opportunity_id = 2;
+}
+
+message JamInviteSent {
+  string invite_id = 1;
+  string inviter_profile_id = 2;
+  string invitee_profile_id = 3;
+}
+
+message JamInviteAccepted {
+  string invite_id = 1;
+  string inviter_profile_id = 2;
+  string invitee_profile_id = 3;
+}
+
+// Declined, withdrawn or cancelled. Notify nobody.
+message JamInviteEnded {
+  string invite_id = 1;
+}

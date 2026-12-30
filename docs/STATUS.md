@@ -2,19 +2,19 @@
 
 **Current step:** 1, Contracts (see Build order in `PLAN.md`)
 
-**Next action:** write the Concert and Opportunity contracts. The writing order after that is Feed, Notification and Chat, Search and News.
+**Next action:** write the Feed contracts. The writing order after that is Notification and Chat, Search and News.
 
 ## Step 1 checklist
 - [x] Monorepo layout
 - [x] gRPC definitions: Profile, Social
-- [ ] Event envelope (done) and event schemas for every Kafka topic: auth, profile, social, likes and media topics done; the rest to do
-- [ ] REST API definitions for all services: Auth, Profile and Social done
-- [ ] Table designs for all services: shared tables, Auth, Profile and Social done
-- [ ] Decision records for the major choices: 0001 to 0008 written. To do: hybrid feed, two database instances, Qdrant, US home region
+- [ ] Event envelope (done) and event schemas for every Kafka topic: auth, profile, social, likes, media, concert and opportunity topics done; the rest to do
+- [ ] REST API definitions for all services: Auth, Profile, Social, Concert and Opportunity done
+- [ ] Table designs for all services: shared tables, Auth, Profile, Social, Concert and Opportunity done
+- [ ] Decision records for the major choices: 0001 to 0009 written. To do: hybrid feed, two database instances, Qdrant, US home region
 - [ ] Confirm the open decisions listed at the end of `PLAN.md`
 
 ## Done
-- 2026-12-30: Profile, Auth, Social and media contracts approved.
+- 2026-12-30: Profile, Auth, Social, media, Concert and Opportunity contracts approved.
 
 ## Decisions made since the plan
 All 2026-12-30:
@@ -28,8 +28,10 @@ All 2026-12-30:
 - **`account-erasure-job` added to Auth,** the 19th workload. It runs daily, because nothing in the plan erased accounts after 30 days.
 - **`counter-worker` also reads `social.events`,** to keep `follower_counts` in batches.
 - **`unavailable_profiles` table added to Social,** so hiding a profile changes one row.
+- **`jam_invites` and `pdf_uploads` tables added to Opportunity,** for direct jam invites, and so PDFs are checked before they are attached.
 - **Build order unchanged,** accepting that the trial and its credit may expire before launch.
 
 ## Waiting for a decision
 - Image moderation needs a provider by step 5, but the plan chooses model providers at steps 8 and 9.
+- For the Notification contracts: how it finds a concert's followers when a reminder is due. It reads `social.events`, but has no gRPC path to Social.
 - uv as the package manager (step 2) and Alembic for migrations (by step 4). Neither is in the plan.
