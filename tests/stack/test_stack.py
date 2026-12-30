@@ -232,5 +232,7 @@ def test_an_avatar_goes_from_the_browser_to_the_public_address() -> None:
     while (address := send(user, f"{profiles}/{me}")["avatar_url"]) is None:
         assert time.monotonic() < deadline, "the avatar was never approved"
         time.sleep(0.5)
-    with urllib.request.urlopen(address, timeout=30) as answer:  # noqa: S310
+    # Cloudflare refuses Python's own name.
+    shown = urllib.request.Request(address, headers={"User-Agent": "stack-test"})  # noqa: S310
+    with urllib.request.urlopen(shown, timeout=30) as answer:  # noqa: S310
         assert Image.open(io.BytesIO(answer.read())).size == (256, 256)
