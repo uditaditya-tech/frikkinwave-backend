@@ -1,10 +1,11 @@
 # Frikkinwave
 
-Musician social platform, built to learn and prove distributed-system scaling. Solo developer, strong in Python.
+Musician social platform, built to learn and prove distributed-system scaling. Solo developer.
 
 ## Read first
 - `docs/STATUS.md`: current step and next action. Read at the start of every session; update it at the end.
 - `docs/PLAN.md`: the approved plan. It is long, so read only the sections the task needs.
+- `docs/private/notes.md`: private notes, kept only on this machine. Never commit them or copy them into tracked files.
 - `docs/SCHEMA_NOTES.md`: column-level tables and tricky SQL. Read before touching a schema.
 
 ## Hard rules

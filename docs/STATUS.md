@@ -2,7 +2,7 @@
 
 **Current step:** 2, Repository and CI (see Build order in `PLAN.md`)
 
-**Next action:** Udit reviews and merges the step 2 pull request, and decides whether the repository goes public. Then plan step 3, Shared libraries.
+**Next action:** plan step 3, Shared libraries, and agree it before building.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
@@ -12,7 +12,7 @@
 - [x] `make up` starts Postgres, PgBouncer, Redis, Kafka and Qdrant
 - [x] Contract tests on real containers
 - [x] Pull request checks and a nightly run
-- [ ] Failing checks block a merge. GitHub allows this only if the repository is public or on a paid plan
+- [x] Failing checks block a merge
 
 ## Decisions made since the plan
 All 2026-12-30:
@@ -21,7 +21,7 @@ All 2026-12-30:
 - **`auth.events` topic added,** because no service could learn that an account was created or deleted.
 - **`media.events` topic added,** because nothing told the owning service that an upload had passed its checks.
 - **`follower_counts` table added to Social,** because counting 1M follows on each call is too slow.
-- **Google Cloud account opened early,** at step 1 instead of step 13. The `gcloud` configuration is named `frikkinwave`. Nothing has been created in the account. If the 90-day trial began that day, it ends around 2027-03-30; confirm the exact date on the Billing page.
+- **Google Cloud account opened early,** at step 1 instead of step 13. Nothing has been created in it.
 - **Social, Concert and Opportunity read `profile.events`,** so blocks cancel pending jam requests, and hidden or erased profiles disappear there too.
 - **`account-erasure-job` added to Auth,** the 19th workload. It runs daily, because nothing in the plan erased accounts after 30 days.
 - **`counter-worker` also reads `social.events`,** to keep `follower_counts` in batches.
@@ -36,7 +36,7 @@ All 2026-12-30:
 - **uv is the Python package manager.**
 - **`make cloud-up` and `make cloud-down`** are the later cloud commands, because `make up` and `make down` run the local setup.
 - **`news-job` connects to Postgres directly,** not through PgBouncer, because its lock lasts longer than one transaction.
-- **Build order unchanged,** accepting that the trial and its credit may expire before launch.
+- **Build order unchanged.**
 
 ## Waiting for a decision
 - Image moderation needs a provider by step 5, but the plan chooses model providers at steps 8 and 9.

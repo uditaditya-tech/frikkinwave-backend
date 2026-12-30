@@ -18,7 +18,7 @@ The cloud account is opened last. All services run together in Docker Compose an
 
 ## Goals and skills
 
-The project exists to give firsthand experience of scaling a distributed system, for big tech system design interviews and GenAI roles. Each goal needs measured proof, not just a working feature.
+The project exists to give firsthand experience of scaling a distributed system. Each goal needs measured proof, not just a working feature.
 
 | Goal | Where it is exercised | Proof to collect |
 | --- | --- | --- |
@@ -514,23 +514,11 @@ Each one uses a setting or a script on the finished system.
 
 A script breaks one random thing at a random time. The cause must be found using only alerts, dashboards, logs and traces, followed by a short incident report.
 
-### How to describe this in interviews
-
-Say the traffic was synthetic, and do not call it production experience. These lines are accurate once the work is done:
-
-- “I split authentication from business identity: one user, many profiles.”
-- “REST at the edge, gRPC when a service needs an answer, Kafka when it announces a fact.”
-- “The first bottleneck was not where I expected. Here is what I measured and changed.”
-- “I ran synthetic global traffic, injected random failures and debugged them from my own telemetry.”
-- “I can rebuild the whole platform from code, and I have timed it many times.”
-
 ## Cost and sessions
 
-The full two-region system will cost roughly $2–4 an hour, so $300 of credit covers about 75–150 hours, or 25–50 three-hour sessions. These are estimates to check against the billing page after the first session.
+The full two-region system will cost roughly $2–4 an hour. This is an estimate to check against the billing page after the first session.
 
-Google Cloud gives new customers [$300 for 90 days](https://docs.cloud.google.com/free). The trial cannot be paused, and nothing is charged unless the account is upgraded. AWS credits are already used up, and Azure’s $200 lasts only 30 days. One zonal GKE cluster’s fee is [covered each month](https://cloud.google.com/kubernetes-engine/pricing); the second costs $0.10 an hour.
-
-**Check eligibility first:** the credit is not available to anyone who has paid for Google Cloud, Google Maps Platform or Firebase, or used the trial before.
+Google Cloud gives new customers [$300 for 90 days](https://docs.cloud.google.com/free). The trial cannot be paused, and nothing is charged unless the account is upgraded. One zonal GKE cluster’s fee is [covered each month](https://cloud.google.com/kubernetes-engine/pricing); the second costs $0.10 an hour.
 
 ### What stays and what goes
 
@@ -595,7 +583,6 @@ The largest risk is launching everything at once: the first cloud start-up will 
 | Trial vCPU limit is too low | Check the quota on day one; lower the maximums or run one region at a time |
 | Credit runs out | Pay for occasional sessions, or run the US region alone |
 | SMS and WhatsApp need sender approval | Apply early; the test sender works meanwhile |
-| Competes with interview prep and the Movie RAG project | Set a weekly limit for this project |
 
 ### Decisions to confirm
 
@@ -620,5 +607,5 @@ Each has a default, so none blocks step 1.
 | Password login | Google sign-in removes password storage and resets |
 | Local Kubernetes | Development uses Docker Compose; Kubernetes runs in the cloud |
 | Service mesh | gRPC balancing is handled by the client |
-| RAG and the AI writing assistant | Users want results to browse; RAG is shown in the Movie RAG project |
+| RAG and the AI writing assistant | Users want results to browse |
 | Automatic failover of writes to another region | High complexity; the outage is still tested and documented |
