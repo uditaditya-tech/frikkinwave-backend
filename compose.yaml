@@ -110,6 +110,21 @@ x-feed: &feed
     AUTH_KEYS_URL: http://auth:8000/.well-known/jwks.json
     MEDIA_URL: ${R2_PUBLIC_URL:-}
 
+x-chat: &chat
+  image: frikkinwave/chat
+  build: { context: ., args: { SERVICE: chat } }
+  environment:
+    DATABASE_URL: postgresql://chat:${CHAT_DB_PASSWORD:?run make up}@pgbouncer-activity:6432/chat
+    KAFKA_BOOTSTRAP: kafka:9092
+    PROFILE_ADDRESS: dns:///profile:50051
+    LIVE_URL: redis://redis-live:6379/0
+    # Sockets are opened only from here.
+    WEB_URL: ${WEB_URL:-http://localhost:3000}
+    TOKEN_ISSUER: frikkinwave-local
+    TOKEN_AUDIENCE: frikkinwave
+    AUTH_KEYS_URL: http://auth:8000/.well-known/jwks.json
+    MEDIA_URL: ${R2_PUBLIC_URL:-}
+
 x-notification: &notification
   image: frikkinwave/notification
   build: { context: ., args: { SERVICE: notification } }
@@ -450,6 +465,36 @@ services:
       KAFKA_BOOTSTRAP: kafka:9092
     depends_on: *feed-needs
 
+  chat-migrate:
+    <<: [*chat, *service]
+    command: ["migrate"]
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://chat:${CHAT_DB_PASSWORD:?run make up}@postgres-activity:5432/chat
+    healthcheck: { disable: true }
+    depends_on:
+      postgres-activity: { condition: service_healthy }
+
+  chat:
+    <<: [*chat, *service]
+    command: ["serve"]
+    ports: ["127.0.0.1:18008:8000"]
+    mem_limit: 512m  # 5,000 open connections need about 350 MB
+    depends_on: &chat-needs
+      chat-migrate: { condition: service_completed_successfully }
+      pgbouncer-activity: { condition: service_healthy }
+      redis-live: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  outbox-relay-chat:
+    <<: *service
+    image: frikkinwave/outbox-relay
+    build: { context: ., args: { SERVICE: outbox-relay } }
+    environment:
+      SERVICE_NAME: chat
+      DATABASE_URL: postgresql://chat:${CHAT_DB_PASSWORD:?run make up}@pgbouncer-activity:6432/chat
+      KAFKA_BOOTSTRAP: kafka:9092
+    depends_on: *chat-needs
+
   notification-migrate:
     <<: [*notification, *service]
     command: ["migrate"]
@@ -472,6 +517,7 @@ services:
     <<: [*notification, *service]
     command: ["live"]
     ports: ["127.0.0.1:18007:8000"]
+    mem_limit: 512m  # 5,000 open connections need about 350 MB
     depends_on:
       notification-migrate: { condition: service_completed_successfully }
       pgbouncer-activity: { condition: service_healthy }

@@ -3,7 +3,7 @@ name = "notification-service"
 version = "0.0.0"
 description = "Decides who is told what, and shows it live"
 requires-python = ">=3.13,<3.14"
-dependencies = ["fastapi", "frikkinwave-contracts", "frikkinwave-service[cache]", "prometheus-client", "protobuf", "psycopg", "pydantic"]
+dependencies = ["fastapi", "frikkinwave-contracts", "frikkinwave-service[cache]", "protobuf", "psycopg", "pydantic"]
 
 [tool.uv.sources]
 frikkinwave-contracts = { workspace = true }

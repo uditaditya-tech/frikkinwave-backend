@@ -59,7 +59,9 @@ class FakeProfile(ProfileServiceServicer):
             results=[
                 ProfileControllers(
                     profile_id=wanted,
-                    user_ids=[self.owners[wanted]] if wanted in self.owners else [],
+                    user_ids=[self.owners[wanted], *self.admins.get(wanted, [])]
+                    if wanted in self.owners and wanted not in self.hidden
+                    else [],
                 )
                 for wanted in request.profile_ids
             ]
@@ -67,6 +69,7 @@ class FakeProfile(ProfileServiceServicer):
 
     def __init__(self) -> None:
         self.owners: dict[str, str] = {}
+        self.admins: dict[str, list[str]] = {}  # besides the owner
         self.types: dict[str, ProfileType.ValueType] = {}  # musician, if not said
         self.statuses: dict[str, ProfileStatus.ValueType] = {}
         self.places: dict[str, PublicLocation] = {}
@@ -97,7 +100,8 @@ class FakeProfile(ProfileServiceServicer):
         return BatchCheckPermissionsResponse(
             results=[
                 PermissionResult(
-                    allowed=self.owners.get(check.profile_id) == check.user_id,
+                    allowed=self.owners.get(check.profile_id) == check.user_id
+                    or check.user_id in self.admins.get(check.profile_id, []),
                     profile_type=self.kind(check.profile_id),
                 )
                 for check in request.checks

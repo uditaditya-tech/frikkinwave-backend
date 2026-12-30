@@ -8,12 +8,12 @@ must have a way to notice what was missed.
 """
 
 import asyncio
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from time import monotonic
 from types import TracebackType
 from typing import Any, Self
 
-from prometheus_client import Counter
+from prometheus_client import Counter, Gauge
 from redis.asyncio import BlockingConnectionPool, Redis
 from redis.asyncio.retry import Retry
 from redis.backoff import NoBackoff
@@ -23,6 +23,7 @@ from frikkinwave_service.logs import Log
 from frikkinwave_service.waiting import Backoff, pause
 
 log = Log(__name__)
+OPEN = Gauge("open_connections", "Browsers connected to this pod", ["kind"])
 SENT = Counter("live_messages_total", "Live messages by result", ["result"])
 FAILURES = (RedisError, OSError, TimeoutError)
 
@@ -65,6 +66,17 @@ class Publisher:
                 log.warning("Live messages were lost", error, count=len(waiting) - start)
                 return
             SENT.labels("sent").inc(len(part))
+
+    async def who_listens(self, names: Collection[str]) -> set[str]:
+        """Those with an open connection on any pod. Nobody, if Redis does not answer."""
+        if not names:
+            return set()
+        try:
+            found = await self._redis.pubsub_numsub(*names)
+        except FAILURES as error:
+            log.warning("Could not see who is connected", error)
+            return set()
+        return {str(name, "utf-8") for name, count in found if count and isinstance(name, bytes)}
 
 
 class Subscriber:

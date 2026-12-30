@@ -26,6 +26,7 @@ topics:
   media.events.opportunity.dlq:   { partitions: 1, retention_hours: 312 }
   media.events.social.dlq:        { partitions: 1, retention_hours: 312 }
   news.events.social.dlq:         { partitions: 1, retention_hours: 312 }
+  profile.events.chat.dlq:        { partitions: 1, retention_hours: 312 }
   profile.events.concert.dlq:     { partitions: 1, retention_hours: 312 }
   profile.events.opportunity.dlq: { partitions: 1, retention_hours: 312 }
   profile.events.social.dlq:      { partitions: 1, retention_hours: 312 }

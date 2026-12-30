@@ -8,7 +8,7 @@ from pathlib import Path
 
 from frikkinwave.social.v1.social_service_pb2_grpc import add_SocialServiceServicer_to_server
 from frikkinwave_service import migrations, runtime
-from frikkinwave_service.cleanup import repeat_hourly
+from frikkinwave_service.cleanup import Cleaner
 from frikkinwave_service.consumer import EventConsumer
 from frikkinwave_service.database import Database
 from frikkinwave_service.http import HttpServer
@@ -25,16 +25,6 @@ from social_service.settings import Settings
 
 log = Log("social_service")
 MIGRATIONS = Path(__file__).with_name("migrations")
-
-
-class Cleaner:
-    def __init__(self, database: Database) -> None:
-        self.started = asyncio.Event()
-        self._database = database
-
-    async def run(self, stop: asyncio.Event) -> None:
-        self.started.set()
-        await repeat_hourly(self._database, posts.CLEAN, stop)
 
 
 async def serve() -> bool:
@@ -73,7 +63,7 @@ async def serve() -> bool:
                 database=database,
                 bootstrap=settings.kafka_bootstrap,
             ),
-            Cleaner(database),
+            Cleaner(database, posts.CLEAN),
             admin_port=admin_port(),
         )
 

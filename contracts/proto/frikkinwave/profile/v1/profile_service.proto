@@ -24,7 +24,7 @@ service ProfileService {
 
   // Which users run each profile: the owner, or a band's current admins.
   // Used for shared inboxes. Always answered from the primary.
-  // Fallback: do not deliver live. The saved message is still there on refresh.
+  // Fallback: refuse the message. Saved without them, nobody would be alerted.
   rpc BatchListControllers(BatchListControllersRequest) returns (BatchListControllersResponse);
 }
 

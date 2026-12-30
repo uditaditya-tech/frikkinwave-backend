@@ -1,0 +1,29 @@
+[project]
+name = "chat-service"
+version = "0.0.0"
+description = "Direct messages between two profiles"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi",
+    "frikkinwave-contracts",
+    "frikkinwave-service[cache]",
+    "grpcio",
+    "opentelemetry-api",
+    "prometheus-client",
+    "protobuf",
+    "psycopg",
+    "pydantic",
+    # uvicorn speaks WebSocket through it.
+    "websockets",
+]
+
+[tool.uv.sources]
+frikkinwave-contracts = { workspace = true }
+frikkinwave-service = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/chat_service"]

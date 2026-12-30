@@ -111,7 +111,7 @@ feed_entries        (owner_profile_id, feed_item_id, occurred_at,
 The primary key keeps an item to one entry per feed, even when several followed bands play the same concert.
 
 ## Chat
-The final design is `contracts/tables/chat.sql`, which replaces this listing.
+The final design is `services/chat/src/chat_service/migrations/versions/v0001_tables.sql`, which replaces this listing.
 ```sql
 conversations (id PK, profile_low, profile_high, status, requested_by, last_message_at,
                UNIQUE (profile_low, profile_high), CHECK (profile_low < profile_high))

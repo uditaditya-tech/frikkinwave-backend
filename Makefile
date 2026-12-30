@@ -8,7 +8,7 @@ BASE  ?= refs/heads/main
 DOCKER_RUN := docker run --rm -v "$(CURDIR)":/repo:ro -w /repo
 
 .DEFAULT_GOAL := help
-.PHONY: help generate images image up down reset check lint contracts scan test test-stack load load-likes load-feed format
+.PHONY: help generate images image up down reset check lint contracts scan test test-stack load load-likes load-feed load-open format
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /|/' | column -t -s '|'
@@ -90,6 +90,13 @@ load-feed: ## The follower limit: how fast posts arrive and feeds open
 		--output /dev/stdout > .secrets/load-users.jsonl)
 	@uv run scripts/load_feed.py --k6 $(K6) --limits $(LIMITS) --followers $(FOLLOWERS) \
 		--following $(FOLLOWING) --rates $(OPENED) --seconds 10
+
+PEOPLE  ?= 5000
+SENDING ?= 50,100,200,300
+load-open: ## Thousands of open connections: alerts and chat
+	@(umask 077; docker compose exec -T auth service fake-users --count $(PEOPLE) \
+		--output /dev/stdout > .secrets/load-users.jsonl)
+	@uv run python -m scripts.load_open --people $(PEOPLE) --rates $(SENDING)
 
 format: ## Format the code and apply safe fixes
 	uv run ruff format .

@@ -27,13 +27,15 @@ paths:
         | --- | --- | --- |
         | 4401 | Access token expired | Refresh, then reconnect |
         | 4403 | The user's access to a band changed | Reconnect |
-        | 1001 | The server is restarting | Reconnect after a random 0 to 30 seconds |
+        | 1001 | The server is restarting, or messages may have been missed | Reconnect after a random 0 to 30 seconds |
 
         After reconnecting, fetch what was missed with after_seq.
       responses:
         '101': { description: Switched to WebSocket }
         '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
         '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
+        '429': { $ref: 'common.yaml#/components/responses/TooManyRequests' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
 
   /v1/conversations:
     get:
@@ -59,6 +61,7 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/Conversation' }
                   next_cursor: { type: [string, 'null'] }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
         '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
         '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
         '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
@@ -69,7 +72,8 @@ paths:
       summary: Send a message, including the first one to someone
       description: >
         The same as a send frame, for starting a conversation and for when the
-        socket is down.
+        socket is down. One person can send 30 messages a minute and write to 20
+        new people a day.
       parameters:
         - $ref: 'common.yaml#/components/parameters/CsrfToken'
         - $ref: 'common.yaml#/components/parameters/ActingProfile'
@@ -103,6 +107,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: 'common.yaml#/components/schemas/Problem' }
+        '429': { $ref: 'common.yaml#/components/responses/TooManyRequests' }
         '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
 
   /v1/conversations/{conversation_id}/messages:
@@ -133,6 +138,7 @@ paths:
                   has_more: { type: boolean, description: In the direction asked for. }
         '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
         '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
         '404': { $ref: 'common.yaml#/components/responses/NotFound' }
         '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
 
@@ -181,6 +187,7 @@ paths:
         '204': { description: Saved }
         '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
         '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
         '404': { $ref: 'common.yaml#/components/responses/NotFound' }
         '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
 
@@ -204,6 +211,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Conversation' }
         '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: 'common.yaml#/components/responses/Forbidden' }
         '404': { $ref: 'common.yaml#/components/responses/NotFound' }
         '409':
           description: 'Code: not_requested. Already answered, or this side asked.'

@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from frikkinwave_service import migrations, runtime
-from frikkinwave_service.cleanup import repeat_hourly
+from frikkinwave_service.cleanup import Cleaner
 from frikkinwave_service.consumer import EventConsumer
 from frikkinwave_service.database import Database
 from frikkinwave_service.http import HttpServer
@@ -27,16 +27,6 @@ MIGRATIONS = Path(__file__).with_name("migrations")
 # About 30 seconds in all. An event about a new profile can arrive before the profile's
 # own event, through another topic.
 ATTEMPTS = 10
-
-
-class Cleaner:
-    def __init__(self, database: Database) -> None:
-        self.started = asyncio.Event()
-        self._database = database
-
-    async def run(self, stop: asyncio.Event) -> None:
-        self.started.set()
-        await repeat_hourly(self._database, CLEAN, stop)
 
 
 async def live() -> bool:
@@ -78,7 +68,7 @@ async def decide() -> bool:
                 )
                 for name, topics in (("notification-profiles", PROFILES), ("notification", OTHERS))
             ),
-            Cleaner(database),
+            Cleaner(database, CLEAN),
             admin_port=admin_port(),
             drain_delay=0,
         )

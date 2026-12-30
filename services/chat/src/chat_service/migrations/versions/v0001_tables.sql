@@ -1,5 +1,4 @@
--- Chat service tables. Also uses outbox_events and processed_events from
--- _shared.sql. Message text is never logged, indexed or put in an event.
+-- Chat service tables. The event tables are created by the same migration. Message text is never logged, indexed or put in an event.
 
 -- One per pair of profiles, whoever writes first.
 CREATE TABLE conversations (
@@ -58,6 +57,24 @@ CREATE TABLE read_states (
     PRIMARY KEY (conversation_id, user_id)
 );
 
+-- One row per person who has sent something lately, so that nobody floods others. It is
+-- counted in the message's own transaction, so a refused message costs nothing.
+CREATE TABLE sending (
+    user_id   uuid        PRIMARY KEY,
+    minute_at timestamptz NOT NULL,  -- when the current minute began
+    messages  int         NOT NULL,
+    day_at    timestamptz NOT NULL,
+    requests  int         NOT NULL
+);
+-- Deleted after a day.
+CREATE INDEX sending_by_age ON sending (minute_at);
+
+-- From profile.events. A message on its way while a profile is deleted is refused, so
+-- nothing is left behind.
+CREATE TABLE deleted_profiles (
+    profile_id uuid PRIMARY KEY
+);
+
 -- Sending, after Profile has confirmed permission and no block:
 --
 --   INSERT INTO conversations (...) VALUES (...) ON CONFLICT DO NOTHING;
@@ -69,6 +86,8 @@ CREATE TABLE read_states (
 --   4. requested by the sender: allowed if nothing was sent yet, or if
 --      requested_at is over 30 days old (then set it to now). Otherwise 409.
 --   5. declined, and the sender is the requester: the same 409.
+--
+--   6. Count it in sending. Over the limit: 429.
 --
 --   INSERT INTO messages with seq = last_seq + 1, update the conversation,
 --   add MessageSent to outbox_events, commit, and only then acknowledge.

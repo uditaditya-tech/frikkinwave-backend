@@ -17,6 +17,7 @@ from typing import Any
 import psycopg
 import pytest
 import redis
+import websockets
 import yaml
 from confluent_kafka import Consumer, Producer
 from confluent_kafka.admin import AdminClient
@@ -497,8 +498,35 @@ def hint(user: dict[str, str], after: Callable[[], object]) -> int:
     pytest.fail("The stream ended without a hint")
 
 
-def test_a_band_invites_a_musician_who_hears_at_once() -> None:
-    """Profile, Kafka, notify-worker, Redis and live together."""
+async def talk_over_sockets(leader: dict[str, str], drummer: dict[str, str], ids: list[str]) -> int:
+    """The leader answers, the drummer reads it. Returns the number of the last message."""
+    band, me, conversation = ids
+
+    def open_socket(user: dict[str, str]) -> websockets.connect:
+        return websockets.connect(
+            "ws://127.0.0.1:18008/v1/chat/socket",
+            origin=websockets.Origin("http://localhost:3000"),
+            additional_headers={"Cookie": f"access_token={user['access_token']}"},
+        )
+
+    async with asyncio.timeout(20), open_socket(leader) as theirs, open_socket(drummer) as mine:
+        frame = {
+            "type": "send",
+            "acting_profile_id": band,
+            "conversation_id": conversation,
+            "client_message_id": str(uuid.uuid4()),
+            "body": "Friday at eight?",
+        }
+        await theirs.send(json.dumps(frame))
+        assert json.loads(await theirs.recv())["type"] == "ack"
+        got = json.loads(await mine.recv())
+        assert (got["type"], got["profile_id"]) == ("message", me)
+        assert got["message"]["body"] == "Friday at eight?"
+        return int(got["message"]["seq"])
+
+
+def test_a_band_invites_a_musician_and_they_chat() -> None:
+    """Profile, Chat, Kafka, notify-worker, Redis and live together."""
     leader, drummer = make_fake_user(), make_fake_user()
     make_profile(leader)
     band = make_profile(leader, "band", display_name="The Rudes")["id"]
@@ -508,8 +536,30 @@ def test_a_band_invites_a_musician_who_hears_at_once() -> None:
         drummer,
         lambda: send(leader, "http://127.0.0.1:18002/v1/membership-requests", body, acting=band),
     )
-    found = send(drummer, f"http://127.0.0.1:18007/v1/notifications?min_seq={seq}")
+    alerts = "http://127.0.0.1:18007/v1/notifications"
+    found = send(drummer, f"{alerts}?min_seq={seq}")
     assert found["unread_count"] == 1
     (alert,) = found["items"]
     assert (alert["type"], alert["profile_id"]) == ("band_invite", me)
     assert alert["actor"] == {"profile_id": band, "display_name": "The Rudes"}
+
+    message = {"to_profile_id": band, "client_message_id": str(uuid.uuid4()), "body": "Thanks!"}
+    talk = "http://127.0.0.1:18008/v1"
+    sent: dict[str, Any] = {}
+    seq = hint(leader, lambda: sent.update(send(drummer, f"{talk}/messages", message, acting=me)))
+    (alert,) = send(leader, f"{alerts}?min_seq={seq}")["items"]
+    conversation = sent["conversation_id"]
+    assert (alert["type"], alert["subject_id"]) == ("message_request", conversation)
+
+    last = asyncio.run(talk_over_sockets(leader, drummer, [band, me, conversation]))
+    assert last == 2
+    # Answering was reading, so the leader's alert goes. The drummer gets one and reads it.
+    read = f"{talk}/conversations/{conversation}/read"
+    deadline = time.monotonic() + 30
+    while send(leader, alerts)["unread_count"] or send(drummer, alerts)["unread_count"] != 2:
+        assert time.monotonic() < deadline, "the alerts never followed the chat"
+        time.sleep(0.2)
+    send(drummer, read, {"seq": last}, method="PUT", acting=me)
+    while send(drummer, alerts)["unread_count"] != 1:
+        assert time.monotonic() < deadline, "reading never cleared the alert"
+        time.sleep(0.2)

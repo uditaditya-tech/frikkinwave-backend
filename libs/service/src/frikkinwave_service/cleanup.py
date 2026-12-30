@@ -24,3 +24,16 @@ async def repeat_hourly(database: Database, delete: LiteralString, stop: asyncio
                 raise
             log.warning("Clean-up will be tried again in an hour", error)
         await pause(3600, stop)
+
+
+class Cleaner:
+    """repeat_hourly as a part of a program."""
+
+    def __init__(self, database: Database, delete: LiteralString) -> None:
+        self.started = asyncio.Event()
+        self._database = database
+        self._delete = delete
+
+    async def run(self, stop: asyncio.Event) -> None:
+        self.started.set()
+        await repeat_hourly(self._database, self._delete, stop)

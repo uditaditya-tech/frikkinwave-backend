@@ -3,7 +3,7 @@ name = "frikkinwave"
 version = "0.0.0"
 description = "Musician social platform, built to learn and prove distributed-system scaling"
 requires-python = ">=3.13,<3.14"
-dependencies = ["auth-service", "concert-service", "feed-service", "frikkinwave-contracts", "frikkinwave-service", "media-worker", "notification-service", "opportunity-service", "outbox-relay", "profile-service", "social-service"]
+dependencies = ["auth-service", "chat-service", "concert-service", "feed-service", "frikkinwave-contracts", "frikkinwave-service", "media-worker", "notification-service", "opportunity-service", "outbox-relay", "profile-service", "social-service"]
 
 [tool.uv]
 package = false
@@ -13,6 +13,7 @@ members = ["libs/*", "services/*"]
 
 [tool.uv.sources]
 auth-service = { workspace = true }
+chat-service = { workspace = true }
 concert-service = { workspace = true }
 feed-service = { workspace = true }
 frikkinwave-contracts = { workspace = true }
@@ -62,12 +63,12 @@ ignore = ["N818"]  # Problem and Unavailable read better without "Error"
 [tool.mypy]
 strict = true
 python_version = "3.13"
-files = ["libs/service/src", "services/auth/src", "services/concert/src", "services/feed/src", "services/media-worker/src", "services/notification/src", "services/opportunity/src", "services/outbox-relay/src", "services/profile/src", "services/social/src", "tests", "scripts"]
+files = ["libs/service/src", "services/auth/src", "services/chat/src", "services/concert/src", "services/feed/src", "services/media-worker/src", "services/notification/src", "services/opportunity/src", "services/outbox-relay/src", "services/profile/src", "services/social/src", "tests", "scripts"]
 
 [[tool.mypy.overrides]]
 module = ["boto3.*", "botocore.*", "testcontainers.*", "confluent_kafka.*", "grpc_tools.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-testpaths = ["tests/contracts", "tests/service", "tests/auth", "tests/profile", "tests/media", "tests/social", "tests/concert", "tests/opportunity", "tests/feed", "tests/notification"]
+testpaths = ["tests/contracts", "tests/service", "tests/auth", "tests/profile", "tests/media", "tests/social", "tests/concert", "tests/opportunity", "tests/feed", "tests/notification", "tests/chat"]
 addopts = "--strict-markers --strict-config -ra"

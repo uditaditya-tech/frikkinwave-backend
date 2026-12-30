@@ -27,6 +27,7 @@ TABLES = {
     "opportunity.sql": ROOT
     / "services/opportunity/src/opportunity_service/migrations/versions/v0001_tables.sql",
     "feed.sql": ROOT / "services/feed/src/feed_service/migrations/versions/v0001_tables.sql",
+    "chat.sql": ROOT / "services/chat/src/chat_service/migrations/versions/v0001_tables.sql",
     "notification.sql": ROOT
     / "services/notification/src/notification_service/migrations/versions/v0001_tables.sql",
     "moderation.sql": ROOT

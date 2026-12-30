@@ -1,8 +1,8 @@
 # Status
 
-**Current step:** 8, Notification and Chat. Alerts are done, Chat is next (see Build order in `PLAN.md`)
+**Current step:** 8, Notification and Chat. Built, in two pull requests that wait for review (see Build order in `PLAN.md`)
 
-**Next action:** build Chat. One real Google sign-in is still untested.
+**Next action:** review and merge step 8, then propose step 9 for approval. One real Google sign-in is still untested.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
@@ -39,8 +39,8 @@
 
 ## Step 8 checklist
 - [x] Alerts in the app: who is told, the list, the live stream
-- [ ] Chat: messages, requests, sockets
-- [ ] 5,000 open connections on one container, measured
+- [x] Chat: messages, requests, sockets
+- [x] 5,000 open connections on one container, measured. See `MEASUREMENTS.md`.
 
 ## Decisions made since the plan
 All 2026-12-30:
@@ -91,6 +91,8 @@ All 2026-12-30:
 - **Three fields added to Social's gRPC answers** (an image's ID, a post's creation time, a follower count), because `feed.yaml` promises them.
 - **`redis` is the Python client for Redis,** used through `Cache` in `libs/service`.
 - **Nothing is sent outside the app.** `notify-sender` and everything it needed are gone. See decision 0028.
+- **Chat limits:** 30 messages a minute and 20 new conversations a day per person. Two tables added to Chat, for these limits and for deleted profiles. See decision 0029.
+- **`websockets` is the package for sockets,** used by uvicorn.
 - **Build order unchanged.**
 
 ## Known gaps

@@ -49,5 +49,6 @@ Add build, test and run commands here as they are created.
 - `make load RATES=100,200 SECONDS=30`: measure Profile with k6. Write results worth keeping in `docs/MEASUREMENTS.md`.
 - `make load-likes RATE=500 SECONDS=60`: likes on one post, counted with batches and without.
 - `make load-feed LIMITS=0,10000,unlimited`: how fast posts arrive and feeds open, for each follower limit.
+- `make load-open PEOPLE=5000 SENDING=50,300`: thousands of open connections on `live` and `chat`.
 - `make format`: format the code and apply safe fixes.
 - `make help`: list all commands.

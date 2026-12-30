@@ -15,14 +15,12 @@ from uuid import UUID
 from frikkinwave_service.database import Database, fetch_all
 from frikkinwave_service.errors import is_outage
 from frikkinwave_service.http import Problem
-from frikkinwave_service.live import Subscriber
+from frikkinwave_service.live import OPEN, Subscriber
 from frikkinwave_service.logs import Log
-from prometheus_client import Gauge
 
 from notification_service.telling import channel
 
 log = Log(__name__)
-OPEN = Gauge("open_connections", "Browsers connected to this pod", ["kind"])
 # More tabs than anyone needs. Without a limit, one person could use up a pod.
 MOST_PER_PERSON = 20
 

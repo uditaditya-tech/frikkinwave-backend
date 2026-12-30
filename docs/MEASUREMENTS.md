@@ -71,3 +71,34 @@ Opening feeds, 200 per second: p95 was 31, 26 and 26 ms, so no real difference. 
 - **Found on the way:** checking which copies are still followed took 2.0 ms per feed, because Postgres rebuilt the list of follows for each copy. It now takes 0.4 ms.
 
 The same warning as above applies: this was one Mac, with everything on it.
+
+## 2026-12-30: 5,000 open connections
+`make load-open`: 5,000 people, one `live` and one `chat` container.
+
+| | `live` | `chat` |
+| --- | ---: | ---: |
+| Opening all 5,000 at once | 2.7 s | 3.0 s |
+| Memory, before and after | 80, 322 MB | 83, 363 MB |
+| CPU while nothing happens | 1% of a core | 2% of a core |
+
+- **5,000 connections fit in one container,** the number the scaling rule assumes. Each needs about 50 KB. That is more than the usual 256 MB, so both containers now have 512 MB.
+- **After a restart, everybody could be back within seconds.** The random delay of up to 30 seconds makes it gentler still.
+- **A concert is cancelled, and all 5,000 followers are online:** the last browser heard of it after 0.7 seconds, with one `notify-worker`. Half of them heard after 0.6.
+
+Messages, with 5,000 sockets open and 1,000 people writing. The times run from sending until the ack. The other side has the message at practically the same moment.
+
+| Wanted per second | Done | Errors | p50 | p95 | p99 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 100 | 0 | 4 ms | 8 ms | 11 ms |
+| 200 | 200 | 0 | 4 ms | 9 ms | 17 ms |
+| 300 | 300 | 0 | 5 ms | 11 ms | 22 ms |
+| 400 | 400 | 2 | 7 ms | 201 ms | 313 ms |
+| 500 | 500 | 0 | 10 ms | 38 ms | 46 ms |
+| 600 | 600 | 1 | 1,348 ms | 1,870 ms | 1,924 ms |
+| 700 | 620 | 1 | 1,905 ms | 2,753 ms | 2,841 ms |
+
+- **One `chat` container handles about 500 messages per second.** Then its single CPU core is full. Profile and Postgres still had room.
+- **The slow moment at 400** happened once, and 500 was fast again. Each run lasts only 8 seconds, so one hiccup shows. Its cause is unknown.
+- The few errors were `try_again`. The browser sends such a message again, and it is never saved twice.
+
+The same warning as above applies: this was one Mac, with everything on it.
