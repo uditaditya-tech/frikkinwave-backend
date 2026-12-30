@@ -1,0 +1,66 @@
+syntax = "proto3";
+
+package frikkinwave.events.v1;
+
+import "frikkinwave/events/v1/metadata.proto";
+import "google/protobuf/timestamp.proto";
+
+// Topic: news.events. Key: story ID.
+//
+// Never causes a notification and never creates a concert.
+message NewsEvent {
+  EventMetadata metadata = 1;
+
+  oneof payload {
+    NewsStoryPublished news_story_published = 10;
+    // Another source reported the same story, or a detail was corrected.
+    NewsStoryUpdated news_story_updated = 11;
+    // Taken down. Feed and Search must remove it.
+    NewsStoryRemoved news_story_removed = 12;
+  }
+}
+
+message NewsStorySnapshot {
+  string id = 1;
+  // The first source's own headline. Article text is never copied.
+  string headline = 2;
+  NewsCategory category = 3;
+  repeated string artist_names = 4;
+  // ISO 3166-1 alpha-2. Empty when the story is not about one country.
+  string country = 5;
+  // IDs from contracts/catalog/genres.yaml.
+  repeated string genre_ids = 6;
+  google.protobuf.Timestamp published_at = 7;
+  // Consumers stop showing it after this. No event is sent.
+  google.protobuf.Timestamp expires_at = 8;
+  // At least one, oldest first.
+  repeated NewsSourceLink sources = 9;
+}
+
+message NewsSourceLink {
+  string name = 1;
+  string url = 2;
+}
+
+enum NewsCategory {
+  NEWS_CATEGORY_UNSPECIFIED = 0;
+  NEWS_CATEGORY_RELEASE = 1;
+  NEWS_CATEGORY_TOUR = 2;
+  NEWS_CATEGORY_FESTIVAL = 3;
+  NEWS_CATEGORY_AWARD = 4;
+  NEWS_CATEGORY_PEOPLE = 5;
+  NEWS_CATEGORY_INDUSTRY = 6;
+  NEWS_CATEGORY_OTHER = 7;
+}
+
+message NewsStoryPublished {
+  NewsStorySnapshot story = 1;
+}
+
+message NewsStoryUpdated {
+  NewsStorySnapshot story = 1;
+}
+
+message NewsStoryRemoved {
+  string story_id = 1;
+}

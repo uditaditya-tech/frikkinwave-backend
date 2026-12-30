@@ -1,0 +1,140 @@
+# The fixed list of instruments. Profile's migration, Search and News all read this file,
+# so nobody needs a call to know an ID.
+# Entries are only added. An ID never changes and is never reused.
+# Aliases are lowercase words people search for.
+items:
+  - id: 09260736-d8a4-56c3-8765-ee933f5e2016
+    name: Vocals
+    aliases: [singer, vocalist]
+  - id: b9393587-5bbf-525b-8df5-72632cd26213
+    name: Backing vocals
+    aliases: [backing singer]
+  - id: b150c990-ab8f-50ba-b439-d12633acc122
+    name: Rap
+    aliases: [rapper, mc]
+  - id: 87992ce3-0ba8-5b72-a609-68e5730df97c
+    name: Beatbox
+    aliases: [beatboxer]
+  - id: 13cdb739-f351-56a5-865b-a667026517df
+    name: Electric guitar
+    aliases: [guitarist, guitar, lead guitar, rhythm guitar]
+  - id: ac67021c-9990-55af-a47c-23e6389f27f8
+    name: Acoustic guitar
+    aliases: [acoustic guitarist]
+  - id: 3de2734d-d660-5354-8fae-9e3e004020ca
+    name: Classical guitar
+    aliases: [classical guitarist]
+  - id: 961c3b97-0e2c-5bca-b113-92b1572034ad
+    name: Bass guitar
+    aliases: [bassist, bass]
+  - id: 3df9ad87-3e75-58a7-9832-a8db8fb1a3c9
+    name: Double bass
+    aliases: [upright bass, contrabass]
+  - id: 1416f232-d120-5e19-b773-02170f9b1a5f
+    name: Drums
+    aliases: [drummer, drum kit]
+  - id: 8a70718c-e4c4-52da-880c-634a983007d0
+    name: Percussion
+    aliases: [percussionist]
+  - id: 76e2b16e-547f-5c06-a30d-6fcf2e6b034f
+    name: Cajon
+    aliases: [cajon player]
+  - id: 8140cb45-76f8-58cd-8441-57b3b617e5f1
+    name: Piano
+    aliases: [pianist]
+  - id: 1bec290c-22ff-5ab0-b3f7-7048970f910f
+    name: Keyboard
+    aliases: [keyboardist, keys]
+  - id: 87d93a58-154f-5103-a360-d1de2ef7034e
+    name: Synthesizer
+    aliases: [synth]
+  - id: 8c3e76c4-cf4f-56c9-b17e-8b3cd5febe1a
+    name: Organ
+    aliases: [organist]
+  - id: 55a3c6a8-04dd-50ba-958e-fda82b21ca53
+    name: Accordion
+    aliases: [accordionist]
+  - id: 45af1c0b-f0b6-5791-a43e-ec520da7ce18
+    name: Harmonica
+    aliases: [harp player]
+  - id: f603d0c1-d04d-5534-9c1a-dd26f66d208c
+    name: Violin
+    aliases: [violinist, fiddle]
+  - id: b6f9b4fe-4d62-59b8-a882-628511650adf
+    name: Viola
+    aliases: [violist]
+  - id: 27359154-4169-5a6b-bc64-feed3ef59b84
+    name: Cello
+    aliases: [cellist]
+  - id: 60955e62-987c-50df-b8ab-a5022f030a8a
+    name: Harp
+    aliases: [harpist]
+  - id: 3e2e525a-0910-54d1-bfd0-e722a6801fb9
+    name: Flute
+    aliases: [flautist, flutist]
+  - id: f6182030-bc72-5897-bff2-7c54f95b3f1f
+    name: Clarinet
+    aliases: [clarinettist]
+  - id: 0c0ee926-766e-56c4-b8a9-75bce8d9b577
+    name: Saxophone
+    aliases: [saxophonist, sax]
+  - id: b96c175f-d9dc-5b14-9649-1fdecbd0cb2d
+    name: Trumpet
+    aliases: [trumpeter]
+  - id: 9db635bf-a38a-52fb-b47c-acdd86acb742
+    name: Trombone
+    aliases: [trombonist]
+  - id: 1aa54859-4b0d-58c0-bdbb-8e7453f6f1e9
+    name: French horn
+    aliases: [horn player]
+  - id: d05a1877-2ebd-51cd-b10a-ec7f74d3057f
+    name: Tuba
+    aliases: [tubist]
+  - id: 8c9c628b-8590-5d55-b69c-a4d34b7b146e
+    name: Ukulele
+    aliases: [ukulele player]
+  - id: a9224cd9-8a6b-57e1-961c-fa69886f1c40
+    name: Mandolin
+    aliases: [mandolinist]
+  - id: 03edbf38-9cb1-5075-918b-47a623f3af41
+    name: Banjo
+    aliases: [banjoist]
+  - id: a070a569-45a7-579a-b3fc-63e33b046cd2
+    name: Turntables
+    aliases: [dj, turntablist]
+  - id: a7292bca-55d4-56e4-99d6-af9a816e0e22
+    name: Production
+    aliases: [producer, beatmaker]
+  - id: 7848cbbe-7dbe-55b5-b1ef-32ccf12135bf
+    name: Tabla
+    aliases: [tabla player]
+  - id: bec4aafc-7635-58e9-8d3d-c30027863504
+    name: Sitar
+    aliases: [sitarist]
+  - id: b6ae19cc-d036-5a82-b734-403df76e400f
+    name: Sarod
+    aliases: [sarodist]
+  - id: 212f3ce8-361f-5011-8a5f-c275287e6f17
+    name: Bansuri
+    aliases: [bansuri player]
+  - id: b9740ba6-5a9c-5e7b-8525-5432ca8233ce
+    name: Harmonium
+    aliases: [harmonium player]
+  - id: 856b6cdf-8b0b-5912-9734-3e51a123a247
+    name: Mridangam
+    aliases: [mridangam player]
+  - id: 1a4b1c8a-a372-5dec-8da8-4b6cdcec2a80
+    name: Veena
+    aliases: [veena player]
+  - id: 43daf9d7-53b0-5445-8db2-05ec52fb913c
+    name: Shamisen
+    aliases: [shamisen player]
+  - id: 4e26fec6-b01a-5c0f-962b-cbadac19a448
+    name: Koto
+    aliases: [koto player]
+  - id: a5d6d7e4-724c-5f4b-996c-f209a54810ec
+    name: Taiko
+    aliases: [taiko drummer]
+  - id: 487f10be-855c-53ad-a0b1-b4ae4d1e483f
+    name: Shakuhachi
+    aliases: [shakuhachi player]

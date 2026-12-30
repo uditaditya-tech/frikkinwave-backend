@@ -2,19 +2,19 @@
 
 **Current step:** 1, Contracts (see Build order in `PLAN.md`)
 
-**Next action:** write the Search and News contracts, the last in step 1.
+**Next action:** write the reporting contracts, the last part of step 1.
 
 ## Step 1 checklist
 - [x] Monorepo layout
 - [x] gRPC definitions: Profile, Social
-- [ ] Event envelope (done) and event schemas for every Kafka topic: auth, profile, social, likes, media, concert, opportunity, feed, chat and notify topics done; news to do
-- [ ] REST API definitions for all services: Auth, Profile, Social, Concert, Opportunity, Feed, Chat and Notification done
-- [ ] Table designs for all services: shared tables, Auth, Profile, Social, Concert, Opportunity, Feed, Chat and Notification done
-- [ ] Decision records for the major choices: 0001 to 0012 written. To do: two database instances, Qdrant, US home region
-- [ ] Confirm the open decisions listed at the end of `PLAN.md`
+- [x] Event envelope and event schemas for every Kafka topic
+- [x] REST API definitions for all services. News has none
+- [x] Table designs for all services, and the Qdrant collection
+- [x] Decision records for the major choices: 0001 to 0017
+- [ ] Confirm the open decisions listed at the end of `PLAN.md`: only reporting content is left. Providers wait for steps 5, 8 and 9
 
 ## Done
-- 2026-12-30: Profile, Auth, Social, media, Concert, Opportunity, Feed, Chat and Notification contracts approved.
+- 2026-12-30: contracts approved for all ten services.
 
 ## Decisions made since the plan
 All 2026-12-30:
@@ -32,6 +32,9 @@ All 2026-12-30:
 - **`viewer_blocks` table added to Feed,** a copy of blocks used only for display, so nearby items leave out blocked people without a call to the US.
 - **Opening a feed may use a slightly old permission check** (`allow_stale`), the only exception to decision 0005.
 - **Five tables added to Notification.** Four are copies built from events, so alerts do not depend on other services and a reminder can find a concert's followers. `phone_verifications` confirms a number before SMS or WhatsApp.
+- **`search.reindex` topic added,** so the search index can be rebuilt without reading other services' tables or replaying real events.
+- **`contracts/catalog/`, `contracts/qdrant/` and `contracts/llm/` added** for the fixed lists, the search index and the model output schemas.
+- **Reporting content will be built,** with an admin page and bans.
 - **Build order unchanged,** accepting that the trial and its credit may expire before launch.
 
 ## Waiting for a decision

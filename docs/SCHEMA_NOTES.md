@@ -124,6 +124,7 @@ read_states   (conversation_id, user_id, last_read_message_id, PRIMARY KEY (conv
 Check band inbox access against current admins, never a copied list.
 
 ## News
+The final design is `contracts/tables/news.sql`, which replaces this listing.
 ```sql
 news_sources      (id PK, name, feed_url, is_enabled)
 news_stories      (id PK, headline, category, artist_names TEXT[], country, published_at, expires_at)

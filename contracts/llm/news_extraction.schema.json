@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "News extraction",
+  "description": "Facts taken from one article's title and feed summary.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["is_music_news", "category", "artist_names", "genres", "country", "event_on"],
+  "properties": {
+    "is_music_news": { "type": "boolean", "description": "False means the article is never published." },
+    "category": { "enum": ["release", "tour", "festival", "award", "people", "industry", "other"] },
+    "artist_names": { "type": "array", "maxItems": 10, "uniqueItems": true, "items": { "type": "string", "minLength": 1, "maxLength": 100 } },
+    "genres": { "type": "array", "maxItems": 5, "uniqueItems": true, "items": { "type": "string", "maxLength": 50 } },
+    "country": { "type": ["string", "null"], "pattern": "^[A-Z]{2}$" },
+    "event_on": { "type": ["string", "null"], "format": "date", "description": "The release or event date, if the article gives one." }
+  }
+}

@@ -1,0 +1,136 @@
+openapi: 3.1.0
+info:
+  title: Frikkinwave Search API
+  version: 1.0.0
+  description: >
+    Hybrid search over profiles, posts, concerts, auditions, jams and news.
+    Always served from the US. Needs sign-in, because each new query costs
+    money for model calls. Search text is never logged with a user ID.
+security:
+  - accessCookie: []
+
+paths:
+  /v1/search:
+    get:
+      operationId: search
+      summary: Search everything
+      description: >
+        Words such as an instrument, a genre or a city become filters. Filters
+        sent by the browser win over those found in the text. Results come from
+        the best 100 matches, so paging ends there.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 200, pattern: '\S' }
+        - name: kind
+          in: query
+          description: Repeat to allow several. Leave out for a mix.
+          schema:
+            type: array
+            uniqueItems: true
+            items: { $ref: '#/components/schemas/Kind' }
+        - name: instrument_id
+          in: query
+          description: Any of these.
+          schema: { type: array, maxItems: 5, items: { $ref: 'common.yaml#/components/schemas/Id' } }
+        - name: genre_id
+          in: query
+          description: Any of these.
+          schema: { type: array, maxItems: 5, items: { $ref: 'common.yaml#/components/schemas/Id' } }
+        - { name: city, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: country, in: query, schema: { type: string, pattern: '^[A-Z]{2}$' } }
+        - $ref: 'common.yaml#/components/parameters/Cursor'
+        - $ref: 'common.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Best first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor, understood, mode]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Result' }
+                  next_cursor: { type: [string, 'null'] }
+                  understood:
+                    type: object
+                    description: Filters found in the text, so the browser can show and remove them.
+                    required: [kinds, instruments, genres, city, country]
+                    properties:
+                      kinds: { type: array, items: { $ref: '#/components/schemas/Kind' } }
+                      instruments: { type: array, items: { $ref: 'profile.yaml#/components/schemas/CatalogItem' } }
+                      genres: { type: array, items: { $ref: 'profile.yaml#/components/schemas/CatalogItem' } }
+                      city: { type: [string, 'null'] }
+                      country: { type: [string, 'null'] }
+                  mode:
+                    enum: [hybrid, keyword]
+                    description: keyword when a model was slow, failed, or reached the daily limit.
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '429': { $ref: 'common.yaml#/components/responses/TooManyRequests' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+  /v1/search/similar-posts:
+    get:
+      operationId: findSimilarPosts
+      summary: Posts like this one
+      description: Uses stored embeddings, so it makes no model call.
+      parameters:
+        - name: post_id
+          in: query
+          required: true
+          schema: { $ref: 'common.yaml#/components/schemas/Id' }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 20, default: 10 }
+      responses:
+        '200':
+          description: Closest first, without the post itself
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Result' }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: 'common.yaml#/components/responses/Unauthorized' }
+        '404': { $ref: 'common.yaml#/components/responses/NotFound' }
+        '503': { $ref: 'common.yaml#/components/responses/Unavailable' }
+
+components:
+  securitySchemes:
+    accessCookie:
+      $ref: 'common.yaml#/components/securitySchemes/accessCookie'
+  schemas:
+    Kind:
+      enum: [musician, band, jampad, venue, post, concert, audition, jam, news]
+    Result:
+      type: object
+      description: A card. The full page comes from the owning service.
+      required: [kind, id, title, snippet, image_url, author, city, country, starts_at, closes_at, news_url]
+      properties:
+        kind: { $ref: '#/components/schemas/Kind' }
+        id: { $ref: 'common.yaml#/components/schemas/Id' }
+        title: { type: string, description: Empty for posts. }
+        snippet: { type: string, maxLength: 200 }
+        image_url: { type: [string, 'null'], format: uri }
+        author:
+          description: For posts, concerts, auditions and jams.
+          oneOf:
+            - type: object
+              required: [profile_id, display_name]
+              properties:
+                profile_id: { $ref: 'common.yaml#/components/schemas/Id' }
+                display_name: { type: string }
+            - type: 'null'
+        city: { type: [string, 'null'] }
+        country: { type: [string, 'null'] }
+        starts_at: { type: [string, 'null'], format: date-time, description: Concerts only. }
+        closes_at: { type: [string, 'null'], format: date-time, description: Auditions and jams only. }
+        news_url: { type: [string, 'null'], format: uri, description: News only. Links to the first source. }

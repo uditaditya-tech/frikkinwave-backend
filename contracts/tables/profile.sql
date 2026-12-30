@@ -83,7 +83,7 @@ CREATE TABLE venues (
     FOREIGN KEY (profile_id, type) REFERENCES profiles (id, type)
 );
 
--- Fixed lists, filled by a migration.
+-- Fixed lists, filled by a migration from contracts/catalog/.
 
 CREATE TABLE instruments (
     id   uuid PRIMARY KEY,

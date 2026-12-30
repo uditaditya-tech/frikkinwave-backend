@@ -313,6 +313,7 @@ Every service that publishes events also has an `outbox_events` table. Every con
 | `news.events` | Story ID | Feed, Search |
 | `feed.fanout-jobs` | Batch ID | `feed-fanout` workers |
 | `notify.email`, `notify.sms`, `notify.push` | User ID | `notify-sender` |
+| `search.reindex` | ID of the thing | `search-indexer` |
 | `media.uploads` | File ID | `media-worker` |
 | `media.events` | File ID | Profile, Social, Opportunity |
 
@@ -599,11 +600,11 @@ The largest risk is launching everything at once: the first cloud start-up will 
 
 Each has a default, so none blocks step 1.
 
-- [ ] **Account deletion.** Default: hide profiles at once, delete personal data after 30 days, and apply the “last admin leaves” rule to bands.
+- [x] **Account deletion.** Default: hide profiles at once, delete personal data after 30 days, and apply the “last admin leaves” rule to bands.
 - [ ] **Reporting content.** Default: users can report posts and profiles, and a simple admin page handles them.
-- [ ] **Edit and delete messages.** Default: delete only, leaving “message deleted”.
-- [ ] **Band group chat.** Default: not included; DMs are between two profiles.
-- [ ] **Two database instances** instead of one. Default: two, as listed above.
+- [x] **Edit and delete messages.** Default: delete only, leaving “message deleted”.
+- [x] **Band group chat.** Default: not included; DMs are between two profiles.
+- [x] **Two database instances** instead of one. Decided: two (decision 0016).
 - [ ] **Model and message providers.** Choose at steps 8 and 9, after comparing current prices.
 
 ### Deliberately left out

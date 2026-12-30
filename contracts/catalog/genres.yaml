@@ -1,0 +1,161 @@
+# The fixed list of genres. Profile's migration, Search and News all read this file,
+# so nobody needs a call to know an ID.
+# Entries are only added. An ID never changes and is never reused.
+# Aliases are lowercase words people search for.
+items:
+  - id: cbce8ea6-df7e-5352-80f3-c0fa12e182db
+    name: Rock
+    aliases: [rock music]
+  - id: 42193c6e-36ae-5464-bfcb-5115f4d75286
+    name: Alternative rock
+    aliases: [alt rock]
+  - id: 74c28fe9-595e-5b42-bc15-bb34767a2714
+    name: Indie rock
+    aliases: [indie]
+  - id: 8cda3ddb-1c6f-5504-a2ab-8e64e83e7cb4
+    name: Hard rock
+    aliases: []
+  - id: 749ca160-4005-59dd-8caa-783ca4c33a5b
+    name: Classic rock
+    aliases: []
+  - id: 00ea6ace-2c61-5601-80f6-5d0388b215ab
+    name: Progressive rock
+    aliases: [prog, prog rock]
+  - id: c5e5da8a-9077-5532-bf71-5cfa68b22ed9
+    name: Punk
+    aliases: [punk rock]
+  - id: 9529e31c-ff87-51d4-9024-a21ce6471806
+    name: Post-rock
+    aliases: []
+  - id: 220b72b6-3680-59a9-9741-2a536c20ab15
+    name: Metal
+    aliases: [heavy metal]
+  - id: a6a01df1-7f5f-505f-84bd-2c26d67eaf13
+    name: Death metal
+    aliases: []
+  - id: 2d192473-2f8c-5f9d-8af8-a7fcf4a4f5cb
+    name: Black metal
+    aliases: []
+  - id: ed18583b-0e57-5917-a86f-1261bcdc4467
+    name: Thrash metal
+    aliases: [thrash]
+  - id: d9a2d74b-38f7-55cf-ae1b-fc7fdfcb09d0
+    name: Metalcore
+    aliases: []
+  - id: ffa1ea2a-9b66-5784-b00a-835191016961
+    name: Progressive metal
+    aliases: [prog metal, djent]
+  - id: d4ed5af5-74dc-59c6-83c1-b7bcd545d6bb
+    name: Pop
+    aliases: [pop music]
+  - id: a3e215dd-2d0f-5b7f-93f5-1f876d363f11
+    name: Indie pop
+    aliases: []
+  - id: 52400646-f2a1-5cb9-8ffc-79a6b06f9b6a
+    name: J-Pop
+    aliases: [jpop]
+  - id: 31f72ece-7e16-523c-8146-6c94a82e9653
+    name: K-Pop
+    aliases: [kpop]
+  - id: 8730de88-d6a5-53c9-9bb2-32a6bb17bdf9
+    name: Hip hop
+    aliases: [hip-hop, rap music]
+  - id: 0b4eb53b-0809-5992-a6fe-0c6aa4fb008b
+    name: Trap
+    aliases: []
+  - id: ab8a71ec-278e-5187-86cc-62fdaa914cfd
+    name: R&B
+    aliases: [rnb, rhythm and blues]
+  - id: 9553d167-7732-5c7f-aeb9-ef2e4df1eba3
+    name: Soul
+    aliases: []
+  - id: 504e38ea-8be7-5849-9231-dec57d3bdbc6
+    name: Funk
+    aliases: []
+  - id: be13d378-645b-5dc9-8d88-2cc7abb39e01
+    name: Jazz
+    aliases: []
+  - id: d06bff86-dfc8-58a5-a90a-9c768589f3cc
+    name: Jazz fusion
+    aliases: [fusion]
+  - id: d92a4542-4864-5c83-8cd2-7f8387cf0742
+    name: Blues
+    aliases: []
+  - id: 85379f8f-2c0f-5e62-89d6-9b3935b8a25c
+    name: Country
+    aliases: []
+  - id: a730e0d7-5e40-55fa-92b2-af442cd5022e
+    name: Folk
+    aliases: [folk music]
+  - id: 8717b601-591a-5ad0-a444-a61524926036
+    name: Singer-songwriter
+    aliases: []
+  - id: a050161d-ba58-5219-9027-612fec0e0f0c
+    name: Reggae
+    aliases: []
+  - id: 41bc1570-9b34-514b-adee-ff447736be20
+    name: Ska
+    aliases: []
+  - id: 96d026f5-9bcf-50ef-9388-87ebad8d79ec
+    name: Latin
+    aliases: []
+  - id: 686bc01a-f1f1-5128-995c-6fe738830874
+    name: Electronic
+    aliases: [edm, electronica]
+  - id: 6e4e71a6-d6d1-5ebf-a877-7d82cb8029bd
+    name: House
+    aliases: []
+  - id: 1ff748e5-03cf-5649-8176-6cf4a10c2c0f
+    name: Techno
+    aliases: []
+  - id: 1b44d2a2-a238-52fa-9119-efb495243c9f
+    name: Drum and bass
+    aliases: [dnb]
+  - id: c3d25037-2275-5e5b-9c65-8804e85aea61
+    name: Dubstep
+    aliases: []
+  - id: 7858ebd6-e40c-53ca-a796-dae3f177c4ad
+    name: Ambient
+    aliases: []
+  - id: 1f884854-1d10-504a-87b9-dae195590cf9
+    name: Lo-fi
+    aliases: [lofi]
+  - id: 1f5c4e2b-ddb3-5fc1-aed9-3bbdef95a801
+    name: Classical
+    aliases: [western classical]
+  - id: 6d5cb566-a3e2-517f-a89b-3e3dc0f2111b
+    name: Opera
+    aliases: []
+  - id: e2ebed7e-f5bb-579e-8715-3b2009b99101
+    name: Hindustani classical
+    aliases: [indian classical]
+  - id: 78f6a14d-a9f6-5b51-b30c-26813be8c65c
+    name: Carnatic
+    aliases: []
+  - id: fdfd902a-95b8-543c-82c6-03689c26a6f1
+    name: Bollywood
+    aliases: [hindi film music]
+  - id: 1bedef4e-c92e-5dd8-bbe2-477071a826af
+    name: Ghazal
+    aliases: []
+  - id: fab4b87b-25c3-566a-9ef6-fca208d6f8cf
+    name: Qawwali
+    aliases: []
+  - id: 7d768251-0f02-5471-b0d7-896322f91427
+    name: Sufi
+    aliases: []
+  - id: 3461b7b2-fcfd-54fe-be4b-f35d5c6a1491
+    name: Punjabi
+    aliases: [bhangra]
+  - id: dff74e57-841d-5465-b1ec-fda7dcd0af42
+    name: Afrobeats
+    aliases: [afrobeat]
+  - id: c83b79f6-2e1a-5ef6-be99-86556761be14
+    name: Gospel
+    aliases: []
+  - id: 007cee11-c72b-5705-ae1e-702312d8bb35
+    name: Experimental
+    aliases: []
+  - id: 3a8773a7-9c5c-553b-93e9-db23a53978b6
+    name: Soundtrack
+    aliases: [film score]

@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+package frikkinwave.jobs.v1;
+
+import "frikkinwave/events/v1/concert.proto";
+import "frikkinwave/events/v1/metadata.proto";
+import "frikkinwave/events/v1/news.proto";
+import "frikkinwave/events/v1/opportunity.proto";
+import "frikkinwave/events/v1/profile.proto";
+import "frikkinwave/events/v1/social.proto";
+
+// Topic: search.reindex. Key: the ID of the thing. Read by search-indexer only.
+//
+// For rebuilding the index from Postgres. Kafka keeps events for a limited time,
+// and Search may not read other services' tables, so each owning service has a
+// command that sends everything it has here.
+//
+// It cannot reuse the *.events topics: Feed would post old news again and
+// Notification would alert everyone.
+message SearchReindexJob {
+  // aggregate_version matters: a copy must not replace anything newer.
+  frikkinwave.events.v1.EventMetadata metadata = 1;
+
+  oneof document {
+    frikkinwave.events.v1.ProfileSnapshot profile = 10;
+    frikkinwave.events.v1.PostPublished post = 11;
+    frikkinwave.events.v1.ConcertSnapshot concert = 12;
+    frikkinwave.events.v1.OpportunitySnapshot opportunity = 13;
+    frikkinwave.events.v1.NewsStorySnapshot news_story = 14;
+  }
+}
