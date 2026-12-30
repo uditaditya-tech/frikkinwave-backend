@@ -1,5 +1,6 @@
 import os
 from dataclasses import dataclass
+from uuid import UUID
 
 
 @dataclass(frozen=True, slots=True)
@@ -11,6 +12,7 @@ class Settings:
     audience: str
     auth_keys_url: str
     profile_address: str
+    moderators: frozenset[UUID]
 
     @staticmethod
     def from_environment() -> "Settings":
@@ -23,4 +25,7 @@ class Settings:
             audience=env["TOKEN_AUDIENCE"],
             auth_keys_url=env["AUTH_KEYS_URL"],
             profile_address=env["PROFILE_ADDRESS"],
+            moderators=frozenset(
+                UUID(one) for one in env.get("MODERATOR_USER_IDS", "").replace(",", " ").split()
+            ),
         )

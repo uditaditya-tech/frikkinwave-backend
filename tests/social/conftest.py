@@ -16,6 +16,7 @@ from frikkinwave.events.v1.concert_pb2 import ConcertCreated, ConcertEvent, Conc
 from frikkinwave.events.v1.likes_pb2 import LikeEvent
 from frikkinwave.events.v1.media_pb2 import MediaApproved, MediaEvent, MediaRejected
 from frikkinwave.events.v1.metadata_pb2 import EventMetadata
+from frikkinwave.events.v1.moderation_pb2 import ModerationEvent
 from frikkinwave.events.v1.profile_pb2 import ProfileBlocked, ProfileEvent, ProfileStatusChanged
 from frikkinwave.events.v1.social_pb2 import SocialEvent
 from frikkinwave.jobs.v1.media_deletions_pb2 import MediaDeletionJob
@@ -24,8 +25,14 @@ from frikkinwave.profile.v1.profile_service_pb2 import (
     BatchCheckBlocksResponse,
     BatchCheckPermissionsRequest,
     BatchCheckPermissionsResponse,
+    BatchGetProfilesRequest,
+    BatchGetProfilesResponse,
+    BatchListControllersRequest,
+    BatchListControllersResponse,
     BlockResult,
     PermissionResult,
+    ProfileControllers,
+    ProfileSummary,
 )
 from frikkinwave.profile.v1.profile_service_pb2_grpc import (
     ProfileServiceServicer,
@@ -51,6 +58,8 @@ from tests.service.test_tokens import CSRF, Auth, token, verifier
 
 __all__ = ["anyio_backend", "kafka"]
 CONTRACT = Contract("social.yaml")
+MODERATION = Contract("moderation.yaml")
+MODERATORS = (uuid.uuid4(), uuid.uuid4())
 IMAGE = {"content_type": "image/jpeg", "size_bytes": 5000}
 
 
@@ -60,11 +69,35 @@ def _tables(db: conftest.Database) -> None:
 
 
 class FakeProfile(ProfileServiceServicer):
-    async def BatchGetProfiles(self, request: Any, context: Any) -> Any:  # noqa: N802
-        raise NotImplementedError
+    async def BatchGetProfiles(  # noqa: N802
+        self, request: BatchGetProfilesRequest, context: Any
+    ) -> BatchGetProfilesResponse:
+        if self.is_down:
+            await context.abort(grpc.StatusCode.UNAVAILABLE, "")
+        return BatchGetProfilesResponse(
+            profiles=[
+                ProfileSummary(
+                    id=wanted, handle="rude", display_name="Rude", avatar_key="avatars/a"
+                )
+                for wanted in request.profile_ids
+                if wanted in self.owners
+            ]
+        )
 
-    async def BatchListControllers(self, request: Any, context: Any) -> Any:  # noqa: N802
-        raise NotImplementedError
+    async def BatchListControllers(  # noqa: N802
+        self, request: BatchListControllersRequest, context: Any
+    ) -> BatchListControllersResponse:
+        if self.is_down:
+            await context.abort(grpc.StatusCode.UNAVAILABLE, "")
+        return BatchListControllersResponse(
+            results=[
+                ProfileControllers(
+                    profile_id=wanted,
+                    user_ids=[self.owners[wanted]] if wanted in self.owners else [],
+                )
+                for wanted in request.profile_ids
+            ]
+        )
 
     def __init__(self) -> None:
         self.owners: dict[str, str] = {}
@@ -127,7 +160,8 @@ class Person:
             headers["X-Acting-Profile-Id"] = acting or self.id
         content = None if body is None else json.dumps(body)
         reply = await ask(self.world.port, path, method=method, headers=headers, body=content)
-        CONTRACT.check(method, path, reply.status, reply.text)
+        contract = MODERATION if path.startswith(("/v1/reports", "/v1/moder")) else CONTRACT
+        contract.check(method, path, reply.status, reply.text)
         return Answer(reply.status, reply.text)
 
     async def get(self, path: str) -> Any:
@@ -218,6 +252,9 @@ class World:
         self.profile.owners[profile] = str(user)
         return Person(self, user, profile)
 
+    def moderator(self, number: int = 0) -> Person:
+        return Person(self, MODERATORS[number], str(uuid.uuid4()))
+
     async def concert(self) -> str:
         concert = str(uuid.uuid4())
         fact = ConcertCreated(concert=ConcertSnapshot(id=concert))
@@ -237,6 +274,11 @@ class World:
             key,
         )
         return [row[0] for row in rows]
+
+    def decided(self, subject: object) -> list[str]:
+        """What Auth and Profile are told about this person or profile."""
+        sent = self._sent("moderation.events", str(subject))
+        return [str(ModerationEvent.FromString(one).WhichOneof("payload")) for one in sent]
 
     def events(self, key: str) -> list[SocialEvent]:
         return [SocialEvent.FromString(sent) for sent in self._sent("social.events", key)]
@@ -274,7 +316,9 @@ async def world(db: conftest.Database) -> AsyncIterator[World]:
         async with channel(f"127.0.0.1:{fake.port}") as line:
             # Longer than in production, because all tests share one busy machine.
             access = Access(database, line, deadline=3)
-            app = api.create(database, verifier(Auth()), access, MemoryStorage())
+            app = api.create(
+                database, verifier(Auth()), access, MemoryStorage(), frozenset(MODERATORS)
+            )
             rest = HttpServer(app, port=port, host="127.0.0.1")
             tasks.append(asyncio.create_task(rest.run(stop)))
             parts: Sequence[HttpServer | GrpcServer] = (rest, rpc)

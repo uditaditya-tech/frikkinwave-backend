@@ -12,7 +12,9 @@ CREATE TABLE report_cases (
     -- Who wrote it; for a profile, the profile itself.
     owner_profile_id uuid        NOT NULL,
     -- What it said when first reported, so deleting it does not hide it from
-    -- moderators. Cleared if the case is dismissed or the owner is erased.
+    -- moderators: {"text": ..., "images": [public file, ...]}. Cleared if the case is
+    -- dismissed or the owner is erased. A deleted post keeps its image files while
+    -- its case is open.
     evidence         jsonb,
     status           text        NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
     report_count     integer     NOT NULL DEFAULT 0,
@@ -25,6 +27,7 @@ CREATE TABLE report_cases (
 CREATE UNIQUE INDEX one_open_case_per_target
     ON report_cases (target_type, target_id) WHERE status = 'open';
 CREATE INDEX cases_by_time ON report_cases (status, created_at, id);
+CREATE INDEX cases_by_target ON report_cases (target_type, target_id);
 CREATE INDEX cases_by_owner ON report_cases (owner_profile_id);
 
 CREATE TABLE reports (
@@ -42,7 +45,7 @@ CREATE TABLE reports (
 
 CREATE INDEX reports_by_reporter ON reports (reporter_user_id, created_at);
 
--- A permanent record. Rows are only added; the service has no way to change one.
+-- A permanent record. Rows are only added; the trigger below refuses anything else.
 CREATE TABLE moderation_actions (
     id                uuid        PRIMARY KEY,
     case_id           uuid        NOT NULL REFERENCES report_cases (id),
@@ -67,6 +70,16 @@ CREATE TABLE moderation_actions (
 -- One decision per case. Undoing is the only thing that may follow it.
 CREATE UNIQUE INDEX one_decision_per_case
     ON moderation_actions (case_id) WHERE undoes_action_id IS NULL;
+CREATE INDEX actions_by_time ON moderation_actions (created_at DESC, id DESC);
+CREATE INDEX actions_by_subject ON moderation_actions (subject_id);
+
+CREATE FUNCTION refuse_changes() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'moderation_actions is a permanent record' USING ERRCODE = 'restrict_violation';
+END $$;
+CREATE TRIGGER actions_are_permanent
+    BEFORE UPDATE OR DELETE OR TRUNCATE ON moderation_actions
+    FOR EACH STATEMENT EXECUTE FUNCTION refuse_changes();
 
 -- Reporting:
 --   INSERT INTO report_cases (...) VALUES (...)

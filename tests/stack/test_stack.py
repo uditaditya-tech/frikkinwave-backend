@@ -117,10 +117,10 @@ def test_shared_library_works_through_pgbouncer() -> None:
     asyncio.run(main())
 
 
-def make_fake_user() -> dict[str, str]:
+def make_fake_user(number: int | None = None) -> dict[str, str]:
     command = "docker compose exec -T auth service fake-users --count 1 --output /dev/stdout"
     made = subprocess.run(  # noqa: S603 - fixed words and a number
-        [*command.split(), "--first", str(random.randrange(10**12))],
+        [*command.split(), "--first", str(number or random.randrange(10**12))],
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -267,3 +267,42 @@ def test_a_follow_is_counted_and_a_block_ends_it() -> None:
     with pytest.raises(urllib.error.HTTPError) as refused:
         send(fan, f"{social}/follows/profile/{them}", method="PUT", acting=me)
     assert refused.value.code == 409
+
+
+def test_a_moderator_hides_a_reported_profile_and_shows_it_again() -> None:
+    """Social decides, Profile hides, and Social hears of it. Then all of it back."""
+    author, fan = make_fake_user(), make_fake_user()
+    moderator = make_fake_user(10**12)  # listed in .env by scripts/dev_env.py
+    profile = make_profile(author)["id"]
+    social = "http://127.0.0.1:18003/v1"
+
+    def wait_until_hidden(expected: bool) -> None:
+        deadline = time.monotonic() + 30
+        while True:
+            try:
+                send(fan, f"http://127.0.0.1:18002/v1/profiles/{profile}")
+                hidden = False
+            except urllib.error.HTTPError as error:
+                if error.code != 404:
+                    raise
+                hidden = True
+            if hidden == expected:
+                return
+            assert time.monotonic() < deadline, "Profile never heard of the decision"
+            time.sleep(0.2)
+
+    send(
+        fan, f"{social}/reports", {"target_type": "profile", "target_id": profile, "reason": "spam"}
+    )
+    cursor = ""
+    while True:
+        page = send(moderator, f"{social}/moderation/cases?limit=100{cursor}")
+        found = [case["id"] for case in page["items"] if case["target_id"] == profile]
+        if found:
+            break
+        cursor = f"&cursor={page['next_cursor']}"
+    decision = {"action": "hide_profile"}
+    action = send(moderator, f"{social}/moderation/cases/{found[0]}/decide", decision)
+    wait_until_hidden(True)
+    send(moderator, f"{social}/moderation/actions/{action['id']}/undo", {"note": "a test"})
+    wait_until_hidden(False)

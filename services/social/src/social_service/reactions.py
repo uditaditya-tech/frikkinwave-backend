@@ -118,6 +118,15 @@ async def _status(
 
 async def _erase(conn: Connection, profile_id: UUID) -> None:
     """Everything this profile wrote, liked or followed, and everyone who followed it."""
+    for case in await fetch_all(
+        conn,
+        """SELECT p.id FROM report_cases c JOIN posts p ON p.id = c.target_id
+           WHERE c.owner_profile_id = %(id)s AND c.target_type = 'post' AND c.status = 'open'
+             AND p.deleted_at IS NOT NULL
+           ORDER BY p.id FOR UPDATE OF p""",
+        id=profile_id,
+    ):
+        await posts.delete_files(conn, case["id"])
     for post in await fetch_all(
         conn,
         """SELECT id, author_profile_id, status FROM posts
@@ -125,7 +134,7 @@ async def _erase(conn: Connection, profile_id: UUID) -> None:
            ORDER BY id FOR UPDATE""",
         id=profile_id,
     ):
-        await posts.remove(conn, post)
+        await posts.remove(conn, post, even_if_reported=True)
     for comment in await fetch_all(
         conn,
         """SELECT id, target_type, target_id FROM comments
@@ -146,6 +155,9 @@ async def _erase(conn: Connection, profile_id: UUID) -> None:
         id=profile_id,
     ):
         await events.unfollowed(conn, profile_id, follow["target_type"], follow["target_id"])
+    await conn.execute(
+        "UPDATE report_cases SET evidence = NULL WHERE owner_profile_id = %s", (profile_id,)
+    )
     # Not announced one by one: there may be very many, and every service hears that
     # this profile is gone.
     await conn.execute(

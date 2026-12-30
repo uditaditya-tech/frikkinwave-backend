@@ -1,4 +1,4 @@
-"""The REST API in contracts/openapi/social.yaml."""
+"""The REST API in contracts/openapi/social.yaml. moderation_api adds reporting."""
 
 from typing import Annotated, Any
 from uuid import UUID
@@ -16,7 +16,7 @@ from frikkinwave_service.http import (
 from frikkinwave_service.storage import Storage
 from frikkinwave_service.tokens import TokenVerifier, User
 
-from social_service import comments, follows, likes, posts
+from social_service import comments, follows, likes, moderation_api, posts
 from social_service.access import Access, enter, forbidden, not_found
 from social_service.engagement import engagement
 from social_service.models import AddComment, CreatePost, FollowType, ReactType
@@ -35,7 +35,11 @@ Seen = Annotated[
 
 
 def create(
-    database: Database, verifier: TokenVerifier, access: Access, storage: Storage | None
+    database: Database,
+    verifier: TokenVerifier,
+    access: Access,
+    storage: Storage | None,
+    moderators: frozenset[UUID] = frozenset(),
 ) -> FastAPI:
     app = create_app("social")
     SignedIn = Annotated[User, Depends(signed_in(verifier))]  # noqa: N806 - a type
@@ -197,4 +201,5 @@ def create(
         ]
         return JSONResponse({"items": items})
 
+    moderation_api.add(app, database, verifier, access, moderators)
     return app

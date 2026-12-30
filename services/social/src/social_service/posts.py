@@ -180,18 +180,40 @@ async def delete(conn: Connection, author: UUID, post_id: UUID, user: UUID) -> N
     await remove(conn, await _lock_own(conn, author, post_id), user)
 
 
-async def remove(conn: Connection, row: dict[str, Any], user: UUID | None = None) -> None:
+async def remove(
+    conn: Connection,
+    row: dict[str, Any],
+    user: UUID | None = None,
+    *,
+    even_if_reported: bool = False,
+) -> None:
     """Expects the row to be locked. Images still being checked are deleted when their
-    result arrives, in checked().
+    result arrives, in checked(). Images of a reported post wait for the moderator.
     """
     await conn.execute(
         "UPDATE posts SET deleted_at = now(), caption = '' WHERE id = %s", (row["id"],)
     )
-    images = (await images_of(conn, row["id"]))[row["id"]]
-    await delete_images(conn, row["id"], [i["image_key"] for i in images if i["image_key"]])
+    reported = await fetch_one(
+        conn,
+        """SELECT 1 FROM report_cases
+           WHERE target_type = 'post' AND target_id = %(id)s AND status = 'open'""",
+        id=row["id"],
+    )
+    if even_if_reported or not reported:
+        await delete_files(conn, row["id"])
     if row["status"] == "published":
         fact = PostDeleted(post_id=str(row["id"]), author_profile_id=str(row["author_profile_id"]))
         await publish(conn, row["id"], SocialEvent(post_deleted=fact), user)
+
+
+async def delete_files(conn: Connection, post_id: UUID) -> None:
+    images = (await images_of(conn, post_id))[post_id]
+    await delete_images(conn, post_id, [i["image_key"] for i in images if i["image_key"]])
+    await conn.execute(
+        """UPDATE report_cases SET evidence = jsonb_set(evidence, '{images}', '[]')
+           WHERE target_type = 'post' AND target_id = %s AND evidence IS NOT NULL""",
+        (post_id,),
+    )
 
 
 async def checked(conn: Connection, event: MediaEvent) -> None:

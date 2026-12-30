@@ -16,8 +16,11 @@ from frikkinwave.profile.v1.profile_service_pb2 import (
     BatchCheckBlocksRequest,
     BatchCheckPermissionsRequest,
     BatchCheckPermissionsResponse,
+    BatchGetProfilesRequest,
+    BatchListControllersRequest,
     PermissionCheck,
     ProfilePair,
+    ProfileSummary,
 )
 from frikkinwave.profile.v1.profile_service_pb2_grpc import ProfileServiceStub
 from frikkinwave_service.database import Connection, Database, fetch_all, fetch_one
@@ -109,6 +112,28 @@ class Access:
         if blocked:
             raise not_allowed()
 
+    async def profile(self, profile_id: UUID) -> ProfileSummary:
+        """One that everyone can see."""
+        answer = await call(
+            self._profile.BatchGetProfiles,
+            BatchGetProfilesRequest(profile_ids=[str(profile_id)]),
+            deadline=self._deadline,
+            on_failure=REFUSE,
+        )
+        if not answer.profiles:
+            raise not_found()
+        return answer.profiles[0]
+
+    async def controllers(self, profile_id: UUID) -> list[UUID]:
+        """Who runs it now. Nobody, if it is hidden or gone."""
+        answer = await call(
+            self._profile.BatchListControllers,
+            BatchListControllersRequest(profile_ids=[str(profile_id)]),
+            deadline=self._deadline,
+            on_failure=REFUSE,
+        )
+        return [UUID(user) for user in answer.results[0].user_ids]
+
     async def _check(self, user: UUID, acting: UUID) -> None:
         ((allowed, _),) = await self._types(user, acting)
         if not allowed:
@@ -141,10 +166,7 @@ class Access:
 
 async def enter(conn: Connection, acting: UUID, other: UUID | None = None) -> None:
     """First in every write. Shared locks, so people do not wait for each other."""
-    for profile in sorted({acting, other or acting}):
-        await conn.execute(
-            "SELECT pg_advisory_xact_lock_shared(hashtextextended(%s, 0))", (str(profile),)
-        )
+    await lock_shared(conn, acting, other or acting)
     rows = await fetch_all(
         conn,
         "SELECT profile_id FROM unavailable_profiles WHERE profile_id = ANY(%(ids)s)",
@@ -163,6 +185,13 @@ async def enter(conn: Connection, acting: UUID, other: UUID | None = None) -> No
         b=other,
     ):
         raise not_allowed()
+
+
+async def lock_shared(conn: Connection, *profiles: UUID) -> None:
+    for profile in sorted(set(profiles)):
+        await conn.execute(
+            "SELECT pg_advisory_xact_lock_shared(hashtextextended(%s, 0))", (str(profile),)
+        )
 
 
 async def lock_alone(conn: Connection, *profiles: UUID) -> None:

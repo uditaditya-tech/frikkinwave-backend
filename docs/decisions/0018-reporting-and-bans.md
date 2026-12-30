@@ -29,3 +29,10 @@ report --> case in Social --> moderator decides
 - A banned person can return with another Google account.
 
 **Rejected:** an eleventh service (too small to justify one), and a role column on users (against the main permission rule, and one wrong write would create an administrator).
+
+## Added while building it (2026-12-30)
+- **A deleted post keeps its images while its case is open,** so that deleting does not hide the evidence. They go as soon as a moderator decides. Erasing an account deletes them at once, even then.
+- **Two cases can hide the same profile.** It is shown again only when both are undone. The same goes for bans.
+- **The database itself refuses to change or delete a recorded decision.**
+- **A ban needs somebody who runs the profile now.** Once a profile is hidden, Profile names nobody, so ban first, or undo the hiding.
+- **For a profile, the evidence is its name, handle and picture.** The moderator opens the profile to read the rest.

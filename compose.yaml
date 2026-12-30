@@ -62,6 +62,8 @@ x-social: &social
     TOKEN_AUDIENCE: frikkinwave
     AUTH_KEYS_URL: http://auth:8000/.well-known/jwks.json
     PROFILE_ADDRESS: dns:///profile:50051
+    # User IDs, separated by commas. The only people who can decide about reports.
+    MODERATOR_USER_IDS: ${MODERATOR_USER_IDS:-}
     # 1 turns batching off, to see what it is worth (decision 0008).
     COUNT_BATCH: ${COUNT_BATCH:-500}
     <<: *storage

@@ -53,7 +53,13 @@ async def serve() -> bool:
             log.warning("Uploads are off, because R2 is not set up")
         return await runtime.run(
             HttpServer(
-                api.create(database, verifier, Access(database, profile), R2(r2) if r2 else None),
+                api.create(
+                    database,
+                    verifier,
+                    Access(database, profile),
+                    R2(r2) if r2 else None,
+                    settings.moderators,
+                ),
                 port=int(os.environ.get("PORT", "8000")),
             ),
             GrpcServer(

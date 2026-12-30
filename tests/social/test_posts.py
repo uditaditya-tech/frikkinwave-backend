@@ -11,6 +11,7 @@ from tests.service.test_tokens import Auth, verifier
 from tests.social.conftest import (
     CONTRACT,
     IMAGE,
+    MODERATION,
     World,
     approved,
     rejected,
@@ -22,7 +23,8 @@ pytestmark = pytest.mark.anyio
 
 async def test_every_endpoint_in_the_contract_exists(world: World) -> None:
     app = api.create(world.database, verifier(Auth()), None, None)  # type: ignore[arg-type]
-    assert CONTRACT.missing_or_extra(app) == set()
+    both = CONTRACT.operations | MODERATION.operations
+    assert CONTRACT.missing_or_extra(app) == both - CONTRACT.operations
 
 
 async def test_a_post_appears_once_every_image_is_approved(world: World) -> None:

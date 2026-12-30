@@ -40,6 +40,10 @@ BY_HAND = [
     "GOOGLE_VISION_KEY",
 ]
 
+# Fake user 1000000000000, so that `make test-stack` can decide about reports. Add your
+# own user ID behind it, separated by a comma, to moderate locally.
+TEST_MODERATOR = "7ed841c0-6203-5864-b4df-2991dde20b3d"
+
 
 def main() -> None:
     wanted = {name: secrets.token_hex(16) for name in PASSWORDS}
@@ -47,6 +51,7 @@ def main() -> None:
     # Filled in by hand. Without them everything runs except the real Google sign-in,
     # and uploads. The README says where each one comes from.
     wanted |= dict.fromkeys(BY_HAND, "")
+    wanted["MODERATOR_USER_IDS"] = TEST_MODERATOR
 
     path = ROOT / ".env"
     if not path.exists():
