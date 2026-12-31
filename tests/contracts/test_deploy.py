@@ -169,24 +169,27 @@ def test_scaling_is_that_of_the_plan() -> None:
             scale = one["scale"]
             by = scale.get("cpu") or scale.get("connections") or scale.get("requests")
             by = 70 if by == 105 else by  # 70% of 150, which docs/MEASUREMENTS.md has
-            have[name] = (scale["least"], scale["most"], by or max(scale["lag"].values()))
+            have[name] = (scale["least"], scale["most"], by or scale["messages"])
     assert have == wanted
 
 
-def test_no_more_pods_than_partitions() -> None:
-    """A thirteenth reader of twelve partitions would have nothing to do. And the group has
-    to be spelled as in the code, or it would never scale.
-    """
-    code = "".join(path.read_text() for path in ROOT.glob("services/*/src/**/*.py"))
+def test_waiting_messages_are_counted_where_they_wait() -> None:
+    """Every reader has a topic for its dead letters. So the contract says who reads what."""
+    topics = yaml.safe_load((CONTRACTS / "kafka/topics.yaml").read_text())["topics"]
+    reads: dict[str, set[str]] = {}
+    for name in topics:
+        if name.endswith(".dlq"):
+            topic, reader = name.removesuffix(".dlq").rsplit(".", 1)
+            reads.setdefault(reader, set()).add(topic)
     for service in SERVICES:
         for one in service_file(service).get("workloads", {}).values():
-            assert one["scale"]["most"] <= 12
-            for group in one["scale"].get("lag", {}):
-                if group == "search-indexer-search_v1":
-                    assert 'NAME = "search-indexer"' in code
-                    assert service_file(service)["env"]["COLLECTION"] == "search_v1"
-                else:
-                    assert re.search(rf'(Consumer\(\s*|\(|\[)"{group}"', code), group
+            groups = one["scale"].get("lag", {})
+            for group, counted in groups.items():
+                collection = service_file(service)["env"].get("COLLECTION", "")
+                assert reads[group.removesuffix(f"-{collection}")] == set(counted), group
+            # A thirteenth reader of twelve partitions would have nothing to do.
+            partitions = [topics[topic]["partitions"] for all_ in groups.values() for topic in all_]
+            assert one["scale"]["most"] <= max(partitions, default=99)
 
 
 # --- environments

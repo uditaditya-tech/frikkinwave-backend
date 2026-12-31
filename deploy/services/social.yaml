@@ -15,7 +15,12 @@ workloads:
   counter-worker:
     command: count
     interruptible: true
-    scale: { least: 1, most: 6, lag: { counter-worker: 500 } }
+    scale:
+      least: 1
+      most: 6
+      messages: 500
+      lag:
+        counter-worker: [social.events, social.likes]
 env:
   KAFKA_BOOTSTRAP: "{{ .Values.settings.kafka }}"
   TOKEN_ISSUER: "{{ .Values.settings.tokenIssuer }}"

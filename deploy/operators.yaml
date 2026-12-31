@@ -140,7 +140,7 @@ operators:
                 - record: kept:events
                   expr: sum by (namespace, consumer, result) (rate(events_total[1m]))
                 - record: kept:lag
-                  expr: sum by (exported_namespace, scaledObject, metric) (keda_scaler_metrics_value{scaler="kafkaScaler"})
+                  expr: sum by (namespace, scaledObject, metric) (keda_scaler_metrics_value{scaler="kafkaScaler"})
                 - record: kept:outbox_seconds
                   expr: max by (namespace, workload) (outbox_oldest_unpublished_seconds)
                 - record: kept:cache

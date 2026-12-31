@@ -47,7 +47,9 @@ ROWS: dict[str, list[Panel]] = {
             "percentunit",
             {
                 "{{workload}}": (
-                    f'sum by (workload) (kept:requests{{{WHERE},status=~"5.."}})'
+                    # The second half is zero, for those without any error.
+                    f'(sum by (workload) (kept:requests{{{WHERE},status=~"5.."}})'
+                    f" or sum by (workload) (kept:requests{{{WHERE}}}) * 0)"
                     f" / sum by (workload) (kept:requests{{{WHERE}}})"
                 )
             },
@@ -93,9 +95,7 @@ ROWS: dict[str, list[Panel]] = {
             "Messages waiting",
             "short",
             {
-                "{{scaledObject}}": (
-                    'sum by (scaledObject) (kept:lag{exported_namespace="$namespace"})'
-                )
+                "{{scaledObject}}": f"sum by (scaledObject) (kept:lag{{{WHERE}}})",
             },
         ),
         (

@@ -36,7 +36,8 @@ relay: false
 #   resources, replicas   instead of the defaults below
 #   scale: { least: 2, most: 6, ... }   how it grows, with one of:
 #     cpu: 60                 percent of the CPU it asks for
-#     lag: { group: messages waiting for each pod }, for consumers of Kafka
+#     messages: 500           waiting in Kafka for each pod, in any one topic, and
+#     lag: { group: [topic] } who reads what
 #     requests: 105           a second for each pod
 #     connections: 5000       open ones for each pod
 #   gradual: true         a new version gets 10%, 50%, then all of the traffic

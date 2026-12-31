@@ -14,7 +14,13 @@ workloads:
   feed-fanout:
     command: fill
     interruptible: true
-    scale: { least: 1, most: 12, lag: { feed: 1000, feed-fanout: 1000 } }
+    scale:
+      least: 1
+      most: 12
+      messages: 1000
+      lag:
+        feed: [concert.events, news.events, opportunity.events, profile.events, social.events]
+        feed-fanout: [feed.fanout-jobs]
 env:
   KAFKA_BOOTSTRAP: "{{ .Values.settings.kafka }}"
   TOKEN_ISSUER: "{{ .Values.settings.tokenIssuer }}"

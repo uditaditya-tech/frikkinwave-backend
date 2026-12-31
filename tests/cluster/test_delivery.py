@@ -11,22 +11,30 @@ from typing import Any
 
 from scripts.argo import Cluster
 from scripts.dashboard import queries
-from tests.cluster.browser import KUBECTL, PRODUCTION, make_users, run, until
+from tests.cluster.browser import KUBECTL, PRODUCTION, User, make_users, run, until
 
 CLUSTER = Cluster("kind-frikkinwave-check")
 OUTSIDE = [*KUBECTL, "-n", "envoy-gateway-system"]
-# Asks at a steady pace, and counts the answers when it is told to stop.
+# Makes a profile for each person, asks for their feeds at a steady pace, and counts the
+# answers when it is told to stop.
 ASK = """
-import asyncio, collections, json, os, signal, urllib.request, urllib.error
+import asyncio, collections, json, os, signal, urllib.request, urllib.error, uuid
 from concurrent.futures import ThreadPoolExecutor
 address, pace = os.environ["ADDRESS"], float(os.environ["PACE"])
-people = json.loads(os.environ["PEOPLE"]) or [""]
 answers = collections.Counter()
-def ask(token):
-    headers = {"Cookie": f"access_token={token}"} if token else {}
-    try:
-        request = urllib.request.Request(address, headers=headers)
-        status = urllib.request.urlopen(request, timeout=9).status
+def send(url, headers, body=None):
+    request = urllib.request.Request(url, body and json.dumps(body).encode(), headers)
+    with urllib.request.urlopen(request, timeout=9) as answer: return answer.status, answer.read()
+def join(person):
+    login = {"Cookie": f"access_token={person['access_token']}",
+             "X-CSRF-Token": person["csrf_token"]}
+    about = {"type": "musician", "handle": f"c_{uuid.uuid4().hex[:20]}", "display_name": "Visitor",
+             "city": "Noida", "country": "IN", "share_to_feed": False}
+    url = address.replace("/v1/feed", "/v1/profiles")
+    _, made = send(url, login | {"Content-Type": "application/json"}, about)
+    return login | {"X-Acting-Profile-Id": json.loads(made)["id"]}
+def ask(headers):
+    try: status, _ = send(address, headers)
     except urllib.error.HTTPError as error: status = error.code
     except OSError as error: status = repr(error)[:60]
     answers[str(status)] += 1
@@ -34,6 +42,8 @@ async def main():
     loop, stop = asyncio.get_running_loop(), asyncio.Event()
     loop.add_signal_handler(signal.SIGTERM, stop.set)
     with ThreadPoolExecutor(40) as pool:
+        people = list(pool.map(join, json.loads(os.environ["PEOPLE"]))) or [{}]
+        print("asking", flush=True)
         number, start = 0, loop.time()
         while not stop.is_set():
             pool.submit(ask, people[number % len(people)])
@@ -45,7 +55,7 @@ asyncio.run(main())
 
 
 @contextmanager
-def visitors(address: str, pace: int, people: list[str]) -> Iterator[Counter[str]]:
+def visitors(address: str, pace: int, people: list[User]) -> Iterator[Counter[str]]:
     """Inside the cluster, because `kubectl port-forward` is no road for traffic. The counter
     is filled when they have left.
     """
@@ -68,11 +78,12 @@ def visitors(address: str, pace: int, people: list[str]) -> Iterator[Counter[str
     )
     try:
         run(*OUTSIDE, "wait", "--for=condition=Ready", f"pod/{name}", "--timeout=60s")
+        until("the visitors never came", lambda: "asking" in run(*OUTSIDE, "logs", name))
         yield answers
         run(*OUTSIDE, "exec", name, "--", "python", "-c", "import os; os.kill(1, 15)")
         ended = "--for=jsonpath={.status.phase}=Succeeded"
         run(*OUTSIDE, "wait", ended, f"pod/{name}", "--timeout=60s")
-        answers.update(json.loads(run(*OUTSIDE, "logs", name)))
+        answers.update(json.loads(run(*OUTSIDE, "logs", name).splitlines()[-1]))
     finally:
         run(*OUTSIDE, "delete", "pod", name, "--now", "--ignore-not-found")
 
@@ -88,14 +99,22 @@ def weight() -> int:
     return int(next(one["weight"] for one in backends if one["name"].endswith("-canary")))
 
 
+def version() -> str:
+    return str(rollout()["status"]["currentPodHash"])
+
+
 def release(**env: str) -> None:
-    """A new version of feed-api: the same image with another setting."""
+    """A new version of feed-api: the same image with another setting. Returns when Argo
+    Rollouts has seen it.
+    """
+    before = version()
     template = rollout()["spec"]["template"]["spec"]["containers"][0]
     kept = [one for one in template["env"] if one["name"] not in env]
     new = kept + [{"name": name, "value": value} for name, value in env.items()]
     where = "/spec/template/spec/containers/0/env"
     patch = json.dumps([{"op": "replace", "path": where, "value": new}])
     run(*PRODUCTION, "patch", "rollout", "feed-api", "--type=json", "-p", patch)
+    until("nobody saw the new version", lambda: version() != before)
 
 
 def watch(end: str) -> list[int]:
@@ -103,18 +122,16 @@ def watch(end: str) -> list[int]:
     seen: list[int] = []
 
     def look() -> bool:
-        now = rollout()
         if (share := weight()) not in seen[-1:]:
             seen.append(share)
-        current = str(now["metadata"]["generation"]) == now["status"].get("observedGeneration")
-        return bool(current and now["status"].get("phase") == end)
+        return bool(rollout()["status"].get("phase") == end)
 
     until(f"the release did not become {end}: {seen}", look, seconds=180)
     return seen
 
 
 def test_a_release_is_gradual_and_a_bad_one_goes_back() -> None:
-    people = [one["access_token"] for one in make_users(60)]
+    people = make_users(60)
     gateway = "http://api-gateway.envoy-gateway-system.svc/v1/feed"
     good = next(
         one["value"]
@@ -122,12 +139,12 @@ def test_a_release_is_gradual_and_a_bad_one_goes_back() -> None:
         if one["name"] == "DATABASE_URL"
     )
     with visitors(gateway, pace=40, people=people) as answers:
-        release(TRACE_SAMPLE_RATIO=f"0.1{time.time_ns() % 1000}")
+        release(TRACE_SAMPLE_RATIO=f"0.1{uuid.uuid4().int % 10**6}")
         seen = watch("Healthy")
         assert [one for one in seen if one][:2] == [10, 50], seen
         assert weight() == 0  # it is now the old version
+    assert set(answers) == {"200"}, answers
     assert answers["200"] > 500
-    assert set(answers) == {"200"}
 
     with visitors(gateway, pace=40, people=people) as answers:
         release(DATABASE_URL=good.replace("pgbouncer-activity", "nowhere"))
@@ -163,6 +180,10 @@ def test_every_number_on_the_dashboard_exists() -> None:
         "Releases",
         "Slowest 1% of chat frames",
         "Dead letters",
+        # The pretended model is not measured.
+        "Model calls",
+        "Slowest 1% of model calls",
+        "Paid in the last hour",
     }
     empty = set()
     for name, query in queries().items():

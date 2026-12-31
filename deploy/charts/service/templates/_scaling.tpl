@@ -32,14 +32,18 @@ spec:
       metricType: Utilization
       metadata: { value: {{ . | quote }} }
     {{- end }}
-    {{- range $group, $messages := $scale.lag }}
+    {{- range $group, $topics := $scale.lag }}
+    {{- range $topics }}
+    # Without a topic, a group that never handled anything would count those of everybody.
     - type: kafka
       metadata:
         # The full name: KEDA is in another namespace.
         bootstrapServers: {{ $v.settings.kafka | replace ":" (printf ".%s.svc:" $root.Release.Namespace) }}
         consumerGroup: {{ $group }}
-        lagThreshold: {{ $messages | quote }}
+        topic: {{ . }}
+        lagThreshold: {{ $scale.messages | quote }}
         offsetResetPolicy: earliest
+    {{- end }}
     {{- end }}
     {{- with $scale.requests }}
     - type: prometheus

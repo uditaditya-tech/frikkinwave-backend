@@ -2,7 +2,13 @@ service: media-worker
 workloads:
   media-worker:
     interruptible: true
-    scale: { least: 1, most: 4, lag: { media-worker: 200, media-deleter: 200 } }
+    scale:
+      least: 1
+      most: 4
+      messages: 200
+      lag:
+        media-worker: [media.uploads]
+        media-deleter: [media.deletions]
     resources:
       requests: { cpu: 50m, memory: 192Mi }
       limits: { memory: 768Mi }

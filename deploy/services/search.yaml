@@ -9,7 +9,12 @@ workloads:
   search-indexer:
     command: index
     interruptible: true
-    scale: { least: 1, most: 4, lag: { search-indexer-search_v1: 200 } }
+    scale:
+      least: 1
+      most: 4
+      messages: 200
+      lag:
+        search-indexer-search_v1: [concert.events, news.events, opportunity.events, profile.events, social.events, search.reindex]
 googleAccount: "{{ .Values.settings.modelAccess.googleAccount }}"
 env:
   KAFKA_BOOTSTRAP: "{{ .Values.settings.kafka }}"
