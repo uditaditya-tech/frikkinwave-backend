@@ -57,6 +57,9 @@ secretFiles: {}
 # The Google account it acts as, if any. May use {{ .Values... }}.
 googleAccount: ""
 
+# Whether it can send everything to Search again, to rebuild that index.
+resends: false
+
 replicas: 1
 # Off: always `replicas`. least and most win over those of the services, if they are not 0.
 autoscale: { enabled: false, least: 0, most: 0 }
@@ -65,7 +68,8 @@ gradual: { pause: 2m, every: 20s, errors: 0.02, p99Seconds: 1 }
 # A region far from the primary databases (decision 0017): only what is `nearby`, without
 # consumers, jobs, migrations and relays.
 readOnly: false
-# Whether the databases have copies for reading, behind PgBouncers of their own.
+# Whether this service can read from a copy of its database, and whether there are copies.
+readsCopies: false
 replicaDatabases: false
 # Whether there are machines only for interruptible work.
 workerPool: false

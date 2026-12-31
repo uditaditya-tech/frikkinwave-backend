@@ -37,6 +37,12 @@ FROM_OTHERS = {
     "social": R2,
 }
 SERVICES = sorted({*FROM_OTHERS, *(name for names in DATABASES.values() for name in names)})
+# Grafana Cloud shows all of these on one page. Without them the clusters keep their own
+# metrics, and nothing else is collected.
+GRAFANA = [
+    *("METRICS_URL", "METRICS_USER", "LOGS_URL", "LOGS_USER", "TRACES_URL", "TRACES_USER"),
+    "GRAFANA_TOKEN",
+]
 CONFIGURATION = "frikkinwave"  # the login that may touch this project
 
 Gcloud = Callable[[list[str], str | None], str]
@@ -77,6 +83,7 @@ def fill(environment: str, ask: Callable[[str], str], google: Gcloud) -> list[st
     missing = []
     wanted = {f"{environment}-{name}": (ours(name), FROM_OTHERS.get(name, [])) for name in SERVICES}
     wanted["databases-admin"] = ({"PASSWORD": lambda: secrets.token_hex(24)}, [])
+    wanted["grafana"] = ({}, GRAFANA)
     known: dict[str, str] = {}  # R2's key is the same for four services: asked for once
     for box, (made, others) in wanted.items():
         some = google(

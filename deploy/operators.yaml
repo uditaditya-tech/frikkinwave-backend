@@ -93,6 +93,60 @@ operators:
         resources:
           requests: { cpu: 50m, memory: 256Mi }
           limits: { memory: 1Gi }
+      # What the dashboard shows (scripts/dashboard.py), added up over the pods. Only these
+      # go to Grafana Cloud, whose free plan holds 10,000 lines.
+      serverFiles:
+        recording_rules.yml:
+          groups:
+            - name: kept
+              interval: 15s
+              rules:
+                - record: kept:requests
+                  expr: sum by (namespace, workload, status) (rate(http_request_seconds_count[1m]))
+                - record: kept:request_seconds
+                  expr: sum by (namespace, workload, le) (rate(http_request_seconds_bucket[1m]))
+                - record: kept:country_seconds
+                  expr: sum by (namespace, country, le) (rate(http_country_seconds_bucket[1m]))
+                - record: kept:calls
+                  expr: sum by (namespace, workload, status) (rate(grpc_server_seconds_count[1m]))
+                - record: kept:call_seconds
+                  expr: sum by (namespace, workload, le) (rate(grpc_server_seconds_bucket[1m]))
+                - record: kept:frame_seconds
+                  expr: sum by (namespace, le) (rate(socket_frame_seconds_bucket[1m]))
+                - record: kept:connections
+                  expr: sum by (namespace, workload) (open_connections)
+                - record: kept:pods
+                  expr: count by (namespace, workload) (up{job="services"} == 1)
+                - record: kept:pods_wanted
+                  expr: >-
+                    label_replace(kube_horizontalpodautoscaler_status_desired_replicas,
+                    "workload", "$1", "horizontalpodautoscaler", "keda-hpa-(.*)")
+                - record: kept:cpu
+                  expr: sum by (namespace, workload) (rate(process_cpu_seconds_total{job="services"}[1m]))
+                - record: kept:nodes
+                  expr: count(kube_node_info)
+                - record: kept:pods_without_place
+                  expr: count(kube_pod_status_phase{phase="Pending"} == 1) or vector(0)
+                - record: kept:versions
+                  expr: count by (namespace, container, image) (kube_pod_container_info{image=~".*:[0-9a-f]{40}"})
+                - record: kept:events
+                  expr: sum by (namespace, consumer, result) (rate(events_total[1m]))
+                - record: kept:lag
+                  expr: sum by (exported_namespace, scaledObject, metric) (keda_scaler_metrics_value{scaler="kafkaScaler"})
+                - record: kept:outbox_seconds
+                  expr: max by (namespace, workload) (outbox_oldest_unpublished_seconds)
+                - record: kept:cache
+                  expr: sum by (namespace, workload, result) (rate(cache_lookups_total[1m]))
+                - record: kept:database_connections
+                  expr: sum by (namespace, workload, database, state) (database_connections)
+                - record: kept:replica_lag_seconds
+                  expr: max by (namespace, workload) (replica_lag_seconds)
+                - record: kept:model_calls
+                  expr: sum by (namespace, task, result) (rate(model_call_seconds_count[5m]))
+                - record: kept:model_seconds
+                  expr: sum by (namespace, task, le) (rate(model_call_seconds_bucket[5m]))
+                - record: kept:model_dollars
+                  expr: sum by (namespace, task) (increase(model_dollars_total[1h]))
       # Only these three, instead of the chart's long list.
       scrapeConfigs:
         kubernetes-api-servers: { enabled: false }
@@ -128,3 +182,92 @@ operators:
         - job_name: platform
           static_configs:
             - targets: [prometheus-kube-state-metrics.platform.svc:8080, keda-operator.platform.svc:8080]
+  # Sends metrics, logs and traces to Grafana Cloud. The only one that knows its login.
+  alloy:
+    chart: alloy
+    repo: https://grafana.github.io/helm-charts
+    version: 1.17.0
+    namespace: platform
+    values:
+      controller: { type: deployment, replicas: 1 }
+      crds: { create: false }
+      configReloader: { enabled: false }
+      alloy:
+        enableReporting: false
+        resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
+        envFrom: [{ secretRef: { name: grafana } }]
+        extraPorts:
+          - { name: metrics-in, port: 9999, targetPort: 9999 }
+          - { name: traces-in, port: 4317, targetPort: 4317 }
+        configMap:
+          content: |
+            // Metrics: Prometheus sends what it keeps.
+            prometheus.receive_http "ours" {
+              http {
+                listen_address = "0.0.0.0"
+                listen_port    = 9999
+              }
+              forward_to = [prometheus.remote_write.grafana.receiver]
+            }
+            prometheus.remote_write "grafana" {
+              endpoint {
+                url = sys.env("METRICS_URL")
+                basic_auth {
+                  username = sys.env("METRICS_USER")
+                  password = sys.env("GRAFANA_TOKEN")
+                }
+              }
+            }
+
+            // Logs: what our own pods print. Nothing private is ever in there.
+            discovery.kubernetes "pods" {
+              role = "pod"
+              namespaces { names = ["production", "staging"] }
+              selectors {
+                role  = "pod"
+                label = "app.kubernetes.io/part-of=frikkinwave"
+              }
+            }
+            discovery.relabel "pods" {
+              targets = discovery.kubernetes.pods.targets
+              rule {
+                source_labels = ["__meta_kubernetes_namespace"]
+                target_label  = "namespace"
+              }
+              rule {
+                source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+                target_label  = "workload"
+              }
+            }
+            loki.source.kubernetes "pods" {
+              targets    = discovery.relabel.pods.output
+              forward_to = [loki.write.grafana.receiver]
+            }
+            loki.write "grafana" {
+              endpoint {
+                url = sys.env("LOGS_URL")
+                basic_auth {
+                  username = sys.env("LOGS_USER")
+                  password = sys.env("GRAFANA_TOKEN")
+                }
+              }
+            }
+
+            // Traces: the services send them here.
+            otelcol.receiver.otlp "ours" {
+              grpc { endpoint = "0.0.0.0:4317" }
+              output { traces = [otelcol.processor.batch.ours.input] }
+            }
+            otelcol.processor.batch "ours" {
+              output { traces = [otelcol.exporter.otlphttp.grafana.input] }
+            }
+            otelcol.auth.basic "grafana" {
+              username = sys.env("TRACES_USER")
+              password = sys.env("GRAFANA_TOKEN")
+            }
+            otelcol.exporter.otlphttp "grafana" {
+              client {
+                endpoint = sys.env("TRACES_URL")
+                auth     = otelcol.auth.basic.grafana.handler
+              }
+            }

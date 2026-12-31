@@ -1,7 +1,9 @@
 service: concert
 database: core
+readsCopies: true
 prepare: migrate
 relay: true
+resends: true
 workloads:
   concert: { command: serve, http: true, scale: { least: 1, most: 3, cpu: 60 } }
 jobs:

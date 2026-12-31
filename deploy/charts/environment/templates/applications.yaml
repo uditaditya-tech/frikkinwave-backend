@@ -41,6 +41,7 @@ spec:
 {{- $values := mergeOverwrite (deepCopy $v.qdrantChart.values) $v.qdrant }}
 {{- include "application" (dict "root" . "wave" 1 "name" "qdrant" "chart" $v.qdrantChart "values" $values) }}
 {{- end }}
+{{- /* Together with the services: neither is healthy without the other. */ -}}
 {{- /* Argo Rollouts moves the weights during a release. Without this, they would jump back. */ -}}
 {{- $weights := dict "group" "gateway.networking.k8s.io" "kind" "HTTPRoute" "jqPathExpressions" (list ".spec.rules[].backendRefs[].weight") }}
 {{- include "application" (dict "root" . "wave" 2 "name" "gateway" "path" "gateway" "values" $v.gateway "ignore" (list $weights)) }}
@@ -48,5 +49,5 @@ spec:
 {{- $values := deepCopy $v.service }}
 {{- $image := mergeOverwrite (deepCopy ($values.image | default dict)) (dict "tag" (get $v.images . | default "latest") "relayTag" (get $v.images "outbox-relay" | default "latest")) }}
 {{- $_ := set $values "image" $image }}
-{{- include "application" (dict "root" $ "wave" 3 "name" . "path" "service" "values" $values "files" (list (printf "../../services/%s.yaml" .))) }}
+{{- include "application" (dict "root" $ "wave" 2 "name" . "path" "service" "values" $values "files" (list (printf "../../services/%s.yaml" .))) }}
 {{- end }}

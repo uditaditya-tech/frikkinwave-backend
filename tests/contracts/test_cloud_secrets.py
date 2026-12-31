@@ -6,7 +6,7 @@ from collections import defaultdict
 import pytest
 from frikkinwave_service.models import StoredKey
 
-from scripts.cloud_secrets import DATABASES, FROM_OTHERS, SERVICES, fill
+from scripts.cloud_secrets import DATABASES, FROM_OTHERS, GRAFANA, SERVICES, fill
 
 
 class Google:
@@ -36,9 +36,14 @@ def test_it_adds_what_is_missing_and_changes_nothing(capsys: pytest.CaptureFixtu
 
     missing = fill("production", ask, google)
     assert sorted(missing) == ["production-news: OPENAI_KEY", "production-search: OPENAI_KEY"]
-    assert len(asked) == len({name for names in FROM_OTHERS.values() for name in names})
+    others = {name for names in FROM_OTHERS.values() for name in names}
+    assert len(asked) == len(others) + len(GRAFANA)
     first = {box: json.loads(versions[-1]) for box, versions in google.boxes.items()}
-    assert first.keys() == {"databases-admin", *(f"production-{name}" for name in SERVICES)}
+    assert first.keys() == {
+        "databases-admin",
+        "grafana",
+        *(f"production-{name}" for name in SERVICES),
+    }
     assert first["production-social"]["R2_ACCESS_KEY_ID"] == "typed-R2_ACCESS_KEY_ID"
     passwords = {
         first[f"production-{name}"]["DB_PASSWORD"] for names in DATABASES.values() for name in names

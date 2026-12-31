@@ -9,7 +9,7 @@ BASE  ?= refs/heads/main
 DOCKER_RUN := docker run --rm -v "$(CURDIR)":/repo:ro -w /repo
 
 .DEFAULT_GOAL := help
-.PHONY: help generate images image up down reset check lint contracts infra scan test test-stack cluster cluster-down test-cluster load load-likes load-feed load-open load-search news quality-news quality-search resend demo format
+.PHONY: help generate images image up down reset check lint contracts infra scan test test-stack cluster cluster-down test-cluster cloud-up cloud-down dashboard load load-likes load-feed load-open load-search news quality-news quality-search resend demo format
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /|/' | column -t -s '|'
@@ -110,6 +110,17 @@ test-cluster: ## Test what `make cluster` started
 
 cluster-down: ## Delete the throwaway Kubernetes
 	uv run python -m scripts.cluster down
+
+# These two cost money or delete things, so Terraform shows its plan and asks.
+SIZE ?= small
+cloud-up: ## Switch Google Cloud on: make cloud-up SIZE=full
+	uv run python -m scripts.cloud up $(SIZE)
+
+cloud-down: ## Switch it off, and list what still costs money
+	uv run python -m scripts.cloud down
+
+dashboard: ## Print the dashboard, to import it into Grafana
+	@uv run python -m scripts.dashboard
 
 # Fake people with tokens that work for two hours. k6 runs inside the same network.
 RATES   ?= 50,100,200,400

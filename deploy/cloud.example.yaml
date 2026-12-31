@@ -1,0 +1,12 @@
+# What the cloud needs to know about accounts that are ours alone. None of it is a password,
+# but it does not belong in a public repository. Copy it to .secrets/cloud.yaml.
+# The names are those under `settings` in deploy/charts/service/values.yaml.
+r2:
+  endpoint: https://ACCOUNT.r2.cloudflarestorage.com
+  privateBucket: frikkinwave-production-private
+  publicBucket: frikkinwave-production-public
+mediaUrl: https://media.example.com
+# IDs of the people who may moderate.
+moderators: ""
+# The identity provider that was added at OpenAI. Empty: the key in Secret Manager is used.
+modelAccess: { provider: "", account: "" }

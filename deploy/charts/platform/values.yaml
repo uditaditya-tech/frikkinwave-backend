@@ -2,5 +2,7 @@
 operators: {}
 # Names of operators to leave out.
 without: []
+# Of Google Cloud. Alloy needs it, to find the login of Grafana Cloud.
+project: ""
 # What differs here, by operator.
 own: {}

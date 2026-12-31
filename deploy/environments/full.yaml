@@ -1,0 +1,23 @@
+# On top of small.yaml: the US as the home of two regions. Nothing exists only once, except
+# both Redis, whose content can be worked out again.
+# scripts/cloud.py adds a PgBouncer for each copy of a database.
+gateway: { replicas: 2 }
+service:
+  autoscale: { least: 0, most: 0 } # as each service says
+  workerPool: true
+  replicaDatabases: true
+  settings:
+    qdrant: { shards: "6", copies: "2" }
+data:
+  dataPool: true
+  kafka:
+    brokers: 3
+    heap: 1g
+    resources:
+      requests: { cpu: 300m, memory: 2Gi }
+      limits: { memory: 3Gi }
+  pgbouncer: { replicas: 2 }
+qdrant:
+  replicaCount: 3
+  nodeSelector: { pool: stateful }
+  tolerations: [{ key: only-for, value: data, effect: NoSchedule }]

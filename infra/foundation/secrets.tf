@@ -2,7 +2,7 @@
 # Terraform's state. Each holds all entries of one service, as JSON.
 locals {
   secrets = toset(concat(
-    ["databases-admin"],
+    ["databases-admin", "grafana"],
     [
       for pair in setproduct(
         ["production", "staging"],

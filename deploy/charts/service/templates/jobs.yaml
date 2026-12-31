@@ -28,7 +28,12 @@ spec:
           resources: {{- toYaml .Values.resources | nindent 12 }}
           securityContext: {{- include "containerSecurity" . | nindent 12 }}
 {{- end }}
-{{- range $name, $job := ternary (dict) .Values.jobs .Values.readOnly }}
+{{- $jobs := deepCopy .Values.jobs }}
+{{- if .Values.resends }}
+{{- /* 31 February: it only runs by hand, with kubectl create job --from=cronjob/... */ -}}
+{{- $_ := set $jobs (printf "%s-resend" .Values.service) (dict "command" "resend" "schedule" "0 0 31 2 *") }}
+{{- end }}
+{{- range $name, $job := ternary (dict) $jobs .Values.readOnly }}
 ---
 apiVersion: batch/v1
 kind: CronJob

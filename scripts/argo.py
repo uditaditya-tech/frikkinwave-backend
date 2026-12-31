@@ -10,6 +10,7 @@ import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import yaml
 
@@ -45,6 +46,13 @@ class Cluster:
 
     def apply(self, *things: Values) -> None:
         self.kubectl("apply", "-f", "-", give=yaml.safe_dump_all(things))
+
+    def ask(self, query: str) -> dict[str, float]:
+        """Asks its Prometheus. {"a,b": 1.0}: the values of the labels, and the number."""
+        service = "/api/v1/namespaces/platform/services/prometheus-server:80/proxy"
+        path = f"{service}/api/v1/query?query={quote(query, safe='')}"
+        found = json.loads(self.kubectl("get", "--raw", path))["data"]["result"]
+        return {",".join(one["metric"].values()): float(one["value"][1]) for one in found}
 
     def namespace(self, name: str) -> None:
         self.apply({"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": name}})
@@ -100,7 +108,10 @@ class Cluster:
                         "server": "https://kubernetes.default.svc",
                         "namespace": "argocd",
                     },
-                    "syncPolicy": {"automated": {"prune": True, "selfHeal": True}},
+                    "syncPolicy": {
+                        "automated": {"prune": True, "selfHeal": True},
+                        "retry": {"limit": 10, "backoff": {"duration": "5s", "factor": 2}},
+                    },
                 },
             }
         )

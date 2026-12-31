@@ -1,5 +1,6 @@
 service: notification
 database: activity
+readsCopies: true
 prepare: migrate
 workloads:
   notify-worker:

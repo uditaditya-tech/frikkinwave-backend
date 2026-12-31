@@ -1,5 +1,6 @@
 service: feed
 database: activity
+readsCopies: true
 prepare: migrate
 relay: true
 workloads:

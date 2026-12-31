@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 import yaml
 
+from scripts.dashboard import queries
 from tests.api import SPECS
 from tests.conftest import CONTRACTS
 from tests.contracts.test_gateway import INSIDE_ONLY, SERVED_BY
@@ -19,7 +20,10 @@ SERVICES = sorted(path.stem for path in (DEPLOY / "services").glob("*.yaml"))
 COMPOSE = yaml.safe_load((ROOT / "compose.yaml").read_text())["services"]
 
 
-def render(chart: str, *values: Path) -> list[dict[str, Any]]:
+type Json = dict[str, Any]
+
+
+def render(chart: str, *values: Path) -> list[Json]:
     command = ["helm", "template", "x", str(DEPLOY / "charts" / chart)]
     for path in values:
         command += ["--values", str(path)]
@@ -71,6 +75,7 @@ def test_every_local_workload_is_deployed() -> None:
     renamed = {"news": "news-job"}
     assert {renamed.get(name, name) for name in local} <= deployed
     timers = {"account-erasure-job", "reminder-job", "news-job"}
+    timers |= {name for name in deployed if name.endswith("-resend")}  # by hand: `make resend`
     assert deployed - {renamed.get(name, name) for name in local} <= timers
 
 
@@ -80,6 +85,7 @@ def test_every_endpoint_reaches_its_service() -> None:
     for route in render("gateway"):
         if route["kind"] == "HTTPRoute":
             for match in route["spec"]["rules"][0]["matches"]:
+                # feed-api has a second address, for a new version.
                 service = route["spec"]["rules"][0]["backendRefs"][0]["name"]
                 matches.append((match["path"]["type"], match["path"]["value"], service))
 
@@ -132,5 +138,165 @@ def test_who_may_call_over_grpc_is_who_does() -> None:
                 }
     # They have the address in their settings, but never call.
     idle = {"counter-worker", "reminder-job", "search-prepare", "chat-migrate"}
-    idle |= {name for names in callers.values() for name in names if name.endswith("-migrate")}
+    names = {name for found in callers.values() for name in found}
+    idle |= {name for name in names if name.endswith(("-migrate", "-resend"))}
     assert {k: v - idle for k, v in callers.items()} == allowed, json.dumps(str(callers))
+
+
+# --- scaling
+
+
+def service_file(service: str) -> Json:
+    found: Json = yaml.safe_load((DEPLOY / "services" / f"{service}.yaml").read_text())
+    return found
+
+
+def test_scaling_is_that_of_the_plan() -> None:
+    plan = (ROOT / "docs/PLAN.md").read_text()
+    table = plan.split("## Scaling rules")[1].split("Every number is")[0]
+    wanted = {}
+    for line in re.findall(r"^\| (`.*)\|$", table, re.MULTILINE):
+        names, _, target, limits = [cell.strip() for cell in line.split("|")]
+        if (dash := "\N{EN DASH}") in limits and "per publishing" not in limits:
+            least, most = map(int, limits.split(dash))
+            number = re.search(r"[\d,]+", target)
+            assert number
+            for name in re.findall(r"`([^`]+)`", names):
+                wanted[name] = (least, most, int(number[0].replace(",", "")))
+    have = {}
+    for service in SERVICES:
+        for name, one in service_file(service).get("workloads", {}).items():
+            scale = one["scale"]
+            by = scale.get("cpu") or scale.get("connections") or scale.get("requests")
+            by = 70 if by == 105 else by  # 70% of 150, which docs/MEASUREMENTS.md has
+            have[name] = (scale["least"], scale["most"], by or max(scale["lag"].values()))
+    assert have == wanted
+
+
+def test_no_more_pods_than_partitions() -> None:
+    """A thirteenth reader of twelve partitions would have nothing to do. And the group has
+    to be spelled as in the code, or it would never scale.
+    """
+    code = "".join(path.read_text() for path in ROOT.glob("services/*/src/**/*.py"))
+    for service in SERVICES:
+        for one in service_file(service).get("workloads", {}).values():
+            assert one["scale"]["most"] <= 12
+            for group in one["scale"].get("lag", {}):
+                if group == "search-indexer-search_v1":
+                    assert 'NAME = "search-indexer"' in code
+                    assert service_file(service)["env"]["COLLECTION"] == "search_v1"
+                else:
+                    assert re.search(rf'(Consumer\(\s*|\(|\[)"{group}"', code), group
+
+
+# --- environments
+
+ENVIRONMENTS = {
+    "small": ["small"],
+    "full": ["small", "full"],
+    "mumbai": ["small", "mumbai"],
+    "staging": ["small", "staging"],
+    "ci": ["ci"],
+}
+
+
+def whole(environment: str, tmp_path: Path) -> dict[str, list[Json]]:
+    """What Argo CD would make of it: application --> everything in it."""
+    names = [f"environments/{name}.yaml" for name in ENVIRONMENTS[environment]]
+    found: dict[str, list[Json]] = {}
+    for one in render("environment", DEPLOY / "qdrant.yaml", *(DEPLOY / name for name in names)):
+        name, source = one["metadata"]["name"].removeprefix("x-"), one["spec"]["source"]
+        if "path" not in source:
+            found[name] = [source["helm"]["valuesObject"]]
+            continue
+        chart = ROOT / source["path"]
+        own = tmp_path / f"{environment}-{name}.yaml"
+        values = source["helm"]["valuesObject"] | ({"project": "x"} if name == "secrets" else {})
+        own.write_text(yaml.safe_dump(values))
+        files = [chart / path for path in source["helm"].get("valueFiles", [])]
+        found[name] = render(chart.name, *files, own)
+    return found
+
+
+@pytest.fixture(scope="module")
+def environments(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict[str, list[Json]]]:
+    folder = tmp_path_factory.mktemp("environments")
+    return {name: whole(name, folder) for name in ENVIRONMENTS}
+
+
+def of_kind(parts: dict[str, list[Json]], *kinds: str) -> dict[str, Json]:
+    return {
+        one["metadata"]["name"]: one
+        for things in parts.values()
+        for one in things
+        if one.get("kind") in kinds
+    }
+
+
+def test_a_region_that_only_reads(environments: dict[str, dict[str, list[Json]]]) -> None:
+    parts = environments["mumbai"]
+    pods = of_kind(parts, "Deployment", "Rollout")
+    ours = {name for name in pods if not name.startswith(("pgbouncer", "redis"))}
+    # The load balancer sends people there for the same services.
+    edge = (ROOT / "infra/edge/main.tf").read_text()
+    nearby = re.search(r"nearby +=( \[.*\])", edge)
+    assert nearby
+    assert ours == set(json.loads(nearby[1]))
+    assert of_kind(parts, "Job", "CronJob", "Kafka", "KafkaTopic") == {}
+    for name in ours:
+        env = pods[name]["spec"]["template"]["spec"]["containers"][0]["env"]
+        by_name = {one["name"]: one.get("value") for one in env}
+        assert by_name["READ_ONLY"] == "true"
+        assert "-replica:" in str(by_name["REPLICA_DATABASE_URL"])
+    assert of_kind(parts, "HTTPRoute").keys() <= {*ours, "live-open"} | {"open"}
+
+
+def test_the_code_of_what_only_reads_can_do_so() -> None:
+    for service in SERVICES:
+        workloads = service_file(service).get("workloads", {})
+        code = (ROOT / f"services/{service}/src").glob("*/__main__.py")
+        if any(one.get("nearby") and one.get("command") == "serve" for one in workloads.values()):
+            text = next(code).read_text()
+            consumes = re.search(r"async def serve.*?(?=\nasync def|\Z)", text, re.DOTALL)
+            assert consumes
+            if "Consumer(" in consumes[0]:
+                assert "if read_only()" in consumes[0], service
+
+
+def test_no_fixed_number_of_pods_where_scaling_is_on(
+    environments: dict[str, dict[str, list[Json]]],
+) -> None:
+    """Or every release would take away the pods that were added."""
+    for parts in environments.values():
+        scaled = of_kind(parts, "ScaledObject")
+        assert scaled
+        for name in scaled:
+            assert "replicas" not in of_kind(parts, "Deployment", "Rollout")[name]["spec"]
+
+
+def test_nothing_in_full_exists_once(environments: dict[str, dict[str, list[Json]]]) -> None:
+    parts = environments["full"]
+    assert of_kind(parts, "KafkaNodePool")["brokers"]["spec"]["replicas"] == 3
+    assert parts["qdrant"][0]["replicaCount"] == 3
+    least = {
+        name: one["spec"]["minReplicaCount"] for name, one in of_kind(parts, "ScaledObject").items()
+    }
+    assert least["feed-api"] == least["chat"] == least["auth"] == 2
+
+
+def test_staging_is_free_and_apart(environments: dict[str, dict[str, list[Json]]]) -> None:
+    text = yaml.safe_dump_all(environments["staging"].values())
+    assert not re.search(r"value: (openai|newsdata|google)$", text, re.MULTILINE)
+    assert "production-" not in text
+    for one in of_kind(environments["staging"], "Deployment", "Rollout").values():
+        for setting in one["spec"]["template"]["spec"]["containers"][0].get("env", []):
+            if setting["name"] == "DATABASE_URL":
+                assert setting["value"].split("/")[-1].startswith("staging_")
+
+
+def test_every_number_of_the_dashboard_is_kept() -> None:
+    rules = yaml.safe_load((DEPLOY / "operators.yaml").read_text())["operators"]["prometheus"]
+    groups = rules["values"]["serverFiles"]["recording_rules.yml"]["groups"]
+    kept = {rule["record"] for group in groups for rule in group["rules"]}
+    used = set(re.findall(r"kept:\w+", " ".join(queries().values())))
+    assert used == kept

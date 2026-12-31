@@ -1,0 +1,75 @@
+# After every merge: build what changed once, publish it, and let staging run it.
+#
+#   main --> images --> branch `releases`: staging.yaml --> Argo CD --> staging
+#
+# Does nothing until step 13 gives the repository these two variables. They are no secrets:
+# Google only trusts this workflow, on this branch, of this repository.
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      everything: { type: boolean, description: Build every service, default: true }
+
+permissions:
+  contents: read
+
+concurrency: { group: publish }
+
+jobs:
+  changes:
+    if: vars.GOOGLE_IDENTITY_PROVIDER != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      services: ${{ steps.find.outputs.services }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - id: find
+        env:
+          # An unknown commit means everything.
+          BASE: ${{ inputs.everything && 'everything' || github.event.before }}
+        run: echo "services=$(python3 scripts/changed_services.py "$BASE")" >> "$GITHUB_OUTPUT"
+
+  image:
+    name: Image of ${{ matrix.service }}
+    needs: changes
+    if: needs.changes.outputs.services != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # the proof for Google
+    strategy:
+      matrix:
+        service: ${{ fromJson(needs.changes.outputs.services) }}
+    env:
+      IMAGE: ${{ vars.GOOGLE_IMAGES }}/${{ matrix.service }}:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - run: make image SERVICE=${{ matrix.service }}
+      - name: Publish it
+        env:
+          PROVIDER: ${{ vars.GOOGLE_IDENTITY_PROVIDER }}
+          SERVICE: ${{ matrix.service }}
+        run: python3 scripts/google_token.py | docker login -u oauth2accesstoken --password-stdin "https://${IMAGE%%/*}" && docker tag "frikkinwave/$SERVICE" "$IMAGE" && docker push "$IMAGE"
+
+  staging:
+    needs: [changes, image]
+    # Also when no image changed: then the files in deploy/ may have.
+    if: always() && needs.changes.result == 'success' && (needs.image.result == 'success' || needs.image.result == 'skipped')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # the branch `releases`
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python3 scripts/release.py staging "$GITHUB_SHA" "$SERVICES"
+        env:
+          SERVICES: ${{ needs.changes.outputs.services }}

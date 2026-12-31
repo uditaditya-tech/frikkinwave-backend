@@ -1,7 +1,9 @@
 service: profile
 database: core
+readsCopies: true
 prepare: migrate
 relay: true
+resends: true
 workloads:
   profile:
     command: serve

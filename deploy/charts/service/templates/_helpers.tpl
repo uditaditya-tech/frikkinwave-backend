@@ -21,7 +21,7 @@ frikkinwave/service: {{ .root.Values.service }}
 {{- end }}
 {{- /* A migration needs its database and nothing else. */ -}}
 {{- if ne (.direct | default "") "MIGRATION_DATABASE_URL" }}
-{{- if and $v.database $v.replicaDatabases (hasKey $v.env "TOKEN_ISSUER") }}
+{{- if and $v.database $v.replicaDatabases $v.readsCopies }}
 - name: REPLICA_DATABASE_URL
   value: postgresql://{{ $v.databasePrefix }}{{ $v.service }}:$(DB_PASSWORD)@pgbouncer-{{ $v.database }}-replica:6432/{{ $v.databasePrefix }}{{ $v.service }}
 {{- end }}

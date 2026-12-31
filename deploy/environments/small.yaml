@@ -1,0 +1,20 @@
+# Production in the US with one of everything: for the launch and for showing it.
+# scripts/cloud.py adds what is not in Git: the project, addresses and the public media.
+gateway:
+  webUrl: https://www.frikkinwave.com
+  tokenIssuer: https://api.frikkinwave.com
+  # Google's load balancer writes the browser's address and its own.
+  trustedHops: 2
+service:
+  autoscale: { enabled: true, least: 1, most: 3 }
+  settings:
+    webUrl: https://www.frikkinwave.com
+    publicUrl: https://api.frikkinwave.com
+    cookieDomain: frikkinwave.com
+    tokenIssuer: https://api.frikkinwave.com
+    models: openai
+    newsFrom: newsdata
+    contentCheck: google
+    tracesTo: http://alloy.platform.svc:4317
+data:
+  pgbouncer: { serverTls: require }

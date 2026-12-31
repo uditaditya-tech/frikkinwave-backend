@@ -1,4 +1,5 @@
-{{- range $name, $redis := .Values.redis.instances }}
+{{- $instances := .Values.redis.live | ternary .Values.redis.instances (omit .Values.redis.instances "redis-live") }}
+{{- range $name, $redis := $instances }}
 ---
 apiVersion: apps/v1
 kind: Deployment

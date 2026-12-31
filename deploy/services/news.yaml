@@ -2,6 +2,7 @@ service: news
 database: core
 prepare: migrate
 relay: true
+resends: true
 jobs:
   # direct: the job's lock lasts longer than a transaction.
   news-job: { command: run, schedule: "*/30 * * * *", direct: true }

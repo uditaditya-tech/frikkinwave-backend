@@ -1,7 +1,9 @@
 service: opportunity
 database: core
+readsCopies: true
 prepare: migrate
 relay: true
+resends: true
 workloads:
   opportunity: { command: serve, http: true, scale: { least: 1, most: 3, cpu: 60 } }
 env:

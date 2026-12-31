@@ -74,7 +74,13 @@ def up() -> None:
     if platform.machine() == "arm64":
         plugin = {"name": "argoproj-labs/gatewayAPI", "location": PLUGIN, "sha256": PLUGIN_SHA}
         own = {"argo-rollouts": {"controller": {"trafficRouterPlugins": [plugin]}}}
-    cluster.give("platform", "platform", ["operators.yaml"], {"own": own}, revision=commit)
+    cluster.give(
+        "platform",
+        "platform",
+        ["operators.yaml"],
+        {"own": own, "without": ["alloy"]},
+        revision=commit,
+    )
     cluster.wait("platform", minutes=8)
 
     cluster.namespace("production")
