@@ -56,6 +56,9 @@ def channel(address: str, *, balance: bool = True) -> grpc.aio.Channel:
             ("grpc.keepalive_timeout_ms", 5_000),
             ("grpc.initial_reconnect_backoff_ms", 100),
             ("grpc.max_reconnect_backoff_ms", 5_000),
+            # When a pod is replaced, its address is looked up again. Usually gRPC waits up to
+            # 30 seconds before that, and until then every call fails.
+            ("grpc.dns_min_time_between_resolutions_ms", 1_000),
         ],
     )
 

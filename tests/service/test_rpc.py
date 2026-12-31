@@ -1,6 +1,8 @@
 """Calls between services, against a real gRPC server that can misbehave."""
 
 import asyncio
+import socket
+import struct
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from time import perf_counter
@@ -119,3 +121,64 @@ async def test_our_own_mistake_is_not_hidden_by_the_fallback() -> None:
         with pytest.raises(grpc.aio.AioRpcError):
             await call(stub.BatchGetProfiles, REQUEST, deadline=1, on_failure=cached)
     assert profile.calls == 1
+
+
+class Names(asyncio.DatagramProtocol):
+    """A name server that knows one address, as Kubernetes does for a service with one pod."""
+
+    def __init__(self, address: str) -> None:
+        self.address = address
+
+    def connection_made(self, transport: asyncio.BaseTransport) -> None:
+        assert isinstance(transport, asyncio.DatagramTransport)
+        self._transport = transport
+
+    def datagram_received(self, data: bytes, addr: Any) -> None:
+        end = data.index(0, 12) + 5  # the name, its type and its class
+        asked = struct.unpack("!H", data[end - 4 : end - 2])[0]
+        is_new = ":" in self.address
+        found = b""
+        if asked == (28 if is_new else 1):
+            raw = socket.inet_pton(socket.AF_INET6 if is_new else socket.AF_INET, self.address)
+            found = struct.pack("!HHHIH", 0xC00C, asked, 1, 1, len(raw)) + raw
+        head = data[:2] + struct.pack("!HHHHH", 0x8180, 1, bool(found), 0, 0)
+        self._transport.sendto(head + data[12:end] + found, addr)
+
+
+async def test_a_replaced_pod_is_found_at_its_new_address() -> None:
+    """gRPC's own setting is to ask for addresses every 30 seconds at most. Until then, every
+    call fails, although the new pod is ready.
+    """
+
+    async def pod(host: str, port: int = 0) -> tuple[grpc.aio.Server, int]:
+        server = grpc.aio.server()
+        add_ProfileServiceServicer_to_server(Profile(), server)
+        port = server.add_insecure_port(f"{host}:{port}")
+        await server.start()
+        return server, port
+
+    old, port = await pod("127.0.0.1")
+    new, _ = await pod("[::1]", port)
+    names = Names("127.0.0.1")
+    dns, _ = await asyncio.get_running_loop().create_datagram_endpoint(
+        lambda: names, local_addr=("127.0.0.1", 0)
+    )
+    where = f"dns://127.0.0.1:{dns.get_extra_info('sockname')[1]}/profile.test:{port}"
+    try:
+        async with channel(where) as connection:
+            stub: ProfileServiceAsyncStub = ProfileServiceStub(connection)
+            await call(stub.BatchGetProfiles, REQUEST, deadline=5, on_failure=REFUSE)
+            names.address = "::1"
+            await old.stop(0)
+            started = perf_counter()
+            while True:
+                try:
+                    await call(stub.BatchGetProfiles, REQUEST, deadline=0.2, on_failure=REFUSE)
+                    break
+                except Unavailable:
+                    assert perf_counter() - started < 5, "still calls the old address"
+                    await asyncio.sleep(0.05)
+    finally:
+        dns.close()
+        await old.stop(0)
+        await new.stop(0)
