@@ -429,6 +429,7 @@ If the cluster is switched off, the pipeline publishes the image and skips the d
 | Pull request | Breaking gRPC and event changes | `buf breaking` |
 | Pull request | Kubernetes and Terraform files | kubeconform, `terraform validate` |
 | Pull request | Known vulnerabilities | Trivy |
+| Pull request, frontend | Whole journeys in a real browser | Playwright |
 | Nightly | Whole system starts and talks to itself | Docker Compose; temporary Kubernetes inside CI |
 | Staging | Sign up, follow, post, see it in the feed | End-to-end tests |
 | Staging | p99 and error limits | k6 |
@@ -548,7 +549,7 @@ Each step is finished in its final form before the next begins. The cloud is not
 7. **Feed.** Hybrid design with the follower limit, nearby items and country ranking.
 8. **Notification and Chat.** Alerts in the app, SSE and WebSockets.
 9. **Search and News.** Indexing, hybrid search, “posts like this”, news pipeline, and both evaluation sets.
-10. **Frontend.** The complete Next.js app with the profile switcher, in its own repository.
+10. **Frontend.** The complete Next.js app with the profile switcher, in its own repository, and `make demo` to fill a local system (decision 0035).
 11. **Data and traffic tools.** Fake user generator, k6 scenarios, failure scripts.
 12. **Infrastructure code.** Terraform for both regions, Helm, Argo CD, scaling rules, dashboards, `make cloud-up` and `make cloud-down`. Tested as far as possible in CI.
 13. **Open the Google Cloud account.** Automatic shutdown and budget alerts first, then the parts that are always kept.

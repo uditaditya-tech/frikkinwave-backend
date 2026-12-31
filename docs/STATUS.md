@@ -113,6 +113,7 @@ All 2026-12-30:
 - **No stored OpenAI key in the cloud,** if it works with clusters that are created again each time. See decision 0030.
 - **GitHub looks for secrets** in the repository and refuses a push that contains one.
 - **The frontend has its own public repository,** `frikkinwave-frontend`, and runs on Vercel. The launch needs our own domain. See decision 0034.
+- **The website looks like a gig poster,** uses six packages next to Next.js, and gets demo content from `make demo`. See decision 0035.
 - **`news_sources` holds a domain instead of a feed address,** because publishers are added when their first article arrives.
 - **A position in Kafka that could not be saved is saved later.** Before, a queue could look unread forever.
 - **Build order unchanged.**
@@ -121,4 +122,4 @@ All 2026-12-30:
 - Dead letters can be read but not sent again. No tool does that yet.
 
 ## Waiting for a decision
-- Step 10: the look, the extra packages and the demo content.
+- Step 10: the build plan.
