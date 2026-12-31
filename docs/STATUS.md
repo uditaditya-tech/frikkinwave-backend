@@ -1,8 +1,8 @@
 # Status
 
-**Current step:** 10, the frontend. Parts 1 and 2 of 4 are merged: the groundwork here, and the website's foundation in `frikkinwave-frontend`
+**Current step:** 10, the frontend. Parts 1 to 3 of 4 are merged: the groundwork here, and the website's foundation and public pages in `frikkinwave-frontend`
 
-**Next action:** Udit reviews part 3, the public pages: pull request 2 in `frikkinwave-frontend`. Then part 4.
+**Next action:** part 4, once Udit says so.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
@@ -56,7 +56,7 @@
 ## Step 10 checklist
 - [x] Part 1, here: one address for all APIs, names for up to 100 IDs, `make demo`
 - [x] Part 2, `frikkinwave-frontend`: the look, sign-in, profile switcher, own profiles, automatic checks
-- [ ] Part 3: feed, profile and band pages, posts, concerts, auditions, search, news. Built, waiting for review
+- [x] Part 3: feed, profile and band pages, posts, concerts, auditions, search, news
 - [ ] Part 4: live alerts, chat, invites, applications, jam invites, blocking, moderation, deleting the account
 - [ ] Vercel connected, by Udit
 
