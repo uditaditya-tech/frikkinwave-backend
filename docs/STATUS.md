@@ -1,8 +1,8 @@
 # Status
 
-**Current step:** 10, the frontend. Part 1 of 4, the groundwork in this repository, is built
+**Current step:** 10, the frontend. Part 1 of 4 is merged. Part 2, the website's foundation, is built in `frikkinwave-frontend` and waits for review
 
-**Next action:** review part 1, then approve part 2, the website's foundation. One real Google sign-in is still untested.
+**Next action:** review pull request 1 of `frikkinwave-frontend`, create the Google sign-in client, and sign in once for real. Then part 3.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
@@ -130,4 +130,4 @@ All 2026-12-30:
 - Dead letters can be read but not sent again. No tool does that yet.
 
 ## Waiting for a decision
-- Step 10: whether to go on with part 2.
+- Step 10: whether to merge part 2 and go on with part 3.
