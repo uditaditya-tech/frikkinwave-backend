@@ -98,9 +98,9 @@ async def in_every_way(
 ) -> dict[str, list[UUID]]:
     now, nowhere = datetime.now(UTC), Place()
     free, filtered = (filters(Asked(), one, now) for one in (Understood(), understood))
-    by_words = question(words(split(query, searching=True)), WORDS, free)
+    by_words = question(words(split(query, searching=True)), WORDS, free[0])
     (only_words,) = await index.query(by_words)
-    (only_meaning,) = await index.query(question(vector, MEANING, free, least))
+    (only_meaning,) = await index.query(question(vector, MEANING, free[0], least))
     return {
         "words": rank([only_words], nowhere, now),
         "meaning": rank([only_meaning], nowhere, now),

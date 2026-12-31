@@ -1,8 +1,8 @@
 # Status
 
-**Current step:** 9, built and measured with the real model. One choice about Search is open
+**Current step:** 9 is done. Step 10, the frontend, is proposed but not approved
 
-**Next action:** decide how strict the filters found in a search text are (see "Waiting for a decision"). One real Google sign-in is still untested.
+**Next action:** agree on step 10. One real Google sign-in is still untested.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
@@ -12,6 +12,7 @@
 - 2026-12-30: **step 6, Concert and Opportunity.** Pull requests #9 and #10.
 - 2026-12-30: **step 7, Feed.** Pull requests #11 and #12.
 - 2026-12-30: **step 8, Notification and Chat.** Pull requests #13 and #14. Alerts are shown only in the app.
+- 2026-12-31: **step 9, Search and News.** Pull requests #16, #17 and #18, and one for looser filters. Both measured once with the real model.
 
 ## Step 4 checklist
 - [x] Migrations, images, and building only changed services
@@ -50,7 +51,7 @@
 - [x] Udit checks the labels of the 50 searches in `tools/quality/searches.yaml`
 - [x] 193 real articles, fetched and labelled
 - [x] One real quality run each, for $0.073 together. `ALIKE` (News) is now 0.76, `LEAST_ALIKE` (Search) stays 0.25. See `MEASUREMENTS.md`.
-- [ ] Search finds less with the filters from the text than without them
+- [x] Filters found in a text only lift results. That finds 97% instead of 82%. See decision 0033.
 
 ## Decisions made since the plan
 All 2026-12-30:
@@ -108,6 +109,9 @@ All 2026-12-30:
 - **Search in the language of the text:** we split words ourselves, because Qdrant's splitting misses some Japanese.
 - **News comes from NewsData.io,** not from RSS feeds. The free plan is 12 hours late. See decision 0032.
 - **The limits of NewsData.io are respected:** one request at a time, waiting when told to, and longer waits after each failure. Before, 20 requests at once were half refused. See decision 0032.
+- **No news in Hindi.** English, and Japanese for Japan. See decision 0032.
+- **No stored OpenAI key in the cloud,** if it works with clusters that are created again each time. See decision 0030.
+- **GitHub looks for secrets** in the repository and refuses a push that contains one.
 - **`news_sources` holds a domain instead of a feed address,** because publishers are added when their first article arrives.
 - **A position in Kafka that could not be saved is saved later.** Before, a queue could look unread forever.
 - **Build order unchanged.**
@@ -116,5 +120,4 @@ All 2026-12-30:
 - Dead letters can be read but not sent again. No tool does that yet.
 
 ## Waiting for a decision
-- **Search:** should instruments, genres and kinds found in the text only lift results, instead of being required? Measured in `MEASUREMENTS.md`. It would change decisions 0013 and 0031.
-- **News in Hindi:** none arrives, because English articles fill the 10 places the two languages share. Asking for each language in turn, every other half hour, would stay within the free plan.
+- Step 10: how pages are delivered, the extra packages, the demo content and the look.

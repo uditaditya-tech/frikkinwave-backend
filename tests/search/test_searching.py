@@ -31,10 +31,11 @@ async def test_words_become_filters(world: World) -> None:
     reader = world.person()
     right = await world.joins(name="Asha", plays=["Drums"], genres=["Metal"], city="Noida")
     await world.joins(name="Ravi", plays=["Drums"], genres=["Metal"], city="Tokyo", country="JP")
-    await world.joins(name="Metal drummer Noida", plays=["Piano"], genres=["Jazz"])
+    other = await world.joins(name="Metal drummer Noida", plays=["Piano"], genres=["Jazz"])
     await world.learn()
     answer = await reader.search("metal drummer in Noida")
-    assert [item["id"] for item in answer["items"]] == [right.id]
+    # The place must fit. The rest only decides who comes first.
+    assert [item["id"] for item in answer["items"]] == [right.id, other.id]
     assert answer["mode"] == "hybrid"
     understood = answer["understood"]
     assert [one["name"] for one in understood["instruments"]] == ["Drums"]
@@ -48,11 +49,52 @@ async def test_filters_of_the_browser_win(world: World) -> None:
     there = await world.joins(name="Ravi", plays=["Drums"], city="Tokyo", country="JP")
     pianist = await world.joins(name="Drummer Boy", plays=["Piano"], city="Noida")
     assert await reader.find("drummer in Noida", city="TOKYO") == [there.id]
-    assert set(await reader.find("drummer", country="IN")) == {here.id}
+    assert await reader.find("drummer", country="IN") == [here.id, pianist.id]
     piano = INSTRUMENTS["piano"].id
     assert await reader.find("drummer", instrument_id=[piano]) == [pianist.id]
     assert await reader.find("drummer", genre_id=[GENRES["jazz"].id]) == []
     assert await reader.find("drummer", kind=["band"]) == []
+
+
+async def test_a_wrong_guess_hides_nothing(world: World) -> None:
+    """Bands list no instruments, but a model may ask for one."""
+    reader, now = Place(), datetime.now(UTC)
+    band = await world.joins("band", name="Second Line", bio="Brass for weddings")
+    trumpeter = await world.joins(name="Ines", bio="Weddings", plays=["Trumpet"])
+    understood = Understood(kinds=["band"], instruments=[INSTRUMENTS["trumpet"]])
+    wanted = searching.filters(searching.Asked(), understood, now)
+    found = await searching.find(world.index, "brass weddings", wanted, None, reader, now)
+    assert found == [uuid.UUID(band.id), uuid.UUID(trumpeter.id)]
+
+
+def test_what_the_text_asks_for_is_only_required_if_somebody_set_it() -> None:
+    now, drums = datetime.now(UTC), INSTRUMENTS["drums"]
+    guessed = Understood(kinds=["musician"], instruments=[drums], genres=[GENRES["metal"]])
+    assert len(searching.filters(searching.Asked(), guessed, now)) == 2
+    everything = searching.Asked(["band"], [uuid.UUID(drums.id)], [uuid.UUID(drums.id)])
+    assert len(searching.filters(everything, guessed, now)) == 1
+    assert len(searching.filters(searching.Asked(), Understood(cities=["Noida"]), now)) == 1
+
+
+async def test_what_fits_is_looked_for_in_both_ways() -> None:
+    """Otherwise a hundred others could be found before it."""
+
+    class Listening:
+        asked: tuple[models.QueryRequest, ...] = ()
+
+        async def query(self, *requests: models.QueryRequest) -> list[list[models.ScoredPoint]]:
+            self.asked = requests
+            return []
+
+    index, now = Listening(), datetime.now(UTC)
+    wanted = searching.filters(searching.Asked(), Understood(kinds=["band"]), now)
+    await searching.find(index, "x", wanted, [0.1], Place(), now)  # type: ignore[arg-type]
+    assert {(one.using, wanted.index(one.filter)) for one in index.asked if one.filter} == {
+        ("keywords", 0),
+        ("keywords", 1),
+        ("dense", 0),
+        ("dense", 1),
+    }
 
 
 async def test_a_post_without_instruments_is_still_found(world: World) -> None:
@@ -284,6 +326,12 @@ def order(*lists: list[models.ScoredPoint], reader: Place | None = None) -> list
 
 def test_found_by_both_beats_first_by_one() -> None:
     assert order([point(1), point(2)], [point(3), point(2)])[0] == 2
+
+
+def test_found_only_by_its_name_is_among_the_first() -> None:
+    """New things have no meaning yet, and there may be a hundred that sound alike."""
+    alike = [point(number + 10) for number in range(100)]
+    assert 1 in order([point(1)], alike)[:2]
 
 
 def test_nearer_ones_rise_a_little() -> None:

@@ -124,7 +124,7 @@ The same warning as above applies: this was one Mac, with everything on it.
 
 Each cell: how many of the good results are among the first 10, and how early the first one comes (1 = always first).
 
-| Searches | | Words | Meaning | Both | Both, with filters |
+| Searches | | Words | Meaning | Both | Both, with strict filters |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | All | 50 | 66%, 0.59 | 99%, 0.96 | 95%, 0.76 | **82%, 0.78** |
 | An instrument, genre or city | 12 | 100%, 0.78 | 100%, 1.00 | 100%, 0.96 | 96%, 1.00 |
@@ -133,12 +133,37 @@ Each cell: how many of the good results are among the first 10, and how early th
 | In another language | 8 | 62%, 0.62 | 100%, 0.94 | 100%, 0.70 | 75%, 0.75 |
 | One kind of thing | 4 | 62%, 0.46 | 100%, 1.00 | 100%, 0.88 | 100%, 1.00 |
 
-- **"Both, with filters" is what people get today, and it is not the best.** The model often guesses a filter that is too narrow, and what does not fit it disappears. "Brass band for a wedding" asks for a trumpet, but bands list no instruments. Three of the 50 searches found nothing at all.
+- **Strict filters were what we had built, and they were not the best.** The model often guesses a filter that is too narrow, and what does not fit it disappears. "Brass band for a wedding" asks for a trumpet, but bands list no instruments. Three of the 50 searches found nothing at all.
 - **Words count too much.** One common word in the wrong text is worth as much as the best match by meaning.
-- **A trial with the same answers:** only the place is required, the other filters lift a result by a quarter, and words count a quarter. That gives 98%, 0.85, and no search is empty. Not built yet.
-- **`LEAST_ALIKE` stays 0.25.** With today's filters no other value from 0.15 to 0.45 was better.
+- **A trial with the same answers:** only the place is required, the other filters lift a result by a quarter, and words count a quarter. That gives 98%, 0.85, and no search is empty. The next section shows what was built.
+- **`LEAST_ALIKE` stays 0.25.** With strict filters no other value from 0.15 to 0.45 was better.
 
 **Do not trust the 99% for meaning alone.** With 71 things, 10 results are a seventh of everything. Among a million, many more would be nearly alike. The trial was also chosen on the same 50 searches it was measured with.
+
+### With filters that only lift
+What was built (decision 0033), measured with the same saved answers, so for free:
+
+| Searches | | Strict filters | Filters that lift |
+| --- | ---: | ---: | ---: |
+| All | 50 | 82%, 0.78 | **97%, 0.79** |
+| An instrument, genre or city | 12 | 96%, 1.00 | 100%, 1.00 |
+| Exact names | 8 | 100%, 1.00 | 100%, 1.00 |
+| Said in other words | 18 | 63%, 0.50 | 93%, 0.52 |
+| In another language | 8 | 75%, 0.75 | 100%, 0.79 |
+| One kind of thing | 4 | 100%, 1.00 | 100%, 1.00 |
+
+- **No search is empty any more.** Before, three were.
+- **The best `LEAST_ALIKE` is still 0.25.** At 0.3 it finds 96%, a little earlier (0.83).
+- **It costs hardly any speed,** although Qdrant answers up to four questions instead of two. `make load-search`, now with a filter in half of the searches:
+
+| Wanted per second | Done | Errors | Known searches: p50, p95, p99 | New searches: p50, p95, p99 |
+| ---: | ---: | ---: | ---: | ---: |
+| 100 | 100 | 0 | 13, 622, 657 ms | 614, 627, 662 ms |
+| 125 | 125 | 0 | 12, 18, 28 ms | 615, 620, 636 ms |
+| 150 | 150 | 0 | 13, 25, 73 ms | 616, 628, 669 ms |
+| 200 | 177 | 0 | 1,466, 2,502, 2,630 ms | 2,108, 3,111, 3,257 ms |
+
+One `search-api` still answers about 150 a second. In the first row, some "known" searches were made for the first time, so they waited for the model.
 
 ## 2026-12-31: how good News is
 `make quality-news MODEL=openai`: 193 real articles from five days, labelled by Claude and checked by Udit. 71 are about music. It cost $0.0582.

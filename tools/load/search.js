@@ -8,8 +8,8 @@ const RATES = __ENV.RATES.split(',').map(Number);
 const SECONDS = Number(__ENV.SECONDS);
 const people = new SharedArray('people', () => JSON.parse(open(__ENV.PEOPLE)));
 const words = 'loud quiet slow fast old new broken red summer winter street basement wedding tour'.split(' ');
-// No instruments: a search for one shows only musicians, and there are only posts here.
-const things = 'jazz metal band studio concert vinyl pedal rehearsal'.split(' ');
+// Half are an instrument or a genre. Then Qdrant also looks among what fits.
+const things = 'jazz metal drummer guitar studio concert vinyl rehearsal'.split(' ');
 
 const scenarios = {};
 const thresholds = {};

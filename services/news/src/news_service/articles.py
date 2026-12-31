@@ -23,7 +23,7 @@ SEARCHES: list[dict[str, str]] = [
     {
         "q": "music OR singer OR concert OR album OR band",
         "country": "india",
-        "language": "english,hindi",
+        "language": "english",
     },
     {
         "q": "音楽 OR ライブ OR アルバム OR バンド OR 歌手",

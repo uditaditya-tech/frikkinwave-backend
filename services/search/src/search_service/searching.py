@@ -1,10 +1,12 @@
-"""Finds and ranks (decision 0013).
+"""Finds and ranks (decisions 0013 and 0033).
 
     by words    --\\
                    >-- merged by position --> nearer and more active ones rise --> best 100
     by meaning  --/
 
-Both use the same filters. The scores of the two cannot be compared, their positions can.
+The scores of the two cannot be compared, their positions can. If the text names a kind, an
+instrument or a genre, both also look only among what fits. That is in more lists, so it
+rises, and nothing else disappears.
 """
 
 from collections.abc import Iterable, Sequence
@@ -45,7 +47,10 @@ class Asked:
     country: str | None = None
 
 
-def filters(asked: Asked, understood: Understood, now: datetime) -> models.Filter:
+def filters(asked: Asked, understood: Understood, now: datetime) -> list[models.Filter]:
+    """The first is for everything that is shown. The second, if there is one, is also for
+    what the text seems to ask for. A model can get that wrong, or a profile can lack it.
+    """
     must: list[models.Condition] = [
         match("hidden", False),
         models.Filter(
@@ -55,29 +60,35 @@ def filters(asked: Asked, understood: Understood, now: datetime) -> models.Filte
             ]
         ),
     ]
-    if kinds := asked.kinds or understood.kinds:
-        must.append(any_of("kind", kinds))
+    better: list[models.Condition] = []
+    if asked.kinds:
+        must.append(any_of("kind", asked.kinds))
+    elif understood.kinds:
+        better.append(any_of("kind", understood.kinds))
     if asked.instruments:
         must.append(any_of("instrument_ids", asked.instruments))
     elif understood.instruments:
         fitting = any_of("instrument_ids", [one.id for one in understood.instruments])
-        must.append(models.Filter(should=[fitting, any_of("kind", WITHOUT_INSTRUMENTS)]))
+        better.append(models.Filter(should=[fitting, any_of("kind", WITHOUT_INSTRUMENTS)]))
     if asked.genres:
         must.append(any_of("genre_ids", asked.genres))
     elif understood.genres:
         fitting = any_of("genre_ids", [one.id for one in understood.genres])
-        must.append(models.Filter(should=[fitting, any_of("kind", WITHOUT_GENRES)]))
+        better.append(models.Filter(should=[fitting, any_of("kind", WITHOUT_GENRES)]))
     if cities := [asked.city] if asked.city else understood.cities:
         must.append(any_of("city_key", [city_key(city) for city in cities]))
     if country := asked.country or (None if asked.city else understood.country):
         must.append(match("country", country))
-    return models.Filter(must=must)
+    wanted = [models.Filter(must=must)]
+    if better:
+        wanted.append(models.Filter(must=[*must, *better]))
+    return wanted
 
 
 async def find(
     index: Index,
     query: str,
-    wanted: models.Filter,
+    wanted: Sequence[models.Filter],
     vector: list[float] | None,
     reader: Place,
     now: datetime,
@@ -85,16 +96,17 @@ async def find(
 ) -> list[UUID]:
     # "drummer" also looks for "Drums", as it is called on a profile.
     named = [one.name for items in names_in(query) for one in items]
-    questions = [question(words(split(" ".join([query, *named]), searching=True)), WORDS, wanted)]
+    text = words(split(" ".join([query, *named]), searching=True))
+    questions = [question(text, WORDS, one) for one in wanted]
     if vector:
-        questions.append(question(vector, MEANING, wanted, least))
+        questions += [question(vector, MEANING, one, least) for one in wanted]
     return rank(await index.query(*questions), reader, now)
 
 
 async def similar(
     index: Index, post: UUID, now: datetime, limit: int, least: float = LEAST_ALIKE
 ) -> list[UUID]:
-    wanted = filters(Asked(kinds=["post"]), Understood(), now)
+    (wanted,) = filters(Asked(kinds=["post"]), Understood(), now)
     (found,) = await index.query(
         models.QueryRequest(
             query=str(post), using=MEANING, filter=wanted, limit=limit, score_threshold=least

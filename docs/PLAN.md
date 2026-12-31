@@ -237,6 +237,7 @@ Each cluster has `production` and `platform` namespaces. The US cluster also has
 | Images | Google Artifact Registry | One image per service, tagged by commit |
 | Secrets | Secret Manager, External Secrets | No secrets in Git |
 | CI access to cloud | Workload Identity Federation | No stored cloud keys |
+| Cloud access to OpenAI | Workload Identity Federation, else a key in Secret Manager | No stored key (decision 0030) |
 
 ### Observability and testing
 
@@ -364,7 +365,7 @@ The hybrid feed is built once, with a follower limit that decides how each autho
 This is hybrid search, not RAG: it returns ranked profiles and posts, not a written answer.
 
 1. **Understand:** an LLM turns “metal drummer in Noida” into instrument, genre and city. Results are cached, with plain keyword search as the fallback.
-2. **Retrieve:** Qdrant runs meaning and keyword search with hard filters for type, instrument, genre and place.
+2. **Retrieve:** Qdrant runs meaning and keyword search with hard filters for the place and for whatever people set themselves. Type, instrument and genre found in the text only move results up (decision 0033).
 3. **Rank:** the two lists are merged with reciprocal rank fusion, then adjusted for distance and activity.
 4. **Blend:** people, bands, posts and venues share one results page.
 
@@ -372,7 +373,7 @@ The same embeddings power “posts like this”. Quality is measured with about 
 
 ### Music news
 
-1. Every 30 minutes, fetch from NewsData.io (decision 0032).
+1. Every 30 minutes, fetch from NewsData.io (decision 0032), in English, and in Japanese for Japan. No Hindi news.
 2. Group articles about the same story using embeddings.
 3. Classify and extract artist, country and date with an LLM, checked against a fixed schema.
 4. Match to users by genre and country, and publish one story with links to its sources.

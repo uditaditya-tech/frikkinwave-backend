@@ -18,9 +18,10 @@ paths:
       summary: Search everything
       description: >
         Words such as an instrument, a genre or a city become filters. Filters
-        sent by the browser win over those found in the text. Posts, concerts,
-        auditions and jams have no instruments or genres, so for them only the
-        words count. Results come from the best 100 matches, so paging ends there.
+        sent by the browser win over those found in the text, and every result
+        fits them. Of those found in the text, only the place must fit. A kind,
+        an instrument or a genre only moves what fits up. Results come from the
+        best 100 matches, so paging ends there.
       parameters:
         - $ref: 'common.yaml#/components/parameters/ActingProfile'
         - name: q

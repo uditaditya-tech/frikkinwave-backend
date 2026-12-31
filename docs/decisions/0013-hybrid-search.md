@@ -1,6 +1,6 @@
 # 0013. Search combines filters, meaning and keywords
 
-Date: 2026-12-30. Status: accepted.
+Date: 2026-12-30. Status: accepted. Decision 0033 changes how strict the filters are.
 
 ```text
 "metal drummer in Noida"

@@ -14,7 +14,7 @@ event --> words are searchable at once --> its meaning follows, many texts toget
 
 **If Profile is down, search answers 503.** It could otherwise show somebody who blocked the reader.
 
-**Filters:** those set in the browser are strict. Those found in the text are too, but instruments and genres are not required of posts, concerts, auditions and jams, which have none. The model names a city in several spellings, such as Tokyo and 東京.
+**Filters:** those set in the browser are strict. Of those found in the text, only the place is. The others lift what fits (decision 0033). Posts, concerts, auditions and jams have no instruments and genres, so they count as fitting. The model names a city in several spellings, such as Tokyo and 東京.
 
 **Japanese** has no spaces between words. Qdrant's own splitting guesses the language and got single words such as 東京 wrong, because Chinese writes them the same way. So we split: every two neighbouring characters count as a word.
 
