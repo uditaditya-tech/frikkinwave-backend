@@ -1,8 +1,8 @@
 # Status
 
-**Current step:** 10, the frontend. Parts 1 to 3 of 4 are merged. Part 4 is ready for review: pull request #3 in `frikkinwave-frontend`
+**Current step:** 10, the frontend, is done. Step 11, data and traffic tools, has not started.
 
-**Next action:** Udit reviews part 4. After the merge, step 10 is done and step 11 can be proposed.
+**Next action:** propose step 11, once Udit says so.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
@@ -13,6 +13,7 @@
 - 2026-12-30: **step 7, Feed.** Pull requests #11 and #12.
 - 2026-12-30: **step 8, Notification and Chat.** Pull requests #13 and #14. Alerts are shown only in the app.
 - 2026-12-31: **step 9, Search and News.** Pull requests #16, #17 and #18, and one for looser filters. Both measured once with the real model.
+- 2026-12-31: **step 10, Frontend.** Pull requests #21 here, and #1, #2 and #3 in `frikkinwave-frontend`. Not on Vercel yet: sign-in there needs an own domain.
 
 ## Step 4 checklist
 - [x] Migrations, images, and building only changed services
@@ -57,7 +58,7 @@
 - [x] Part 1, here: one address for all APIs, names for up to 100 IDs, `make demo`
 - [x] Part 2, `frikkinwave-frontend`: the look, sign-in, profile switcher, own profiles, automatic checks
 - [x] Part 3: feed, profile and band pages, posts, concerts, auditions, search, news
-- [ ] Part 4: live alerts, chat, invites, applications, jam invites, blocking, moderation, deleting the account. Built and tested, not merged
+- [x] Part 4: live alerts, chat, invites, applications, jam invites, blocking, moderation, deleting the account
 - [ ] Vercel connected, by Udit
 
 ## Decisions made since the plan
