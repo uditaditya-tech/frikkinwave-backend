@@ -2,7 +2,7 @@
 
 **Current step:** 10, the frontend. Part 1 of 4 is merged. Part 2, the website's foundation, is built in `frikkinwave-frontend` and waits for review
 
-**Next action:** review pull request 1 of `frikkinwave-frontend`, create the Google sign-in client, and sign in once for real. Then part 3.
+**Next action:** review and merge pull request 1 of `frikkinwave-frontend`, then part 3.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
@@ -17,7 +17,7 @@
 ## Step 4 checklist
 - [x] Migrations, images, and building only changed services
 - [x] Auth: sign-in, sessions, deletion, erasure job, bans, fake users
-- [ ] One real Google sign-in
+- [x] One real Google sign-in, on 2026-12-31 through the website
 - [x] Profile: all four types, bands, requests, blocks, gRPC answers, and reactions to Auth, Social and Opportunity
 - [x] First k6 numbers: about 1,000 requests per second from one container. See `MEASUREMENTS.md`.
 
