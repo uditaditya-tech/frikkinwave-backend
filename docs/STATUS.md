@@ -1,6 +1,6 @@
 # Status
 
-**Current step:** 10, the frontend. All four parts are merged. Only connecting Vercel is left, which Udit does. Step 11, data and traffic tools, has not started.
+**Current step:** 10, the frontend, is done. The website is live at https://www.frikkinwave.com, without its API until step 14. Step 11, data and traffic tools, has not started.
 
 **Next action:** propose step 11, once Udit says so.
 
@@ -13,7 +13,7 @@
 - 2026-12-30: **step 7, Feed.** Pull requests #11 and #12.
 - 2026-12-30: **step 8, Notification and Chat.** Pull requests #13 and #14. Alerts are shown only in the app.
 - 2026-12-31: **step 9, Search and News.** Pull requests #16, #17 and #18, and one for looser filters. Both measured once with the real model.
-- 2026-12-31: **step 10, Frontend**, except Vercel. Pull requests #21 here, and #1, #2 and #3 in `frikkinwave-frontend`. Sign-in on Vercel needs an own domain.
+- 2026-12-31: **step 10, Frontend.** Pull requests #21 here, and #1, #2 and #3 in `frikkinwave-frontend`. Live on Vercel.
 
 ## Step 4 checklist
 - [x] Migrations, images, and building only changed services
@@ -59,7 +59,7 @@
 - [x] Part 2, `frikkinwave-frontend`: the look, sign-in, profile switcher, own profiles, automatic checks
 - [x] Part 3: feed, profile and band pages, posts, concerts, auditions, search, news
 - [x] Part 4: live alerts, chat, invites, applications, jam invites, blocking, moderation, deleting the account
-- [ ] Vercel connected, by Udit
+- [x] Vercel connected, by Udit
 
 ## Decisions made since the plan
 All 2026-12-30:
@@ -125,10 +125,12 @@ All 2026-12-30:
 - **One local address for all APIs,** `http://localhost:18000`, and names for up to 100 IDs at once. See decision 0036.
 - **`news_sources` holds a domain instead of a feed address,** because publishers are added when their first article arrives.
 - **A position in Kafka that could not be saved is saved later.** Before, a queue could look unread forever.
+- **The website's address is `https://www.frikkinwave.com`,** and `frikkinwave.com` redirects there. The Vercel project is `frikkinwave-web`. It publishes each change to the frontend's `main`. Its only setting is `NEXT_PUBLIC_API_URL`, `https://api.frikkinwave.com`. That name does not exist before step 14.
+- **DNS is at GoDaddy for now.** The plan has Cloudflare, so moving it belongs to the launch.
 - **Build order unchanged.**
 
 ## Known gaps
 - Dead letters can be read but not sent again. No tool does that yet.
 
 ## Waiting for a decision
-- Step 10: whether to go on with part 4, and when to connect Vercel.
+- When to propose step 11.
