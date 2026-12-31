@@ -1,17 +1,14 @@
 -- News service tables. Also uses outbox_events from _shared.sql. News has no
 -- public API: stories are seen through Feed and Search.
 
--- Only approved sources, added by a migration after a person has checked each.
+-- Publishers. Each is added when its first article arrives (decision 0032).
 CREATE TABLE news_sources (
-    id              uuid        PRIMARY KEY,
-    name            text        NOT NULL UNIQUE,
-    feed_url        text        NOT NULL UNIQUE CHECK (feed_url ~ '^https://'),
-    is_enabled      boolean     NOT NULL DEFAULT true,
-    -- Sent back to the source, so an unchanged feed is not downloaded again.
-    etag            text,
-    last_modified   text,
-    last_fetched_at timestamptz,
-    last_error      text
+    id         uuid        PRIMARY KEY,
+    domain     text        NOT NULL UNIQUE CHECK (domain ~ '^[a-z0-9.-]+$'),
+    name       text        NOT NULL CHECK (char_length(name) BETWEEN 1 AND 100),
+    -- Turned off by hand. Its articles are then ignored.
+    is_enabled boolean     NOT NULL DEFAULT true,
+    created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE news_stories (
@@ -32,7 +29,8 @@ CREATE TABLE news_stories (
 
 CREATE INDEX recent_stories ON news_stories (published_at DESC) WHERE status = 'published';
 
--- The article's text is never stored. Its summary is read, used and dropped.
+-- The article's text is never stored. Its summary is read, used and dropped. A
+-- later attempt has only the title, unless the article is delivered again.
 CREATE TABLE news_articles (
     id           uuid        PRIMARY KEY,
     source_id    uuid        NOT NULL REFERENCES news_sources (id),
@@ -47,7 +45,7 @@ CREATE TABLE news_articles (
     attempts     smallint    NOT NULL DEFAULT 0,
     story_id     uuid        REFERENCES news_stories (id),
     -- For grouping. Compared in memory with the last 3 days, a few hundred
-    -- articles, which needs no vector database.
+    -- articles, which needs no vector database. Emptied after that.
     embedding    real[],
     CONSTRAINT done_means_in_a_story CHECK ((status = 'done') = (story_id IS NOT NULL))
 );
@@ -66,6 +64,7 @@ CREATE TABLE news_story_genres (
 -- news-job takes this lock first and leaves if another run holds it, so two runs
 -- never make two stories out of one:
 --   SELECT pg_try_advisory_lock(hashtext('news-job'));
+-- It works on the connection that holds the lock, so losing one ends the other.
 -- The job connects to Postgres directly for this. PgBouncer hands the connection
 -- to someone else after each transaction, and the lock would go with it.
 --

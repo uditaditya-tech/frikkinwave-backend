@@ -136,6 +136,21 @@ x-notification: &notification
     TOKEN_AUDIENCE: frikkinwave
     AUTH_KEYS_URL: http://auth:8000/.well-known/jwks.json
 
+x-news: &news
+  image: frikkinwave/news
+  build: { context: ., args: { SERVICE: news } }
+  environment: &news-settings
+    # Direct, not through PgBouncer: the job's lock lasts longer than a transaction.
+    DATABASE_URL: postgresql://news:${NEWS_DB_PASSWORD:?run make up}@postgres-core:5432/news
+    KAFKA_BOOTSTRAP: kafka:9092
+    CACHE_URL: redis://redis-cache:6379/0
+    # pretend makes up a few articles. newsdata needs the key.
+    NEWS_FROM: ${NEWS_FROM:-pretend}
+    NEWSDATA_KEY: ${NEWSDATA_API_KEY:-}
+    MODELS: ${MODELS:-pretend}
+    OPENAI_KEY: ${OPENAI_API_KEY:-}
+    MODEL_DOLLARS_A_DAY: ${MODEL_DOLLARS_A_DAY:-0.25}
+
 x-search: &search
   image: frikkinwave/search
   build: { context: ., args: { SERVICE: search } }
@@ -544,6 +559,35 @@ services:
       notification-migrate: { condition: service_completed_successfully }
       pgbouncer-activity: { condition: service_healthy }
       redis-live: { condition: service_healthy }
+
+  news-migrate:
+    <<: [*news, *service]
+    command: ["migrate"]
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://news:${NEWS_DB_PASSWORD:?run make up}@postgres-core:5432/news
+    healthcheck: { disable: true }
+    depends_on:
+      postgres-core: { condition: service_healthy }
+
+  # No timer here, and `make up` does not start it: make news
+  news:
+    <<: [*news, *service]
+    command: ["run"]
+    profiles: ["by hand"]
+    healthcheck: { disable: true }
+
+  outbox-relay-news:
+    <<: *service
+    image: frikkinwave/outbox-relay
+    build: { context: ., args: { SERVICE: outbox-relay } }
+    environment:
+      SERVICE_NAME: news
+      DATABASE_URL: postgresql://news:${NEWS_DB_PASSWORD:?run make up}@pgbouncer-core:6432/news
+      KAFKA_BOOTSTRAP: kafka:9092
+    depends_on:
+      news-migrate: { condition: service_completed_successfully }
+      pgbouncer-core: { condition: service_healthy }
+      kafka: { condition: service_healthy }
 
   search-prepare:
     <<: [*search, *service]

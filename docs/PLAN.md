@@ -256,7 +256,7 @@ Prometheus stays inside the cluster so that autoscaling and rollbacks do not dep
 | --- | --- |
 | Sign-in | Google (OpenID Connect) |
 | Embeddings and LLM | OpenAI, behind a common interface (decision 0030); embeddings handle several languages, including Japanese |
-| News | Approved RSS feeds, then NewsData.io if coverage is thin |
+| News | NewsData.io, free plan (decision 0032) |
 
 ## Data model and events
 
@@ -372,7 +372,7 @@ The same embeddings power “posts like this”. Quality is measured with about 
 
 ### Music news
 
-1. Every 30 minutes, fetch from approved sources.
+1. Every 30 minutes, fetch from NewsData.io (decision 0032).
 2. Group articles about the same story using embeddings.
 3. Classify and extract artist, country and date with an LLM, checked against a fixed schema.
 4. Match to users by genre and country, and publish one story with links to its sources.

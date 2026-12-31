@@ -1,0 +1,17 @@
+[project]
+name = "news-service"
+version = "0.0.0"
+description = "Collects music news, groups what is about the same story, and publishes each story once"
+requires-python = ">=3.13,<3.14"
+dependencies = ["frikkinwave-contracts", "frikkinwave-service[cache,models]", "httpx", "protobuf", "psycopg"]
+
+[tool.uv.sources]
+frikkinwave-contracts = { workspace = true }
+frikkinwave-service = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/news_service"]

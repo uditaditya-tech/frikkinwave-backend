@@ -8,7 +8,7 @@ BASE  ?= refs/heads/main
 DOCKER_RUN := docker run --rm -v "$(CURDIR)":/repo:ro -w /repo
 
 .DEFAULT_GOAL := help
-.PHONY: help generate images image up down reset check lint contracts scan test test-stack load load-likes load-feed load-open load-search quality-search resend format
+.PHONY: help generate images image up down reset check lint contracts scan test test-stack load load-likes load-feed load-open load-search news quality-news quality-search resend format
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /|/' | column -t -s '|'
@@ -59,6 +59,14 @@ load-search: ## How many searches one search-api answers, among 50,000 things
 		--output /dev/stdout > .secrets/load-users.jsonl)
 	@uv run python -m scripts.load_search --k6 $(K6) --rates $(SEARCHES)
 
+news: ## Collect news once. Made up, unless .env says NEWS_FROM=newsdata
+	@docker compose run --rm --no-deps news run
+
+ALIKE ?= 0.5,0.6,0.7,0.8
+ARTICLES ?= tools/quality/articles.yaml
+quality-news: ## Labels and grouping. Real: ARTICLES=.secrets/articles.yaml MODEL=openai YES=1
+	@uv run python -m scripts.news_quality measure $(ARTICLES) --model $(or $(MODEL),pretend) --alike $(ALIKE) $(if $(YES),--yes)
+
 LEAST ?= 0.25
 quality-search: ## 50 searches by words, meaning and both. Real model: MODEL=openai YES=1
 	@uv run python -m scripts.search_quality --least $(LEAST) --verbose \
@@ -66,7 +74,7 @@ quality-search: ## 50 searches by words, meaning and both. Real model: MODEL=ope
 
 # Harmless at any time: Search keeps whatever is newer.
 resend: ## Send everything to Search again, to rebuild its index
-	@for service in profile social concert opportunity; do \
+	@for service in profile social concert opportunity news; do \
 		docker compose run --rm --no-deps $$service resend || exit 1; done
 
 test: generate ## All tests, on real containers

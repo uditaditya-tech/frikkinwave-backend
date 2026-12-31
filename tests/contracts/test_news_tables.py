@@ -12,10 +12,10 @@ def _tables(db: Database) -> None:
 
 
 def test_rules(db: Database) -> None:
-    add_source = "INSERT INTO news_sources (id, name, feed_url) VALUES (%s, %s, %s)"
+    add_source = "INSERT INTO news_sources (id, name, domain) VALUES (%s, %s, %s)"
     source = uuid.uuid4()
-    db.run(add_source, source, "One", "https://example.com/feed")
-    db.rejects("feed_url", add_source, uuid.uuid4(), "Two", "http://example.com/other")
+    db.run(add_source, source, "One", "example.com")
+    db.rejects("domain", add_source, uuid.uuid4(), "Two", "example.com")
     article = """INSERT INTO news_articles (id, source_id, url, title, published_at)
                  VALUES (gen_random_uuid(), %s, 'https://example.com/a', 'Title', now())"""
     db.run(article, source)

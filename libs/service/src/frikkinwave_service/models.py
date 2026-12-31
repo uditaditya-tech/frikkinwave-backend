@@ -8,6 +8,7 @@ asked while nobody can count.
 import asyncio
 import json
 import math
+import os
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -268,3 +269,31 @@ def _numbers(text: str) -> list[float]:
     if not length:
         found[0] = length = 1.0
     return [number / length for number in found]
+
+
+@dataclass(frozen=True, slots=True)
+class ModelSettings:
+    """pretend costs nothing and understands nothing. openai needs a key."""
+
+    name: str
+    key: str
+    dollars_a_day: float
+    delay: float  # of the pretended one
+
+    @staticmethod
+    def from_environment() -> "ModelSettings":
+        env = os.environ
+        name, key = env.get("MODELS", "pretend"), env.get("OPENAI_KEY", "")
+        if name not in {"pretend", "openai"} or (name == "openai" and not key):
+            raise ValueError("MODELS must be pretend, or openai together with OPENAI_KEY")
+        return ModelSettings(
+            name=name,
+            key=key,
+            dollars_a_day=float(env.get("MODEL_DOLLARS_A_DAY", "0.25")),
+            delay=float(env.get("PRETEND_DELAY_MS", "0")) / 1000,
+        )
+
+    def open(self, cache: Cache, answer: Callable[[str], object]) -> OpenAi | Pretend:
+        if self.name == "openai":
+            return OpenAi(self.key, DailyBudget(cache, self.dollars_a_day))
+        return Pretend(answer, delay=self.delay)

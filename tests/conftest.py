@@ -30,6 +30,7 @@ TABLES = {
     "chat.sql": ROOT / "services/chat/src/chat_service/migrations/versions/v0001_tables.sql",
     "notification.sql": ROOT
     / "services/notification/src/notification_service/migrations/versions/v0001_tables.sql",
+    "news.sql": ROOT / "services/news/src/news_service/migrations/versions/v0001_tables.sql",
     "moderation.sql": ROOT
     / "services/social/src/social_service/migrations/versions/v0002_reporting.sql",
 }

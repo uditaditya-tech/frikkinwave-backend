@@ -35,6 +35,12 @@ Files live in [Cloudflare R2](https://developers.cloudflare.com/r2/). Without it
 
 Images are not really checked until `.env` has `CONTENT_CHECK=google` and a `GOOGLE_VISION_KEY`. Until then a stand-in allows all of them. To get the key, switch on the Cloud Vision API in a Google Cloud project with billing, and create an API key limited to that API. The first 1,000 images a month are free. Go back to `CONTENT_CHECK=stand-in` before a load test that uploads.
 
+### Search and news with a real model (optional)
+Without keys, a pretended model answers. It is free and understands nothing, so search works by words only, and `make news` publishes made-up articles.
+1. Create an OpenAI project of its own, turn auto top-up off, and put its key into `.env` as `OPENAI_API_KEY`. Add `MODELS=openai`. This costs money: at most `MODEL_DOLLARS_A_DAY` (0.25) a day.
+2. Create a key at [NewsData.io](https://newsdata.io) (free) and put it into `.env` as `NEWSDATA_API_KEY`. Add `NEWS_FROM=newsdata`.
+3. A new model needs a new index. `search_service/__main__.py` describes the steps.
+
 ### Moderating (optional)
 Only the user IDs in `MODERATOR_USER_IDS` in `.env` can decide about reports. To add yourself, sign in, open `http://localhost:18001/v1/me`, and put your `id` behind the one that is there, after a comma. Then run `make up`.
 

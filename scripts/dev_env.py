@@ -39,6 +39,7 @@ BY_HAND = [
     "R2_TEST_PUBLIC_URL",
     "GOOGLE_VISION_KEY",
     "OPENAI_API_KEY",
+    "NEWSDATA_API_KEY",
 ]
 
 # Fake user 1000000000000, so that `make test-stack` can decide about reports. Add your

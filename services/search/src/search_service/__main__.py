@@ -19,6 +19,7 @@ from frikkinwave_service.consumer import JobConsumer
 from frikkinwave_service.errors import Unavailable
 from frikkinwave_service.http import HttpServer
 from frikkinwave_service.logs import Log
+from frikkinwave_service.models import ModelSettings
 from frikkinwave_service.program import admin_port, program
 from frikkinwave_service.rpc import channel
 from frikkinwave_service.tokens import KeySet, TokenVerifier
@@ -30,7 +31,7 @@ from search_service.index import Index
 from search_service.indexing import TOPICS, Indexer
 from search_service.meaning import Meaning
 from search_service.pages import Pages
-from search_service.settings import IndexSettings, ModelSettings, ServeSettings
+from search_service.settings import IndexSettings, ServeSettings
 from search_service.understanding import Understanding, guess
 
 log = Log("search_service")

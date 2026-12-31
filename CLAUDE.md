@@ -52,6 +52,8 @@ Add build, test and run commands here as they are created.
 - `make load-open PEOPLE=5000 SENDING=50,300`: thousands of open connections on `live` and `chat`.
 - `make load-search SEARCHES=100,150`: how many searches one `search-api` answers.
 - `make quality-search`: 50 labelled searches by words, meaning and both. Free with the pretended model. `MODEL=openai YES=1` costs real money: only when Udit asks.
+- `make news`: collect news once, as `news-job` does every 30 minutes. Made-up articles unless `.env` says `NEWS_FROM=newsdata`.
+- `make quality-news`: how well articles are labelled and grouped. Free with the pretended model; real only when Udit asks.
 - `make resend`: send everything to Search again, to rebuild its index.
 - `make format`: format the code and apply safe fixes.
 - `make help`: list all commands.

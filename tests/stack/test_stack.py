@@ -128,6 +128,35 @@ def test_a_new_band_is_found_within_seconds_and_after_a_rebuild() -> None:
     wait_until_found(user, me, name, band)
 
 
+def test_two_news_jobs_at_once_publish_a_story_once() -> None:
+    """Made-up articles: two publishers report one tour, and a third writes about parking."""
+    command = "docker compose run --rm --no-deps -T news run"
+    jobs = [
+        subprocess.Popen(command.split(), cwd=ROOT, stderr=subprocess.PIPE)  # noqa: S603
+        for _ in range(2)
+    ]
+    for job in jobs:
+        _, said = job.communicate(timeout=60)
+        assert job.returncode == 0, said.decode()[-500:]
+    user = make_fake_user()
+    me = make_profile(user)["id"]
+    words = urllib.parse.quote(f"Nowhere Band tour {datetime.now(UTC).date()}")
+    address = f"http://127.0.0.1:18009/v1/search?kinds=news&q={words}"
+    deadline = time.monotonic() + 30
+    while not (found := send(user, address, acting=me)["items"]):
+        assert time.monotonic() < deadline, "the story never reached Search"
+        time.sleep(0.2)
+    today = [one for one in found if str(datetime.now(UTC).date()) in one["title"]]
+    assert len(today) == 1
+    with connect("news", 15432, "news") as conn:
+        rows = conn.execute(
+            """SELECT count(DISTINCT a.source_id) FROM news_articles a
+               JOIN news_stories s ON s.id = a.story_id WHERE s.id = %s""",
+            (today[0]["id"],),
+        ).fetchall()
+    assert rows == [(2,)]
+
+
 def test_shared_library_works_through_pgbouncer() -> None:
     """Many tasks share few connections, and each query is prepared and reused."""
     secret = password("SOCIAL_DB_PASSWORD")

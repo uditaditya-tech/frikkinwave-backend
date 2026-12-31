@@ -1,8 +1,8 @@
 # Status
 
-**Current step:** 9, not started (see Build order in `PLAN.md`)
+**Current step:** 9, built. Two pull requests wait to be merged
 
-**Next action:** propose step 9 for approval. One real Google sign-in is still untested.
+**Next action:** the OpenAI and NewsData.io keys, checking the labels, then one real quality run each. One real Google sign-in is still untested.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
@@ -42,6 +42,14 @@
 - [x] Alerts in the app: who is told, the list, the live stream
 - [x] Chat: messages, requests, sockets
 - [x] 5,000 open connections on one container, measured. See `MEASUREMENTS.md`.
+
+## Step 9 checklist
+- [x] Search: the index, `search-api`, posts like this one, rebuilding with `make resend`
+- [x] News: `news-job`, one story with several links, taking a story down
+- [x] The speed of one `search-api`. See `MEASUREMENTS.md`.
+- [ ] Udit checks the labels of the 50 searches in `tools/quality/searches.yaml`
+- [ ] About 200 real articles, fetched and labelled
+- [ ] One real quality run each, then set `LEAST_ALIKE` (Search) and `ALIKE` (News) from the numbers
 
 ## Decisions made since the plan
 All 2026-12-30:
@@ -94,6 +102,12 @@ All 2026-12-30:
 - **Nothing is sent outside the app.** `notify-sender` and everything it needed are gone. See decision 0028.
 - **Chat limits:** 30 messages a minute and 20 new conversations a day per person. Two tables added to Chat, for these limits and for deleted profiles. See decision 0029.
 - **`websockets` is the package for sockets,** used by uvicorn.
+- **OpenAI for searches and news,** behind a common interface. A pretended model is the default everywhere, and all quality runs together stop at about 50 rupees. See decision 0030.
+- **Search gets the acting profile,** so people who blocked it are left out. See decision 0031.
+- **Search in the language of the text:** we split words ourselves, because Qdrant's splitting misses some Japanese.
+- **News comes from NewsData.io,** not from RSS feeds. The free plan is 12 hours late. See decision 0032.
+- **`news_sources` holds a domain instead of a feed address,** because publishers are added when their first article arrives.
+- **A position in Kafka that could not be saved is saved later.** Before, a queue could look unread forever.
 - **Build order unchanged.**
 
 ## Known gaps
