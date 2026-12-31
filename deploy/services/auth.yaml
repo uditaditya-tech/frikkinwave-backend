@@ -3,12 +3,16 @@ database: core
 prepare: migrate
 relay: true
 workloads:
-  auth: { command: serve, http: true, givesKeys: true }
+  auth:
+    command: serve
+    http: true
+    givesKeys: true
+    scale: { least: 2, most: 3, cpu: 60 }
 jobs:
   # Erases accounts whose 30 days are over.
   account-erasure-job: { command: erase, schedule: "15 21 * * *" }
 env:
-  KAFKA_BOOTSTRAP: kafka-kafka-bootstrap:9092
+  KAFKA_BOOTSTRAP: "{{ .Values.settings.kafka }}"
   TOKEN_ISSUER: "{{ .Values.settings.tokenIssuer }}"
   TOKEN_AUDIENCE: frikkinwave
   SIGNING_KEYS_FILE: /run/keys/signing-keys.json

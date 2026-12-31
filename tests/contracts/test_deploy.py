@@ -33,7 +33,7 @@ def containers(service: str) -> dict[str, dict[str, Any]]:
     for one in render("service", DEPLOY / "services" / f"{service}.yaml"):
         spec = one.get("spec", {})
         template = spec.get("jobTemplate", {}).get("spec", spec).get("template")
-        if one["kind"] in ("Deployment", "Job", "CronJob"):
+        if one["kind"] in ("Deployment", "Rollout", "Job", "CronJob"):
             found[one["metadata"]["name"]] = template["spec"]["containers"][0]
     return found
 

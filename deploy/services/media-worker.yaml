@@ -1,11 +1,13 @@
 service: media-worker
 workloads:
   media-worker:
+    interruptible: true
+    scale: { least: 1, most: 4, lag: { media-worker: 200, media-deleter: 200 } }
     resources:
       requests: { cpu: 50m, memory: 192Mi }
       limits: { memory: 768Mi }
 env:
-  KAFKA_BOOTSTRAP: kafka-kafka-bootstrap:9092
+  KAFKA_BOOTSTRAP: "{{ .Values.settings.kafka }}"
   R2_ENDPOINT: "{{ .Values.settings.r2.endpoint }}"
   R2_PRIVATE_BUCKET: "{{ .Values.settings.r2.privateBucket }}"
   R2_PUBLIC_BUCKET: "{{ .Values.settings.r2.publicBucket }}"

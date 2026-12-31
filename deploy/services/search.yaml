@@ -1,14 +1,21 @@
 service: search
 prepare: prepare
 workloads:
-  search-api: { command: serve, http: true }
-  search-indexer: { command: index }
+  search-api:
+    command: serve
+    http: true
+    # One pod answers about 150 searches a second. This is 70% of it.
+    scale: { least: 2, most: 10, requests: 105 }
+  search-indexer:
+    command: index
+    interruptible: true
+    scale: { least: 1, most: 4, lag: { search-indexer-search_v1: 200 } }
 googleAccount: "{{ .Values.settings.modelAccess.googleAccount }}"
 env:
-  KAFKA_BOOTSTRAP: kafka-kafka-bootstrap:9092
+  KAFKA_BOOTSTRAP: "{{ .Values.settings.kafka }}"
   TOKEN_ISSUER: "{{ .Values.settings.tokenIssuer }}"
   TOKEN_AUDIENCE: frikkinwave
-  AUTH_KEYS_URL: http://auth:8000/.well-known/jwks.json
+  AUTH_KEYS_URL: "{{ .Values.settings.authKeysUrl }}"
   PROFILE_ADDRESS: dns:///profile-grpc:50051
   QDRANT_URL: http://qdrant:6333
   QDRANT_SHARDS: "{{ .Values.settings.qdrant.shards }}"

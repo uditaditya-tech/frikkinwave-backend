@@ -26,6 +26,11 @@ spec:
         # The gateway counts requests there.
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: envoy-gateway-system } }
         {{- end }}
+        {{- if eq $name "redis-live" }}
+        {{- range $.Values.redis.insideFrom }}
+        - ipBlock: { cidr: {{ . }} }
+        {{- end }}
+        {{- end }}
         {{- if eq $name "qdrant" }}
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: platform } }
         {{- end }}

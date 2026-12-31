@@ -25,3 +25,10 @@ async def program(name: str) -> AsyncIterator[None]:
 
 def admin_port() -> int:
     return int(os.environ.get("ADMIN_PORT", "9000"))
+
+
+def read_only() -> bool:
+    """In a region far from the primary database (decision 0017). The load balancer sends
+    no changes there, and events are handled at home.
+    """
+    return os.environ.get("READ_ONLY", "false") == "true"

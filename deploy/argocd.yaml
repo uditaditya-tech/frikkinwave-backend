@@ -1,0 +1,36 @@
+# Argo CD reads this repository and makes the cluster equal to it. It is the only thing that
+# is installed from outside, by scripts/argo.py.
+chart: argo-cd
+repo: https://argoproj.github.io/argo-helm
+version: 10.21.2
+values:
+  dex: { enabled: false }
+  notifications: { enabled: false }
+  applicationSet: { replicas: 0 }
+  configs:
+    params:
+      # Its website is only reached through `kubectl port-forward`, which is encrypted.
+      server.insecure: true
+      applicationsetcontroller.enable.progressive.syncs: false
+    cm:
+      admin.enabled: true
+      # An application is healthy when what it contains is. Argo CD left that out, but
+      # without it the waves of deploy/charts/environment would not wait for each other.
+      resource.customizations.health.argoproj.io_Application: |
+        local health = { status = "Progressing", message = "" }
+        if obj.status ~= nil and obj.status.health ~= nil then
+          health.status = obj.status.health.status
+          health.message = obj.status.health.message or ""
+          if obj.status.sync ~= nil and obj.status.sync.status ~= "Synced" and health.status == "Healthy" then
+            health.status = "Progressing"
+          end
+        end
+        return health
+  controller:
+    resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 1Gi } }
+  repoServer:
+    resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
+  server:
+    resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 256Mi } }
+  redis:
+    resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 128Mi } }

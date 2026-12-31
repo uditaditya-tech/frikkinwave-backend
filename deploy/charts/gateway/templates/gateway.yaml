@@ -14,7 +14,7 @@ spec:
             requests: { cpu: 100m, memory: 128Mi }
             limits: { memory: 512Mi }
       envoyService:
-        name: api-gateway
+        name: {{ .Values.service.name }}
         type: {{ .Values.service.type }}
         {{- with .Values.service.annotations }}
         annotations: {{- toYaml . | nindent 10 }}
@@ -78,8 +78,12 @@ spec:
         extractFrom: { cookies: [access_token] }
         claimToHeaders: [{ claim: sub, header: x-person }]
         remoteJWKS:
+          {{- if .Values.keys.host }}
+          uri: http://{{ .Values.keys.host }}:{{ .Values.keys.port }}/.well-known/jwks.json
+          {{- else }}
           uri: http://auth.{{ .Release.Namespace }}.svc.cluster.local:8000/.well-known/jwks.json
           backendRefs: [{ name: auth, port: 8000 }]
+          {{- end }}
           cacheDuration: 5m
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1

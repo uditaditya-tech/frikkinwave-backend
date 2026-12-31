@@ -1,4 +1,4 @@
-{{- if .Values.prepare }}
+{{- if and .Values.prepare (not .Values.readOnly) }}
 # Before every new version. A failure stops the release, and the old version stays.
 apiVersion: batch/v1
 kind: Job
@@ -28,7 +28,7 @@ spec:
           resources: {{- toYaml .Values.resources | nindent 12 }}
           securityContext: {{- include "containerSecurity" . | nindent 12 }}
 {{- end }}
-{{- range $name, $job := .Values.jobs }}
+{{- range $name, $job := ternary (dict) .Values.jobs .Values.readOnly }}
 ---
 apiVersion: batch/v1
 kind: CronJob

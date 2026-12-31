@@ -1,0 +1,145 @@
+"""Puts Argo CD into a cluster and tells it what the cluster has to become.
+
+From then on Argo CD reads this repository at GitHub and does the rest by itself. Used for
+the throwaway cluster of the checks (cluster.py) and for the cloud (cloud.py).
+"""
+
+import json
+import subprocess
+import time
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+ROOT = Path(__file__).parent.parent
+DEPLOY = ROOT / "deploy"
+REPOSITORY = "https://github.com/uditaditya-tech/frikkinwave-backend.git"
+
+type Values = Mapping[str, Any]
+
+
+def run(*command: str, give: str | None = None, env: Mapping[str, str] | None = None) -> str:
+    done = subprocess.run(
+        command, cwd=ROOT, input=give, capture_output=True, text=True, check=False, env=env
+    )
+    if done.returncode:
+        raise SystemExit(f"{' '.join(command[:7])} failed:\n{done.stderr[-3000:]}")
+    return done.stdout
+
+
+def read(path: str) -> Any:
+    return yaml.safe_load((DEPLOY / path).read_text())
+
+
+class Cluster:
+    """Every command names the cluster, so no other one can be touched by mistake."""
+
+    def __init__(self, context: str, env: Mapping[str, str] | None = None) -> None:
+        self.context = context
+        self._env = env
+
+    def kubectl(self, *command: str, give: str | None = None) -> str:
+        return run("kubectl", "--context", self.context, *command, give=give, env=self._env)
+
+    def apply(self, *things: Values) -> None:
+        self.kubectl("apply", "-f", "-", give=yaml.safe_dump_all(things))
+
+    def namespace(self, name: str) -> None:
+        self.apply({"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": name}})
+
+    def install_argo(self) -> None:
+        argo = read("argocd.yaml")
+        command = ["helm", "upgrade", "--install", "argocd", argo["chart"]]
+        command += ["--repo", argo["repo"], "--version", argo["version"]]
+        command += ["--kube-context", self.context, "-n", "argocd", "--create-namespace"]
+        command += ["--wait", "--timeout", "6m", "--values", "-"]
+        run(*command, give=yaml.safe_dump(argo["values"]), env=self._env)
+
+    def give(
+        self,
+        name: str,
+        chart: str,
+        files: Sequence[str],
+        values: Values,
+        *,
+        revision: str,
+        releases: bool = False,
+    ) -> None:
+        """The one application that contains the others. files are relative to deploy/."""
+        source: dict[str, Any] = {
+            "repoURL": REPOSITORY,
+            "targetRevision": revision,
+            "path": f"deploy/charts/{chart}",
+            "helm": {
+                "releaseName": name,
+                "valueFiles": [f"../../{path}" for path in files],
+                "valuesObject": values,
+            },
+        }
+        spec: dict[str, Any] = {"source": source}
+        if releases:
+            # Which version runs is on a branch of its own (decision 0039).
+            source["helm"]["valueFiles"].append(f"$releases/{name}.yaml")
+            branch = {"repoURL": REPOSITORY, "targetRevision": "releases", "ref": "releases"}
+            spec = {"sources": [source, branch]}
+        self.apply(
+            {
+                "apiVersion": "argoproj.io/v1alpha1",
+                "kind": "Application",
+                "metadata": {
+                    "name": name,
+                    "namespace": "argocd",
+                    "finalizers": ["resources-finalizer.argocd.argoproj.io"],
+                },
+                "spec": spec
+                | {
+                    "project": "default",
+                    "destination": {
+                        "server": "https://kubernetes.default.svc",
+                        "namespace": "argocd",
+                    },
+                    "syncPolicy": {"automated": {"prune": True, "selfHeal": True}},
+                },
+            }
+        )
+
+    def wait(self, name: str, minutes: float) -> None:
+        """Until the application and everything in it is as wanted. Says what is slow."""
+        started, seen = time.monotonic(), set[str]()
+        while True:
+            found = json.loads(self.kubectl("-n", "argocd", "get", "applications", "-o", "json"))
+            state = {
+                one["metadata"]["name"]: (
+                    one.get("status", {}).get("sync", {}).get("status", "New"),
+                    one.get("status", {}).get("health", {}).get("status", "New"),
+                )
+                for one in found["items"]
+            }
+            ready = {one for one, now in state.items() if now == ("Synced", "Healthy")}
+            for one in sorted(ready - seen):
+                print(f"{one}: ready after {time.monotonic() - started:.0f} s", flush=True)
+            seen |= ready
+            if name in ready and all(one in ready for one in state):
+                return
+            if time.monotonic() - started > minutes * 60:
+                raise SystemExit(self._why(found["items"], ready))
+            time.sleep(3)
+
+    @staticmethod
+    def _why(applications: Sequence[Any], ready: set[str]) -> str:
+        lines = ["Not ready in time:"]
+        for one in applications:
+            if one["metadata"]["name"] in ready:
+                continue
+            status = one.get("status", {})
+            lines.append(f"- {one['metadata']['name']}: {status.get('health', {})}")
+            lines += [f"    {found['message'][:500]}" for found in status.get("conditions", [])]
+            lines.append(f"    {status.get('operationState', {}).get('message', '')[:500]}")
+            lines += [
+                f"    {part['kind']} {part['name']}: {part['health'].get('message', '')[:300]}"
+                for part in status.get("resources", [])
+                if part.get("health", {}).get("status") not in (None, "Healthy")
+            ]
+        return "\n".join(lines)

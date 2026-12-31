@@ -62,6 +62,8 @@ resource "google_compute_backend_service" "gateway" {
   protocol              = "HTTP"
   timeout_sec           = each.value.seconds
   health_checks         = [google_compute_health_check.gateway.id]
+  # For the dashboards. Whatever a browser writes there is replaced.
+  custom_request_headers = ["X-Country:{client_region}"]
   # Finish what is under way when a pod goes.
   connection_draining_timeout_sec = 30
   dynamic "backend" {

@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import re
 from collections.abc import Awaitable, Callable, Iterator, MutableMapping
 from contextlib import contextmanager
 from time import perf_counter
@@ -28,6 +29,8 @@ logging.getLogger("uvicorn.error").setLevel(logging.INFO)
 # It writes whole addresses, and those hold what people search for.
 logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
 DURATION = Histogram("http_request_seconds", "REST requests", ["method", "route", "status"])
+# Without the route, or there would be too many combinations.
+BY_COUNTRY = Histogram("http_country_seconds", "Until an answer begins", ["country"])
 # Replicas lag behind a little. For the next few seconds this browser's reads go to
 # the primary, in every service, so people always see what they just changed.
 RECENT_WRITE = "recent_write=1; Max-Age=5; Path=/; Secure; HttpOnly; SameSite=Lax"
@@ -117,6 +120,9 @@ class _Observe:
         method = scope["method"] if scope["method"] in METHODS else "OTHER"
         headers = {k.decode("latin-1"): v.decode("latin-1") for k, v in scope["headers"]}
         parent = {k: headers[k] for k in ("traceparent", "tracestate") if k in headers}
+        # The load balancer writes it. Anybody else could write anything.
+        country = headers.get("x-country", "")
+        country = country if re.fullmatch("[A-Z]{2}", country) else "unknown"
         status = 0
         started = perf_counter()
 
@@ -124,6 +130,7 @@ class _Observe:
             nonlocal status
             if message["type"] == "http.response.start":
                 status = message["status"]
+                BY_COUNTRY.labels(country).observe(perf_counter() - started)
                 if method not in SAFE_METHODS and status < 300:
                     MutableHeaders(scope=message).append("Set-Cookie", RECENT_WRITE)
             await send(message)

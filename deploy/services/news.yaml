@@ -7,7 +7,7 @@ jobs:
   news-job: { command: run, schedule: "*/30 * * * *", direct: true }
 googleAccount: "{{ .Values.settings.modelAccess.googleAccount }}"
 env:
-  KAFKA_BOOTSTRAP: kafka-kafka-bootstrap:9092
+  KAFKA_BOOTSTRAP: "{{ .Values.settings.kafka }}"
   CACHE_URL: redis://redis-cache:6379/0
   NEWS_FROM: "{{ .Values.settings.newsFrom }}"
   MODELS: "{{ .Values.settings.models }}"

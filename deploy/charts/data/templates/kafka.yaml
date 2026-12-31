@@ -1,3 +1,4 @@
+{{- if .Values.kafka.enabled }}
 {{- $replicas := int .Values.kafka.brokers }}
 apiVersion: kafka.strimzi.io/v1
 kind: KafkaNodePool
@@ -18,7 +19,15 @@ spec:
     pod:
       metadata:
         labels: { app.kubernetes.io/part-of: frikkinwave-data }
+      {{- if .Values.dataPool }}
+      tolerations: [{ key: only-for, value: data, effect: NoSchedule }]
+      {{- end }}
       affinity:
+        {{- if .Values.dataPool }}
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms: [{ matchExpressions: [{ key: pool, operator: In, values: [stateful] }] }]
+        {{- end }}
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
             - weight: 100
@@ -69,4 +78,5 @@ spec:
   replicas: {{ $replicas }}
   config:
     retention.ms: {{ mul $topic.retention_hours 3600000 }}
+{{- end }}
 {{- end }}

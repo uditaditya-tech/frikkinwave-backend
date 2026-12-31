@@ -1,0 +1,52 @@
+{{- /* wave: a part starts when everything of the wave before is healthy. */ -}}
+{{- define "application" }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ .root.Release.Name }}-{{ .name }}
+  annotations: { argocd.argoproj.io/sync-wave: {{ .wave | quote }} }
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: default
+  destination: { server: https://kubernetes.default.svc, namespace: {{ .root.Release.Name }} }
+  source:
+    {{- if .chart }}
+    repoURL: {{ .chart.repo }}
+    chart: {{ .chart.chart }}
+    targetRevision: {{ .chart.version }}
+    {{- else }}
+    repoURL: {{ .root.Values.repository }}
+    targetRevision: {{ .root.Values.revision }}
+    path: deploy/charts/{{ .path }}
+    {{- end }}
+    helm:
+      releaseName: {{ .name }}
+      {{- with .files }}
+      valueFiles: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      valuesObject: {{- toYaml .values | nindent 8 }}
+  {{- with .ignore }}
+  ignoreDifferences: {{- toYaml . | nindent 4 }}
+  {{- end }}
+  syncPolicy:
+    automated: { prune: true, selfHeal: {{ .root.Values.selfHeal }} }
+    syncOptions: [CreateNamespace=true, RespectIgnoreDifferences=true]
+    retry: { limit: 10, backoff: { duration: 5s, factor: 2, maxDuration: 1m } }
+{{- end }}
+{{- $v := .Values }}
+{{- include "application" (dict "root" . "wave" 0 "name" "secrets" "path" "secrets" "values" $v.secrets) }}
+{{- include "application" (dict "root" . "wave" 1 "name" "data" "path" "data" "values" $v.data "files" (list "../../../contracts/kafka/topics.yaml")) }}
+{{- if $v.withQdrant }}
+{{- $values := mergeOverwrite (deepCopy $v.qdrantChart.values) $v.qdrant }}
+{{- include "application" (dict "root" . "wave" 1 "name" "qdrant" "chart" $v.qdrantChart "values" $values) }}
+{{- end }}
+{{- /* Argo Rollouts moves the weights during a release. Without this, they would jump back. */ -}}
+{{- $weights := dict "group" "gateway.networking.k8s.io" "kind" "HTTPRoute" "jqPathExpressions" (list ".spec.rules[].backendRefs[].weight") }}
+{{- include "application" (dict "root" . "wave" 2 "name" "gateway" "path" "gateway" "values" $v.gateway "ignore" (list $weights)) }}
+{{- range $v.services }}
+{{- $values := deepCopy $v.service }}
+{{- $image := mergeOverwrite (deepCopy ($values.image | default dict)) (dict "tag" (get $v.images . | default "latest") "relayTag" (get $v.images "outbox-relay" | default "latest")) }}
+{{- $_ := set $values "image" $image }}
+{{- include "application" (dict "root" $ "wave" 3 "name" . "path" "service" "values" $values "files" (list (printf "../../services/%s.yaml" .))) }}
+{{- end }}

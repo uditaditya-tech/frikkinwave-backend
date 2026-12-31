@@ -2,7 +2,12 @@
 #   helm template deploy/charts/data --values contracts/kafka/topics.yaml
 topics: {}
 
+# Whether there are machines only for Kafka, Redis and Qdrant.
+dataPool: false
+
 kafka:
+  # Off in regions that only read. Events are handled at home.
+  enabled: true
   # 3 keeps every message on three brokers, so one may be lost.
   brokers: 1
   storage: { size: 10Gi }
@@ -12,6 +17,10 @@ kafka:
     limits: { memory: 1536Mi }
 
 redis:
+  # A fixed private address for redis-live, so that live alerts reach other regions.
+  insideAddress: ""
+  # Where those regions' pods are.
+  insideFrom: []
   image: redis:8.12.2@sha256:1a83f8503a70bf0197c8a1dbf96a12ade5954714e9170955cc6e9159431b7a71
   instances:
     # May drop keys when full.
@@ -26,6 +35,7 @@ pgbouncer:
   poolSize: 10
   serverTls: prefer
   instances:
+    # With `users: pgbouncer-core` a second one can stand before a copy of that database.
     pgbouncer-core: { host: postgres-core, port: 5432 }
     pgbouncer-activity: { host: postgres-activity, port: 5432 }
 

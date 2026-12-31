@@ -3,13 +3,22 @@ database: activity
 prepare: migrate
 relay: true
 workloads:
-  feed-api: { command: serve, http: true }
-  feed-fanout: { command: fill }
+  feed-api:
+    command: serve
+    http: true
+    nearby: true
+    gradual: true
+    # One pod opens about 150 feeds a second (docs/MEASUREMENTS.md). This is 70% of it.
+    scale: { least: 2, most: 10, requests: 105 }
+  feed-fanout:
+    command: fill
+    interruptible: true
+    scale: { least: 1, most: 12, lag: { feed: 1000, feed-fanout: 1000 } }
 env:
-  KAFKA_BOOTSTRAP: kafka-kafka-bootstrap:9092
+  KAFKA_BOOTSTRAP: "{{ .Values.settings.kafka }}"
   TOKEN_ISSUER: "{{ .Values.settings.tokenIssuer }}"
   TOKEN_AUDIENCE: frikkinwave
-  AUTH_KEYS_URL: http://auth:8000/.well-known/jwks.json
+  AUTH_KEYS_URL: "{{ .Values.settings.authKeysUrl }}"
   PROFILE_ADDRESS: dns:///profile-grpc:50051
   SOCIAL_ADDRESS: dns:///social-grpc:50051
   # Up to this many followers, an item is copied to each (decision 0010).

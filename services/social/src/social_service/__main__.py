@@ -14,7 +14,7 @@ from frikkinwave_service.database import Database
 from frikkinwave_service.http import HttpServer
 from frikkinwave_service.kafka import Publisher
 from frikkinwave_service.logs import Log
-from frikkinwave_service.program import admin_port, program
+from frikkinwave_service.program import admin_port, program, read_only
 from frikkinwave_service.resend import resend
 from frikkinwave_service.rpc import GrpcServer, channel
 from frikkinwave_service.storage import R2, R2Settings
@@ -43,6 +43,16 @@ async def serve() -> bool:
         r2 = R2Settings.from_environment()
         if r2 is None:
             log.warning("Uploads are off, because R2 is not set up")
+        at_home: list[runtime.Part] = [
+            EventConsumer(
+                "social",
+                reactions.TOPICS,
+                reactions.react,
+                database=database,
+                bootstrap=settings.kafka_bootstrap,
+            ),
+            Cleaner(database, posts.CLEAN),
+        ]
         return await runtime.run(
             HttpServer(
                 api.create(
@@ -58,14 +68,7 @@ async def serve() -> bool:
                 lambda server: add_SocialServiceServicer_to_server(grpc_api, server),
                 port=int(os.environ.get("GRPC_PORT", "50051")),
             ),
-            EventConsumer(
-                "social",
-                reactions.TOPICS,
-                reactions.react,
-                database=database,
-                bootstrap=settings.kafka_bootstrap,
-            ),
-            Cleaner(database, posts.CLEAN),
+            *([] if read_only() else at_home),
             admin_port=admin_port(),
         )
 

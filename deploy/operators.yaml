@@ -1,5 +1,5 @@
-# Programs made by others that run in every cluster, each at one exact version.
-# scripts/cluster.py puts them into the throwaway cluster of the checks.
+# Programs made by others that run in every cluster, each at one exact version. Argo CD
+# installs them through deploy/charts/platform.
 operators:
   strimzi:
     chart: strimzi-kafka-operator
@@ -12,7 +12,8 @@ operators:
         requests: { cpu: 50m, memory: 384Mi }
         limits: { memory: 512Mi }
   envoy-gateway:
-    chart: oci://docker.io/envoyproxy/gateway-helm
+    chart: gateway-helm
+    repo: docker.io/envoyproxy
     version: 1.10.1
     namespace: envoy-gateway-system
     values:
@@ -40,3 +41,90 @@ operators:
         limits: { memory: 256Mi }
       webhook: { resources: *little }
       certController: { resources: *little }
+  # Changes the number of pods, by CPU, waiting messages, requests or open connections.
+  keda:
+    chart: keda
+    repo: https://kedacore.github.io/charts
+    version: 2.21.2
+    namespace: platform
+    values:
+      resources:
+        operator: *little
+        metricServer: *little
+        webhooks: *little
+      # How many messages wait, for the dashboards.
+      prometheus:
+        operator: { enabled: true }
+  # Gives a new version a part of the traffic, and takes it back if its numbers are bad.
+  argo-rollouts:
+    chart: argo-rollouts
+    repo: https://argoproj.github.io/argo-helm
+    version: 2.44.3
+    namespace: platform
+    values:
+      controller:
+        replicas: 1
+        resources: *little
+        trafficRouterPlugins:
+          - name: argoproj-labs/gatewayAPI
+            location: https://github.com/argoproj-labs/rollouts-plugin-trafficrouter-gatewayapi/releases/download/v0.18.0/gatewayapi-plugin-linux-amd64
+            sha256: b18ffefd53416f3c630d655e938fdf5b5b38bbf724326e20a124556bb134720d
+      providerRBAC:
+        providers: { gatewayAPI: true }
+  # Scaling and rollbacks decide by it, so it is in the cluster and asks nobody outside.
+  prometheus:
+    chart: prometheus
+    repo: https://prometheus-community.github.io/helm-charts
+    version: 31.3.4
+    namespace: platform
+    values:
+      alertmanager: { enabled: false }
+      prometheus-node-exporter: { enabled: false }
+      prometheus-pushgateway: { enabled: false }
+      kube-state-metrics:
+        resources: *little
+        collectors: [deployments, horizontalpodautoscalers, nodes, pods]
+      configmapReload: { prometheus: { resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } } } }
+      server:
+        # What is worth keeping goes to Grafana Cloud.
+        retention: 6h
+        persistentVolume: { enabled: false }
+        global: { scrape_interval: 15s, evaluation_interval: 15s }
+        resources:
+          requests: { cpu: 50m, memory: 256Mi }
+          limits: { memory: 1Gi }
+      # Only these three, instead of the chart's long list.
+      scrapeConfigs:
+        kubernetes-api-servers: { enabled: false }
+        kubernetes-nodes: { enabled: false }
+        kubernetes-nodes-cadvisor: { enabled: false }
+        kubernetes-service-endpoints: { enabled: false }
+        kubernetes-service-endpoints-slow: { enabled: false }
+        prometheus-pushgateway: { enabled: false }
+        kubernetes-services: { enabled: false }
+        kubernetes-pods: { enabled: false }
+        kubernetes-pods-slow: { enabled: false }
+      extraScrapeConfigs: |
+        # Our own programs: every pod with a port called admin.
+        - job_name: services
+          kubernetes_sd_configs: [{ role: pod }]
+          relabel_configs:
+            - { source_labels: [__meta_kubernetes_pod_container_port_name], regex: admin, action: keep }
+            - { source_labels: [__meta_kubernetes_pod_phase], regex: Running, action: keep }
+            - { source_labels: [__meta_kubernetes_namespace], target_label: namespace }
+            - { source_labels: [__meta_kubernetes_pod_name], target_label: pod }
+            - { source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name], target_label: workload }
+            # Tells a new version from the old one during a gradual release.
+            - { source_labels: [__meta_kubernetes_pod_label_rollouts_pod_template_hash], target_label: version }
+        # The gateway.
+        - job_name: gateway
+          metrics_path: /stats/prometheus
+          kubernetes_sd_configs: [{ role: pod, namespaces: { names: [envoy-gateway-system] } }]
+          relabel_configs:
+            - { source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_component], regex: proxy, action: keep }
+            - { source_labels: [__address__], regex: "([^:]+)(:.*)?", replacement: "$1:19001", target_label: __address__ }
+            - { source_labels: [__meta_kubernetes_pod_name], target_label: pod }
+        # Pods wanted and running, and how many messages wait.
+        - job_name: platform
+          static_configs:
+            - targets: [prometheus-kube-state-metrics.platform.svc:8080, keda-operator.platform.svc:8080]

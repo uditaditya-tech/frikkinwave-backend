@@ -1,22 +1,36 @@
 {{- $workloads := deepCopy .Values.workloads }}
-{{- if .Values.relay }}
+{{- if .Values.readOnly }}
+{{- range $name, $w := .Values.workloads }}{{ if not $w.nearby }}{{ $_ := unset $workloads $name }}{{ end }}{{ end }}
+{{- else if .Values.relay }}
 {{- $_ := set $workloads (printf "outbox-relay-%s" .Values.service) (dict "relay" true) }}
 {{- end }}
 {{- range $name, $w := $workloads }}
 {{- $replicas := $w.replicas | default $.Values.replicas }}
 {{- if $w.relay }}{{ $replicas = 1 }}{{ end }}
+{{- $scaled := and $.Values.autoscale.enabled $w.scale }}
 ---
+{{- if $w.gradual }}
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+{{- else }}
 apiVersion: apps/v1
 kind: Deployment
+{{- end }}
 metadata:
   name: {{ $name }}
   labels: {{- include "labels" (dict "name" $name "root" $) | nindent 4 }}
 spec:
+  {{- if not $scaled }}
   replicas: {{ $replicas }}
+  {{- end }}
   selector: { matchLabels: { app.kubernetes.io/name: {{ $name }} } }
+  {{- if $w.gradual }}
+  {{- include "gradual" (dict "name" $name "root" $) | nindent 2 }}
+  {{- else }}
   # A new pod must be ready before an old one goes, one after the other. For live and
   # chat this also keeps the wave of reconnecting browsers small.
   strategy: { rollingUpdate: { maxSurge: 1, maxUnavailable: 0 } }
+  {{- end }}
   template:
     metadata:
       labels: {{- include "labels" (dict "name" $name "root" $) | nindent 8 }}
@@ -32,9 +46,18 @@ spec:
           topologyKey: kubernetes.io/hostname
           whenUnsatisfiable: ScheduleAnyway
           labelSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }} } }
+      {{- if and $.Values.workerPool $w.interruptible }}
+      # Kafka gives its messages to somebody else when the machine is taken away.
+      tolerations: [{ key: only-for, value: workers, effect: NoSchedule }]
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference: { matchExpressions: [{ key: pool, operator: In, values: [workers] }] }
+      {{- end }}
       containers:
         - name: {{ $name }}
-          image: {{ $.Values.image.registry }}/{{ if $w.relay }}outbox-relay{{ else }}{{ $.Values.service }}{{ end }}:{{ $.Values.image.tag }}
+          image: {{ $.Values.image.registry }}/{{ if $w.relay }}outbox-relay:{{ $.Values.image.relayTag }}{{ else }}{{ $.Values.service }}:{{ $.Values.image.tag }}{{ end }}
           imagePullPolicy: {{ $.Values.image.pullPolicy }}
           {{- with $w.command }}
           args: [{{ . }}]
@@ -85,6 +108,35 @@ metadata:
 spec:
   selector: { app.kubernetes.io/name: {{ $name }} }
   ports: [{ name: http, port: 8000, targetPort: http }]
+{{- if $w.gradual }}
+---
+# The new version, while it is tried out. Argo Rollouts chooses the pods of both.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-canary
+  labels: {{- include "labels" (dict "name" $name "root" $) | nindent 4 }}
+spec:
+  selector: { app.kubernetes.io/name: {{ $name }} }
+  ports: [{ name: http, port: 8000, targetPort: http }]
+{{- end }}
+{{- if and $.Values.insideAddress $w.givesKeys }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-inside
+  annotations:
+    networking.gke.io/load-balancer-type: Internal
+    networking.gke.io/internal-load-balancer-allow-global-access: "true"
+spec:
+  type: LoadBalancer
+  loadBalancerIP: {{ $.Values.insideAddress }}
+  # Keeps the sender's address, which the network rule below looks at.
+  externalTrafficPolicy: Local
+  selector: { app.kubernetes.io/name: {{ $name }} }
+  ports: [{ name: http, port: 8000, targetPort: http }]
+{{- end }}
 {{- end }}
 {{- if $w.grpc }}
 ---
@@ -100,7 +152,6 @@ spec:
   selector: { app.kubernetes.io/name: {{ $name }} }
   ports: [{ name: grpc, port: 50051, targetPort: grpc }]
 {{- end }}
-{{- if gt (int $replicas) 1 }}
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
@@ -110,6 +161,8 @@ metadata:
 spec:
   maxUnavailable: 1
   selector: { matchLabels: { app.kubernetes.io/name: {{ $name }} } }
+{{- if $scaled }}
+{{- include "scaling" (dict "name" $name "w" $w "root" $) }}
 {{- end }}
 ---
 # Nobody reaches a pod unless a rule here allows it.
@@ -131,6 +184,9 @@ spec:
         {{- if $w.givesKeys }}
         # Every service fetches the keys that prove a token.
         - podSelector: { matchLabels: { app.kubernetes.io/part-of: frikkinwave } }
+        {{- range $.Values.insideFrom }}
+        - ipBlock: { cidr: {{ . }} }
+        {{- end }}
         {{- end }}
       ports: [{ port: http }]
     {{- end }}

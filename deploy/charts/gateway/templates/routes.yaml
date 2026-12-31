@@ -1,4 +1,5 @@
 {{- range $service, $paths := .Values.routes }}
+{{- if or (not $.Values.only) (has $service $.Values.only) }}
 {{- $kinds := dict "" (dict "Exact" ($paths.exact | default list) "PathPrefix" ($paths.below | default list)) }}
 {{- if $paths.open }}{{ $_ := set $kinds "-open" (dict "Exact" $paths.open "PathPrefix" list) }}{{ end }}
 {{- range $suffix, $matches := $kinds }}
@@ -20,7 +21,15 @@ spec:
       # Stays open for as long as somebody is there.
       timeouts: { request: 0s }
       {{- end }}
+      {{- if has $service $.Values.gradual }}
+      # Argo Rollouts moves these weights during a release.
+      backendRefs:
+        - { name: {{ $service }}, port: 8000, weight: 100 }
+        - { name: {{ $service }}-canary, port: 8000, weight: 0 }
+      {{- else }}
       backendRefs: [{ name: {{ $service }}, port: 8000 }]
+      {{- end }}
+{{- end }}
 {{- end }}
 {{- end }}
 ---
@@ -30,7 +39,7 @@ metadata:
   name: open
 spec:
   targetRefs:
-    {{- range $service, $paths := .Values.routes }}{{ if $paths.open }}
+    {{- range $service, $paths := .Values.routes }}{{ if and $paths.open (or (not $.Values.only) (has $service $.Values.only)) }}
     - { group: gateway.networking.k8s.io, kind: HTTPRoute, name: {{ $service }}-open }
     {{- end }}{{ end }}
   mergeType: StrategicMerge

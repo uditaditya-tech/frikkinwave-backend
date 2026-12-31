@@ -73,7 +73,7 @@ spec:
         # Every service's login. Cloud SQL lets nobody look passwords up, as Postgres
         # does locally.
         - name: users
-          secret: { secretName: {{ $name }}, defaultMode: 0440 }
+          secret: { secretName: {{ $one.users | default $name }}, defaultMode: 0440 }
 ---
 apiVersion: v1
 kind: Service

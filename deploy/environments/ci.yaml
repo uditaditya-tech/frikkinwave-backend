@@ -1,6 +1,10 @@
-# The throwaway cluster of the checks: one of everything, and made-up models.
+# The throwaway cluster of the checks: one of everything, made-up models, and pods that
+# scale from 1 to 2.
+selfHeal: false # tests break things on purpose
 service:
-  image: { pullPolicy: Never }
+  image: { registry: frikkinwave, pullPolicy: Never }
+  autoscale: { enabled: true, least: 1, most: 2 }
+  gradual: { pause: 40s, every: 10s, errors: 0.02, p99Seconds: 1 }
   settings:
     webUrl: http://localhost:3000
     publicUrl: http://localhost:18100
@@ -8,7 +12,6 @@ service:
     moderators: 7ed841c0-6203-5864-b4df-2991dde20b3d
 data:
   kafka: { storage: { size: 2Gi } }
-qdrant: {}
 gateway:
   webUrl: http://localhost:3000
   tokenIssuer: frikkinwave-ci
