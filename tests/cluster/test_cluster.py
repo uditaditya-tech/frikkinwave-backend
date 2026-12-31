@@ -6,12 +6,14 @@ Everything goes through the gateway, as a browser would.
 import asyncio
 import io
 import json
+import subprocess
 import threading
 import time
 import urllib.error
 import urllib.request
 import uuid
 from collections import Counter
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -31,6 +33,28 @@ from tests.cluster.browser import (
     run,
     until,
 )
+
+
+@pytest.fixture(scope="session", autouse=True)
+def gateway() -> Iterator[None]:
+    forward = subprocess.Popen(  # noqa: S603
+        [*KUBECTL, "-n", "envoy-gateway-system", "port-forward", "svc/api-gateway", "18100:80"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        deadline = time.monotonic() + 30
+        while True:
+            try:
+                call(None, "/v1/genres")
+                break
+            except OSError:
+                assert time.monotonic() < deadline, "the gateway never answered"
+                time.sleep(0.5)
+        yield
+    finally:
+        forward.terminate()
+        forward.wait()
 
 
 def test_somebody_joins_a_band_through_an_audition_and_a_fan_reads_it() -> None:
