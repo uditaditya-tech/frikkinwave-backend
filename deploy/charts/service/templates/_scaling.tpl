@@ -2,6 +2,8 @@
 {{- define "scaling" }}
 {{- $v := .root.Values }}
 {{- $scale := .w.scale }}
+{{- $root := .root }}
+{{- $name := .name }}
 {{- $prometheus := "http://prometheus-server.platform.svc:80" }}
 ---
 apiVersion: keda.sh/v1alpha1
@@ -33,7 +35,8 @@ spec:
     {{- range $group, $messages := $scale.lag }}
     - type: kafka
       metadata:
-        bootstrapServers: {{ $v.settings.kafka }}
+        # The full name: KEDA is in another namespace.
+        bootstrapServers: {{ $v.settings.kafka | replace ":" (printf ".%s.svc:" $root.Release.Namespace) }}
         consumerGroup: {{ $group }}
         lagThreshold: {{ $messages | quote }}
         offsetResetPolicy: earliest
@@ -42,14 +45,14 @@ spec:
     - type: prometheus
       metadata:
         serverAddress: {{ $prometheus }}
-        query: sum(rate(http_request_seconds_count{namespace="{{ $.root.Release.Namespace }}",workload="{{ $.name }}"}[1m]))
+        query: sum(rate(http_request_seconds_count{namespace="{{ $root.Release.Namespace }}",workload="{{ $name }}"}[1m]))
         threshold: {{ . | quote }}
     {{- end }}
     {{- with $scale.connections }}
     - type: prometheus
       metadata:
         serverAddress: {{ $prometheus }}
-        query: sum(open_connections{namespace="{{ $.root.Release.Namespace }}",workload="{{ $.name }}"})
+        query: sum(open_connections{namespace="{{ $root.Release.Namespace }}",workload="{{ $name }}"})
         threshold: {{ . | quote }}
     {{- end }}
 {{- end }}

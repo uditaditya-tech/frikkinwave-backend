@@ -2,6 +2,8 @@
 # scale from 1 to 2.
 selfHeal: false # tests break things on purpose
 service:
+  # A laptop runs all of it at once.
+  resources: { requests: { cpu: 20m, memory: 96Mi }, limits: { memory: 384Mi } }
   image: { registry: frikkinwave, pullPolicy: Never }
   autoscale: { enabled: true, least: 1, most: 2 }
   gradual: { pause: 30s, every: 5s, errors: 0.02, p99Seconds: 5 }

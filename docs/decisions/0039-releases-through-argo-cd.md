@@ -1,0 +1,29 @@
+# 0039. Releases through Argo CD
+
+Date: 2026-12-31. Status: accepted.
+
+```text
+merge --> images --> branch `releases`: staging.yaml ----> Argo CD --> staging
+                                             |
+              "Release to production" copies |
+                                             v
+                                       production.yaml --> Argo CD --> production, both regions
+```
+
+**The cluster pulls, nobody pushes.** Argo CD in each cluster compares it with this repository and makes it equal. GitHub has no way into a cluster, and a new cluster fills itself.
+
+**Which version runs is on a branch of its own,** `releases`, with one small file for each environment: a commit for the files, and a commit for each image. The plan had it on `main`. There, a robot would need the right to pass the protection of `main`, and every release would start the checks again. Its history is the list of releases, and going back is reverting one commit. Starting the workflow "Release to production" is the approval.
+
+**Everything waits for what it needs:** secrets, then Kafka, Redis and Qdrant, then services and gateway together. Migrations run before the new pods. A broken version is retried, and a fix is taken without waiting for that to end.
+
+**`feed-api` changes gradually: 10%, 50%, 100%.** Argo Rollouts asks the cluster's own Prometheus about the new pods alone, every 20 seconds: more than 2% errors, or 1% of requests slower than a second, twice, and all traffic goes back. The others replace one pod after another.
+
+**Pods follow the work, by KEDA:** CPU, messages waiting in Kafka, requests, or open connections. The table in the plan is tested against the files. No file names a number of pods where scaling is on.
+
+**Mumbai runs the same charts with `readOnly`:** Profile, Social, Feed and live alerts, without consumers, jobs, migrations and relays. A test holds that list to the load balancer's.
+
+**Metrics:** each cluster keeps everything for 6 hours, for scaling and going back. About twenty sums, named `kept:`, go to Grafana Cloud through Alloy, with logs and traces. The dashboard is code and uses only those, and a test asks a real Prometheus every query.
+
+**`make cloud-down` loses no event:** it closes the load balancer, waits until the outboxes and Kafka are empty, makes backups, and only then deletes. It ends with a list of what still costs money.
+
+**Not tested before step 13:** scaling by CPU, which needs a part that only Google's clusters have; Alloy sending to Grafana Cloud; two regions together; and everything that Google itself answers.

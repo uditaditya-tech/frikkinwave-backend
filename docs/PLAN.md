@@ -415,7 +415,7 @@ Each image is built once, tested in staging, and the same image goes to producti
 1. **Pull request.** All checks below must pass before merging.
 2. **Merge.** Only changed services are built, scanned, tagged with the commit and published.
 3. **Staging.** Argo CD deploys, migrations run first, then smoke, end-to-end and a 2-minute k6 test.
-4. **Approval.** Merging the change that updates the production version is the approval.
+4. **Approval.** Starting the workflow "Release to production" is the approval. It gives production what staging runs (decision 0039).
 5. **Production.** Mumbai first, then the US, with automatic rollback on errors or slow p99.
 
 If the cluster is switched off, the pipeline publishes the image and skips the deploy. The next start-up picks up the latest version.

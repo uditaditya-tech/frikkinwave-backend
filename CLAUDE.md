@@ -48,6 +48,8 @@ Add build, test and run commands here as they are created.
 - `make image SERVICE=auth`: build and scan one image. New migrations go in `services/<name>/src/*/migrations/versions/`; never edit a merged one.
 - `make test-stack`: test what `make up` started.
 - `make cluster`, `make test-cluster`, `make cluster-down`: the same in a throwaway Kubernetes, from `deploy/`. Needs kind, helm and about 5 GB, so `make down` first. Name the cluster in every `kubectl` and `helm` command: `--context kind-frikkinwave-check`.
+- `make cloud-up SIZE=small`, `make cloud-down`: switch Google Cloud on and off. They cost money: only when Udit asks.
+- `make dashboard`: print the Grafana dashboard. Its numbers come from the rules named `kept:` in `deploy/operators.yaml`.
 - `make load RATES=100,200 SECONDS=30`: measure Profile with k6. Write results worth keeping in `docs/MEASUREMENTS.md`.
 - `make load-likes RATE=500 SECONDS=60`: likes on one post, counted with batches and without.
 - `make load-feed LIMITS=0,10000,unlimited`: how fast posts arrive and feeds open, for each follower limit.

@@ -21,6 +21,14 @@ operators:
         envoyGateway:
           # Counts requests per person, for all gateway pods together. When this Redis
           # is down, everybody is let through.
+          provider:
+            type: Kubernetes
+            kubernetes:
+              rateLimitDeployment:
+                container:
+                  resources:
+                    requests: { cpu: 20m, memory: 64Mi }
+                    limits: { memory: 256Mi }
           rateLimit:
             backend:
               type: Redis

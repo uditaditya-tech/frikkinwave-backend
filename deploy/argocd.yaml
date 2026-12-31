@@ -11,6 +11,8 @@ values:
     params:
       # Its website is only reached through `kubectl port-forward`, which is encrypted.
       server.insecure: true
+      # scripts/argo.py says which part is not healthy.
+      controller.resource.health.persist: "true"
       # A new cluster downloads everything at once, so a chart can take over a minute.
       controller.repo.server.timeout.seconds: "240"
       applicationsetcontroller.enable.progressive.syncs: false

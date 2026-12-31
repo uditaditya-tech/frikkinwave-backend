@@ -33,3 +33,31 @@ The project and the billing account are not in Git. They are given as `TF_VAR_pr
 4. Enter the records from `terraform output dns_records` at the DNS provider. They never change.
 5. `uv run python -m scripts.cloud_secrets production`. It asks for the keys of others and makes the rest.
 6. At OpenAI, add Google as an identity provider with the `sub` from `terraform output models_identity`.
+7. At GitHub, the two variables that switch on `.github/workflows/publish.yml`. Neither is a secret:
+
+   ```bash
+   gh variable set GOOGLE_IDENTITY_PROVIDER --body "$(terraform output -raw github_identity_provider)"
+   ```
+
+   ```bash
+   gh variable set GOOGLE_IMAGES --body "$(terraform output -raw images)"
+   ```
+
+8. Start the workflow "Publish" once, for every image, and then "Release to production".
+9. Copy `deploy/cloud.example.yaml` to `.secrets/cloud.yaml` and fill it in.
+
+## Every time (step 14)
+
+```bash
+make cloud-up SIZE=small
+```
+
+```bash
+make cloud-down
+```
+
+Both show Terraform's plan and wait for a "yes". Each can be started again if it stopped halfway. Argo CD's own website, while a cluster is on:
+
+```bash
+KUBECONFIG=.secrets/kubeconfig-us kubectl -n argocd port-forward svc/argocd-server 8080:80
+```
