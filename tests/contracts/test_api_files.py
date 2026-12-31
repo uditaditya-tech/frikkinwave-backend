@@ -155,11 +155,10 @@ def test_fixed_lists_have_no_repeats(name: str) -> None:
 
 
 QUERY = {
-    "text": "drummer",
     "kinds": ["musician"],
     "instruments": ["drums"],
     "genres": [],
-    "city": "Noida",
+    "cities": ["Noida"],
     "country": "IN",
 }
 ARTICLE = {

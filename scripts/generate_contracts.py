@@ -1,4 +1,4 @@
-"""Turn contracts/proto and contracts/catalog into the Python package in libs/contracts."""
+"""Turn the protobuf files, the catalogs and the model schemas into libs/contracts."""
 
 import json
 import shutil
@@ -40,6 +40,11 @@ def main() -> None:
     for source in sorted((ROOT / "contracts/catalog").glob("*.yaml")):
         items = yaml.safe_load(source.read_text())["items"]
         (catalog / f"{source.stem}.json").write_text(json.dumps(items, ensure_ascii=False))
+    # What a model may answer, checked while running.
+    llm = OUTPUT / "frikkinwave/llm"
+    llm.mkdir()
+    for source in sorted((ROOT / "contracts/llm").glob("*.schema.json")):
+        shutil.copy(source, llm / source.name)
     print(f"Generated code for {len(sources)} protobuf files")
 
 

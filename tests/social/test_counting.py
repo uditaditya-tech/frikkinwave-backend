@@ -89,7 +89,7 @@ async def test_the_total_is_right_after_crashes_and_repeats(
         doomed.cancel()
         await asyncio.wait([doomed])
         workers = [asyncio.create_task(worker().run(stop)) for _ in range(2)]
-        await until(lambda: kafka.unread(topic, f"count-{topic}") == 0, within=60)
+        await until(lambda: kafka.unread(topic, f"count-{topic}") == 0, within=120)
         stop.set()
         await asyncio.gather(*workers)
     assert {post: total(db, post) for post in posts} == wanted

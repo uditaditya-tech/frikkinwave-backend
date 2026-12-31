@@ -80,6 +80,21 @@ class Cache:
         except (RedisError, OSError, TimeoutError) as error:
             self._give_it_a_rest(error)
 
+    async def count(self, key: str, by: int, *, keep: timedelta) -> int | None:
+        """Adds to a number and returns the new total. None if nobody can count now."""
+        if not self._is_usable():
+            return None
+        assert self._redis is not None  # noqa: S101 - usable
+        try:
+            async with self._redis.pipeline(transaction=True) as pipe:
+                pipe.incrby(key, by)
+                pipe.expire(key, keep, nx=True)
+                total, _ = await pipe.execute()
+        except (RedisError, OSError, TimeoutError) as error:
+            self._give_it_a_rest(error)
+            return None
+        return int(total)
+
     def _is_usable(self) -> bool:
         return self._redis is not None and asyncio.get_running_loop().time() >= self._resting_until
 

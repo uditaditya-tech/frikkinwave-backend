@@ -8,7 +8,7 @@ BASE  ?= refs/heads/main
 DOCKER_RUN := docker run --rm -v "$(CURDIR)":/repo:ro -w /repo
 
 .DEFAULT_GOAL := help
-.PHONY: help generate images image up down reset check lint contracts scan test test-stack load load-likes load-feed load-open format
+.PHONY: help generate images image up down reset check lint contracts scan test test-stack load load-likes load-feed load-open load-search quality-search resend format
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /|/' | column -t -s '|'
@@ -54,6 +54,21 @@ scan: ## Look for known vulnerabilities, secrets and unsafe settings
 		--scanners vuln,secret,misconfig --severity HIGH,CRITICAL --include-dev-deps \
 		--skip-dirs .venv --skip-dirs .git .
 
+load-search: ## How many searches one search-api answers, among 50,000 things
+	@(umask 077; docker compose exec -T auth service fake-users --count 500 \
+		--output /dev/stdout > .secrets/load-users.jsonl)
+	@uv run python -m scripts.load_search --k6 $(K6) --rates $(SEARCHES)
+
+LEAST ?= 0.25
+quality-search: ## 50 searches by words, meaning and both. Real model: MODEL=openai YES=1
+	@uv run python -m scripts.search_quality --least $(LEAST) --verbose \
+		$(if $(MODEL),--model $(MODEL)) $(if $(YES),--yes)
+
+# Harmless at any time: Search keeps whatever is newer.
+resend: ## Send everything to Search again, to rebuild its index
+	@for service in profile social concert opportunity; do \
+		docker compose run --rm --no-deps $$service resend || exit 1; done
+
 test: generate ## All tests, on real containers
 	uv run pytest
 
@@ -62,6 +77,7 @@ test-stack: ## Test what `make up` started
 
 # Fake people with tokens that work for two hours. k6 runs inside the same network.
 RATES   ?= 50,100,200,400
+SEARCHES ?= 100,150,200,300
 SECONDS ?= 20
 load: ## Measure Profile: make load RATES=100,200 SECONDS=30
 	@(umask 077; docker compose exec -T auth service fake-users --count 500 \

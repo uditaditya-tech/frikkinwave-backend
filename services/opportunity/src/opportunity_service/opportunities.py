@@ -83,7 +83,7 @@ def show(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _snapshot(row: dict[str, Any]) -> OpportunitySnapshot:
+def snapshot(row: dict[str, Any]) -> OpportunitySnapshot:
     found = OpportunitySnapshot(
         id=str(row["id"]),
         type=TYPES[row["type"]],
@@ -149,7 +149,7 @@ async def create(
         earlier = await already_posted(conn, author, body.client_request_id)
         assert earlier is not None  # noqa: S101 - the insert has just met it
         return earlier
-    fact = OpportunityPosted(opportunity=_snapshot(row), share_to_feed=body.share_to_feed)
+    fact = OpportunityPosted(opportunity=snapshot(row), share_to_feed=body.share_to_feed)
     await publish(conn, row["id"], OpportunityEvent(opportunity_posted=fact), user, row["version"])
     return show(row)
 
@@ -192,7 +192,7 @@ async def update(
         closes=after_it["closes_at"],
     )
     assert row is not None  # noqa: S101 - the row is locked
-    fact = OpportunityUpdated(opportunity=_snapshot(row))
+    fact = OpportunityUpdated(opportunity=snapshot(row))
     await publish(conn, row["id"], OpportunityEvent(opportunity_updated=fact), user, row["version"])
     return show(row)
 

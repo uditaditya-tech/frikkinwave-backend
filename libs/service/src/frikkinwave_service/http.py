@@ -25,6 +25,8 @@ from frikkinwave_service.tokens import InvalidToken, TokenVerifier, User
 log = Log(__name__)
 # At DEBUG it writes down every frame of a socket, and so people's messages.
 logging.getLogger("uvicorn.error").setLevel(logging.INFO)
+# It writes whole addresses, and those hold what people search for.
+logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
 DURATION = Histogram("http_request_seconds", "REST requests", ["method", "route", "status"])
 # Replicas lag behind a little. For the next few seconds this browser's reads go to
 # the primary, in every service, so people always see what they just changed.

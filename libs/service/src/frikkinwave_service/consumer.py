@@ -74,6 +74,7 @@ class _Consumer[M: Message]:
         topics: Mapping[str, type[M]],
         *,
         bootstrap: str,
+        group: str = "",  # its place in Kafka, if that is not its name
         batch: int = 1,
         attempts: int = 5,
         keep_alive_every: float = 10.0,
@@ -87,7 +88,7 @@ class _Consumer[M: Message]:
         self._dead_letters = Publisher(bootstrap)
         self._settings = {
             "bootstrap.servers": bootstrap,
-            "group.id": name,
+            "group.id": group or name,
             "enable.auto.commit": False,
             "auto.offset.reset": "earliest",
             # Adding a pod moves only the partitions it takes over.
@@ -97,6 +98,7 @@ class _Consumer[M: Message]:
         self._thread = ThreadPoolExecutor(1, thread_name_prefix=f"kafka-{name}")
         self._waiting: list[_Raw] = []
         self._done: dict[Partition, int] = {}
+        self._saved: dict[Partition, int] = {}
         self._lost: set[Partition] = set()
         self._paused = False
 
@@ -132,8 +134,11 @@ class _Consumer[M: Message]:
         if self._paused:
             client.resume(client.assignment())
             self._paused = False
-        self._done.clear()
+        for place in self._lost:
+            self._done.pop(place, None)
+            self._saved.pop(place, None)
         self._lost.clear()
+        self._commit(client)  # if that failed before, nobody else would try again
         early, self._waiting = self._waiting, []
         return early or self._fetch(client, 500, 0.5)
 
@@ -180,18 +185,21 @@ class _Consumer[M: Message]:
         self._lost |= {(p.topic, p.partition) for p in partitions}
 
     def _commit(self, client: confluent_kafka.Consumer) -> None:
-        offsets = [
-            TopicPartition(topic, partition, offset)
-            for (topic, partition), offset in self._done.copy().items()
-            if (topic, partition) not in self._lost
-        ]
-        if not offsets:
+        new = {
+            place: offset
+            for place, offset in self._done.copy().items()
+            if place not in self._lost and self._saved.get(place) != offset
+        }
+        if not new:
             return
+        offsets = [TopicPartition(*place, offset) for place, offset in new.items()]
         try:
             client.commit(offsets=offsets, asynchronous=False)
         except KafkaException as error:
             # The events were handled. Reading them again is harmless.
             log.warning("Could not save the position", kafka_error=error.args[0].name())
+        else:
+            self._saved |= new
 
     # --- In the event loop ---
 
@@ -396,11 +404,17 @@ class JobConsumer[M: Message](_Consumer[M]):
         handle: Callable[[M], Awaitable[None]],
         *,
         bootstrap: str,
+        group: str = "",
         attempts: int = 5,
         keep_alive_every: float = 10.0,
     ) -> None:
         super().__init__(
-            name, topics, bootstrap=bootstrap, attempts=attempts, keep_alive_every=keep_alive_every
+            name,
+            topics,
+            bootstrap=bootstrap,
+            group=group,
+            attempts=attempts,
+            keep_alive_every=keep_alive_every,
         )
         self._handle = handle
 

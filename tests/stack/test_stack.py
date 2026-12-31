@@ -7,6 +7,7 @@ import random
 import subprocess
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from collections.abc import Callable
@@ -26,7 +27,7 @@ from frikkinwave.events.v1.metadata_pb2 import EventMetadata
 from frikkinwave.events.v1.profile_pb2 import ProfileEvent
 from frikkinwave_service.database import Database
 from PIL import Image
-from qdrant_client import QdrantClient
+from qdrant_client import QdrantClient, models
 
 ROOT = Path(__file__).parent.parent.parent
 CORE = ["auth", "profile", "social", "concert", "opportunity", "news"]
@@ -93,9 +94,38 @@ def test_kafka_has_every_topic() -> None:
     }
 
 
-def test_qdrant_answers() -> None:
-    client = QdrantClient(url="http://127.0.0.1:16333", timeout=10)
-    assert isinstance(client.get_collections().collections, list)
+def search(user: dict[str, str], acting: str, words: str) -> list[str]:
+    address = f"http://127.0.0.1:18009/v1/search?q={urllib.parse.quote(words)}"
+    return [item["id"] for item in send(user, address, acting=acting)["items"]]
+
+
+def wait_until_found(
+    user: dict[str, str], acting: str, name: str, profile: str, *, expected: bool = True
+) -> float:
+    """Returns how many seconds it took. Others with a similar name may be found too."""
+    start = time.monotonic()
+    while (profile in search(user, acting, name)) != expected:
+        assert time.monotonic() - start < 20, f"Search never heard of {profile}"
+        time.sleep(1)
+    return time.monotonic() - start
+
+
+def test_a_new_band_is_found_within_seconds_and_after_a_rebuild() -> None:
+    user, name = make_fake_user(), f"Zebra{uuid.uuid4().hex[:12]}"
+    me = make_profile(user)["id"]
+    band = make_profile(user, "band", display_name=name)["id"]
+    assert wait_until_found(user, me, name, band) < 10
+
+    qdrant = QdrantClient(url="http://127.0.0.1:16333", timeout=10)
+    qdrant.delete("search", models.PointIdsList(points=[band]), wait=True)
+    assert band not in search(user, me, name)
+    subprocess.run(
+        ["docker", "compose", "run", "--rm", "--no-deps", "-T", "profile", "resend"],  # noqa: S607
+        cwd=ROOT,
+        capture_output=True,
+        check=True,
+    )
+    wait_until_found(user, me, name, band)
 
 
 def test_shared_library_works_through_pgbouncer() -> None:
@@ -278,7 +308,9 @@ def test_a_moderator_hides_a_reported_profile_and_shows_it_again() -> None:
     """Social decides, Profile hides, and Social hears of it. Then all of it back."""
     author, fan = make_fake_user(), make_fake_user()
     moderator = make_fake_user(10**12)  # listed in .env by scripts/dev_env.py
-    profile = make_profile(author)["id"]
+    name = f"Lynx{uuid.uuid4().hex[:12]}"
+    profile, reader = make_profile(author, display_name=name)["id"], make_profile(fan)["id"]
+    wait_until_found(fan, reader, name, profile)
     social = "http://127.0.0.1:18003/v1"
 
     def wait_until_hidden(expected: bool) -> None:
@@ -309,8 +341,10 @@ def test_a_moderator_hides_a_reported_profile_and_shows_it_again() -> None:
     decision = {"action": "hide_profile"}
     action = send(moderator, f"{social}/moderation/cases/{found[0]}/decide", decision)
     wait_until_hidden(True)
+    wait_until_found(fan, reader, name, profile, expected=False)
     send(moderator, f"{social}/moderation/actions/{action['id']}/undo", {"note": "a test"})
     wait_until_hidden(False)
+    wait_until_found(fan, reader, name, profile)
 
 
 def make_venue(user: dict[str, str]) -> str:

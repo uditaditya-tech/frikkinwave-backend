@@ -1,0 +1,135 @@
+# 50 searches and what each should find, for `make quality-search`.
+#
+# Everyone and everything here is made up. "find" lists every good result: somebody who
+# searched for this would be glad to see it. The order does not matter.
+
+people:
+  - { id: asha, kind: musician, name: Asha Verma, bio: "Double-kick drummer. Slayer and Sepultura raised me. Looking for loud people.", plays: [Drums], genres: [Metal, Thrash metal], city: Noida, country: IN }
+  - { id: ravi, kind: musician, name: Ravi Menon, bio: "Jazz drummer, brushes and swing. Teaches on weekends.", plays: [Drums], genres: [Jazz], city: Bengaluru, country: IN }
+  - { id: kenji, kind: musician, name: 佐藤健二, bio: "東京でドラムを叩いています。メタルとハードロックが好きです。", plays: [Drums], genres: [Metal, Hard rock], city: Tokyo, country: JP }
+  - { id: hanako, kind: musician, name: 山田花子, bio: "ピアノの先生です。結婚式やカフェで演奏します。", plays: [Piano], genres: [Classical, Jazz], city: Osaka, country: JP }
+  - { id: meera, kind: musician, name: Meera Iyer, bio: "Trained in Carnatic vocals since I was six. Now mixing ragas with electronic beats.", plays: [Vocals], genres: [Carnatic, Electronic], city: Chennai, country: IN }
+  - { id: arjun, kind: musician, name: Arjun Rao, bio: "Bassist. Slap, funk, a bit of Jaco. I have a car and never miss a rehearsal.", plays: [Bass guitar], genres: [Funk, Jazz fusion], city: Mumbai, country: IN }
+  - { id: zoya, kind: musician, name: Zoya Khan, bio: "Ghazals and thumri. My grandmother taught me every song I know.", plays: [Vocals, Harmonium], genres: [Ghazal, Hindustani classical], city: Lucknow, country: IN }
+  - { id: kabir, kind: musician, name: Kabir Singh, bio: "Sufi singer. Qawwali nights every Thursday.", plays: [Vocals], genres: [Sufi, Qawwali], city: Delhi, country: IN }
+  - { id: dev, kind: musician, name: Dev Malhotra, bio: "I make beats in my bedroom. Trap, drill, lo-fi. Send me your verses.", plays: [Production], genres: [Hip hop, Trap, Lo-fi], city: Delhi, country: IN }
+  - { id: naina, kind: musician, name: Naina Das, bio: "Rapper. Bengali and Hindi. Two mixtapes out.", plays: [Rap], genres: [Hip hop], city: Kolkata, country: IN }
+  - { id: tom, kind: musician, name: Tom Becker, bio: "Shoegaze guitarist with too many pedals. Moved to Berlin for the noise.", plays: [Electric guitar], genres: [Alternative rock], city: Berlin, country: DE }
+  - { id: lena, kind: musician, name: Lena Fischer, bio: "Cellist, conservatory trained. Happy to record strings for your songs remotely.", plays: [Cello], genres: [Classical, Soundtrack], city: Berlin, country: DE }
+  - { id: farhan, kind: musician, name: Farhan Ali, bio: "Tabla player. Accompanied dancers and singers for fifteen years.", plays: [Tabla], genres: [Hindustani classical], city: Varanasi, country: IN }
+  - { id: priya, kind: musician, name: Priya Nair, bio: "Violin. Weddings, studio sessions, and the odd folk metal gig.", plays: [Violin], genres: [Classical, Folk], city: Kochi, country: IN }
+  - { id: sam, kind: musician, name: Sam O'Neill, bio: "Singer-songwriter with an acoustic guitar and sad stories.", plays: [Acoustic guitar, Vocals], genres: [Singer-songwriter, Folk], city: London, country: GB }
+  - { id: ines, kind: musician, name: Inés García, bio: "Trompetista. Salsa, latin jazz y mucho ritmo.", plays: [Trumpet], genres: [Latin, Jazz], city: Madrid, country: ES }
+  - { id: yuki, kind: musician, name: Yuki Tanaka, bio: "I play shamisen, the three-stringed lute, over drum and bass.", plays: [Shamisen], genres: [Drum and bass, Experimental], city: Kyoto, country: JP }
+  - { id: rohan, kind: musician, name: Rohan Kapoor, bio: "Lead guitarist, 80s hard rock solos. Cover bands welcome.", plays: [Electric guitar], genres: [Hard rock, Classic rock], city: Noida, country: IN }
+  - { id: ana, kind: musician, name: Ana Lopes, bio: "Techno DJ. Vinyl only. Residency on Fridays.", plays: [Turntables], genres: [Techno, House], city: Lisbon, country: PT }
+  - { id: vik, kind: musician, name: Vikram Joshi, bio: "वायलिन और बाँसुरी बजाता हूँ। शास्त्रीय संगीत से प्यार है।", plays: [Bansuri, Violin], genres: [Hindustani classical], city: Pune, country: IN }
+  - { id: nora, kind: musician, name: Nora Quinn, bio: "New to the keys, looking for patient people to practise with.", plays: [Keyboard], genres: [Pop], city: Dublin, country: IE }
+  - { id: omar, kind: musician, name: Omar Haddad, bio: "Mixing and mastering engineer. I make demos sound like records.", plays: [Production], genres: [Pop, Rock], city: Dubai, country: AE }
+  - { id: monsoon, kind: band, name: Monsoon Riot, bio: "Five-piece metalcore from the wrong side of the Yamuna.", genres: [Metalcore], city: Noida, country: IN }
+  - { id: teacups, kind: band, name: The Paper Teacups, bio: "Gentle indie pop with glockenspiels.", genres: [Indie pop], city: Mumbai, country: IN }
+  - { id: kaala, kind: band, name: Kaala Paani, bio: "Folk songs of the hills played very loud.", genres: [Folk, Rock], city: Shillong, country: IN }
+  - { id: neon, kind: band, name: Neon Ramen, bio: "Synths, city lights and heartbreak. Tokyo at 3 am.", genres: [Pop, Electronic], city: Tokyo, country: JP }
+  - { id: brass, kind: band, name: Second Line Social, bio: "Ten horns and a sousaphone. We play streets, weddings and funerals.", genres: [Jazz, Funk], city: New Orleans, country: US }
+  - { id: metalbox, kind: band, name: Delhi Metal Box, bio: "Not a metal band. Quiet ambient music made with kitchen tins.", genres: [Ambient, Experimental], city: Delhi, country: IN }
+  - { id: qawwal, kind: band, name: Nizami Party, bio: "A family of qawwals, seven generations.", genres: [Qawwali], city: Delhi, country: IN }
+  - { id: dimroom, kind: jampad, name: Dim Room, bio: "Rehearsal room with a drum kit, two amps and thick walls. Open all night.", city: Noida, country: IN }
+  - { id: loft, kind: jampad, name: Loft 9, bio: "Sunny practice space with an upright piano. No loud bands please.", city: Mumbai, country: IN }
+  - { id: basement, kind: jampad, name: スタジオ地下, bio: "24時間営業のリハーサルスタジオ。ドラムセットあり。", city: Tokyo, country: JP }
+  - { id: frog, kind: venue, name: The Blue Frog Garden, bio: "Open-air stage under banyan trees, 300 people.", city: Mumbai, country: IN }
+  - { id: cellar, kind: venue, name: Cellar 41, bio: "A basement jazz club. Candles, red wine, no talking during solos.", city: Delhi, country: IN }
+  - { id: anvil, kind: venue, name: The Anvil, bio: "Sticky floors, loud nights. Punk, hardcore, metal.", city: Berlin, country: DE }
+  - { id: temple, kind: venue, name: Saraswati Hall, bio: "A seated hall for classical concerts with a natural echo.", city: Chennai, country: IN }
+
+things:
+  - { id: p_pedal, kind: post, by: tom, text: "Finally found the fuzz tone I have been chasing for two years. Three pedals in a row, all on eleven." }
+  - { id: p_wrist, kind: post, by: asha, text: "My wrists hurt after blast beats. Any stretches that helped you?" }
+  - { id: p_strings, kind: post, by: lena, text: "Recorded a string quartet part by myself, one voice at a time." }
+  - { id: p_stagefright, kind: post, by: nora, text: "First open mic tonight. My hands are shaking and I forgot every chord." }
+  - { id: p_rice, kind: post, by: dev, text: "Sampled my mother's pressure cooker for this beat." }
+  - { id: p_riyaz, kind: post, by: zoya, text: "रोज़ सुबह पाँच बजे रियाज़। आवाज़ अब खुल रही है।" }
+  - { id: p_vinyl, kind: post, by: ana, text: "Digging through a flea market crate: twelve records for ten euros." }
+  - { id: p_stolen, kind: post, by: arjun, text: "Somebody took my bass from the van in Andheri last night. Red Jazz Bass, broken tuning peg. Please share." }
+  - { id: p_moon, kind: post, by: kenji, text: "新しいスネアを買いました。音が最高です。" }
+  - { id: p_split, kind: post, by: monsoon, text: "After six years we are taking a break. Thank you for every bruise." }
+  - { id: p_tuning, kind: post, by: farhan, text: "How I tune my tabla when the air is humid: slowly, and with prayer." }
+  - { id: p_voice, kind: post, by: meera, text: "Lost my voice two days before the show. Honey, steam, silence." }
+  - { id: c_thrash, kind: concert, by: anvil, title: "Thrash Till Death", text: "Four bands, one pit. Doors at 8." }
+  - { id: c_candle, kind: concert, by: cellar, title: "Coltrane by Candlelight", text: "A quartet plays A Love Supreme from start to end." }
+  - { id: c_margazhi, kind: concert, by: temple, title: "Margazhi Evening", text: "Three hours of Carnatic music. Vocals, mridangam and veena." }
+  - { id: c_monsoon, kind: concert, by: frog, title: "Rain Songs", text: "Indie bands play outside in July. Bring an umbrella." }
+  - { id: c_kids, kind: concert, by: frog, title: "Little Ears", text: "A morning concert for children under six and their parents." }
+  - { id: c_sufi, kind: concert, by: cellar, title: "Sama", text: "A night of Sufi poetry and qawwali with the Nizami Party." }
+  - { id: c_noise, kind: concert, by: anvil, title: "Wall of Sound", text: "Shoegaze and noise. Free earplugs." }
+  - { id: a_drums, kind: audition, by: monsoon, title: "Drummer wanted", text: "Fast feet, own cymbals. We tour in March." }
+  - { id: a_singer, kind: audition, by: teacups, title: "We need a second voice", text: "Soft harmonies, shy people welcome." }
+  - { id: a_keys, kind: audition, by: neon, title: "キーボード募集", text: "シンセが好きな人。週一回リハーサル。" }
+  - { id: a_bass, kind: audition, by: kaala, title: "Bass player for a summer tour", text: "Three weeks in the mountains. Food and fuel paid." }
+  - { id: a_horn, kind: audition, by: brass, title: "Trombone chair open", text: "You read charts and can walk while playing." }
+  - { id: j_blues, kind: jam, by: rohan, title: "Sunday blues jam", text: "Twelve bars, any instrument, no egos." }
+  - { id: j_beginners, kind: jam, by: nora, title: "Slow jam for beginners", text: "Three chords, lots of tea." }
+  - { id: j_raga, kind: jam, by: vik, title: "Raga Yaman in the evening", text: "Tanpura ready. Looking for a tabla player to sit with." }
+  - { id: j_modular, kind: jam, by: yuki, title: "Machines and strings", text: "Bring something electronic and we improvise for an hour." }
+  - { id: n_tour, kind: news, title: "Veteran thrash band announces farewell world tour", text: "Iron Valley", country: US, genres: [Thrash metal] }
+  - { id: n_award, kind: news, title: "Playback singer wins national award for the third time", text: "Sunidhi Rao", country: IN, genres: [Bollywood] }
+  - { id: n_festival, kind: news, title: "Desert festival moves to a new site after floods", text: "", country: IN, genres: [Folk] }
+  - { id: n_ai, kind: news, title: "Streaming service will label songs made by machines", text: "", country: SE, genres: [] }
+  - { id: n_death, kind: news, title: "Pioneer of city pop dies at 78", text: "大沢ミドリ", country: JP, genres: [J-Pop] }
+  - { id: n_ticket, kind: news, title: "Ticket seller fined over hidden fees", text: "", country: GB, genres: [] }
+
+searches:
+  # An instrument, a genre, a city: what filters are for.
+  - { group: filters, q: "metal drummer in Noida", find: [asha] }
+  - { group: filters, q: "drummer in Tokyo", find: [kenji] }
+  - { group: filters, q: "jazz drummer", find: [ravi] }
+  - { group: filters, q: "bassist Mumbai", find: [arjun] }
+  - { group: filters, q: "guitarist in Berlin", find: [tom] }
+  - { group: filters, q: "tabla player", find: [farhan, j_raga] }
+  - { group: filters, q: "violin players in India", find: [priya, vik] }
+  - { group: filters, q: "bands in Delhi", find: [metalbox, qawwal] }
+  - { group: filters, q: "rehearsal room in Noida", find: [dimroom] }
+  - { group: filters, q: "venues in Berlin", find: [anvil] }
+  - { group: filters, q: "hip hop producer", find: [dev] }
+  - { group: filters, q: "singers in Delhi", find: [kabir] }
+  # The exact name. Must always come first.
+  - { group: names, q: "Monsoon Riot", find: [monsoon] }
+  - { group: names, q: "Delhi Metal Box", find: [metalbox] }
+  - { group: names, q: "paper teacups", find: [teacups] }
+  - { group: names, q: "Asha Verma", find: [asha] }
+  - { group: names, q: "Cellar 41", find: [cellar] }
+  - { group: names, q: "nizami party", find: [qawwal, c_sufi] }
+  - { group: names, q: "ines garcia", find: [ines] }
+  - { group: names, q: "佐藤健二", find: [kenji] }
+  # Said in other words than the ones in the text.
+  - { group: meaning, q: "someone to play percussion at my heavy band", find: [asha, kenji] }
+  - { group: meaning, q: "quiet place to practise piano", find: [loft] }
+  - { group: meaning, q: "nervous before performing", find: [p_stagefright] }
+  - { group: meaning, q: "stolen instrument", find: [p_stolen] }
+  - { group: meaning, q: "band breaking up", find: [p_split] }
+  - { group: meaning, q: "guitar effects distortion", find: [p_pedal, tom] }
+  - { group: meaning, q: "sore throat before a gig", find: [p_voice] }
+  - { group: meaning, q: "things to do with toddlers", find: [c_kids] }
+  - { group: meaning, q: "romantic date night with live music", find: [c_candle, cellar] }
+  - { group: meaning, q: "string section for my recording", find: [lena, p_strings, priya] }
+  - { group: meaning, q: "play with other newcomers", find: [j_beginners, nora] }
+  - { group: meaning, q: "devotional music at night", find: [c_sufi, kabir, qawwal] }
+  - { group: meaning, q: "artificial intelligence and music", find: [n_ai] }
+  - { group: meaning, q: "brass band for a wedding", find: [brass] }
+  - { group: meaning, q: "make my recording sound professional", find: [omar] }
+  - { group: meaning, q: "buying old records", find: [p_vinyl] }
+  - { group: meaning, q: "last concert ever of a famous group", find: [n_tour] }
+  - { group: meaning, q: "pain from drumming", find: [p_wrist] }
+  # The search and the text are in different languages.
+  - { group: languages, q: "東京 ドラマー", find: [kenji] }
+  - { group: languages, q: "ピアノ 大阪", find: [hanako] }
+  - { group: languages, q: "リハーサルスタジオ", find: [basement] }
+  - { group: languages, q: "new snare drum", find: [p_moon] }
+  - { group: languages, q: "synth player wanted Tokyo", find: [a_keys] }
+  - { group: languages, q: "बाँसुरी", find: [vik] }
+  - { group: languages, q: "morning vocal practice", find: [p_riyaz] }
+  - { group: languages, q: "trumpet player for salsa", find: [ines] }
+  # Asking for one kind of thing, and typing mistakes.
+  - { group: kinds, q: "auditions for bass players", find: [a_bass] }
+  - { group: kinds, q: "jam session this weekend", find: [j_blues, j_beginners, j_raga, j_modular] }
+  - { group: kinds, q: "carnatic concert", find: [c_margazhi] }
+  - { group: kinds, q: "shoegase gitarist", find: [tom] }

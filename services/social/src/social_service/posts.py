@@ -266,6 +266,12 @@ async def checked(conn: Connection, event: MediaEvent) -> None:
 
 
 async def _announce(conn: Connection, post: dict[str, Any]) -> None:
+    images = await images_of(conn, post["id"])
+    fact = as_published(post, images[post["id"]])
+    await publish(conn, post["id"], SocialEvent(post_published=fact))
+
+
+def as_published(post: dict[str, Any], images: list[dict[str, Any]]) -> PostPublished:
     fact = PostPublished(
         post_id=str(post["id"]),
         author_profile_id=str(post["author_profile_id"]),
@@ -277,8 +283,8 @@ async def _announce(conn: Connection, post: dict[str, Any]) -> None:
                 width=image["width"],
                 height=image["height"],
             )
-            for image in (await images_of(conn, post["id"]))[post["id"]]
+            for image in images
         ],
     )
     fact.published_at.FromDatetime(post["published_at"])
-    await publish(conn, post["id"], SocialEvent(post_published=fact))
+    return fact

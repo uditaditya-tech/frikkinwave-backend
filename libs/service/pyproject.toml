@@ -25,6 +25,8 @@ dependencies = [
 storage = ["boto3"]
 # For services that use Redis, as a cache or for live messages.
 cache = ["redis"]
+# For services that ask an AI model.
+models = ["httpx", "jsonschema", "redis"]
 
 [tool.uv.sources]
 frikkinwave-contracts = { workspace = true }

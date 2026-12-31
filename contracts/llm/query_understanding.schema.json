@@ -1,12 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Query understanding",
-  "description": "Splits a search such as 'metal drummer in Noida' into filters and remaining text.",
+  "description": "Filters found in a search such as 'metal drummer in Noida'. The search itself always uses the whole text.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["text", "kinds", "instruments", "genres", "city", "country"],
+  "required": ["kinds", "instruments", "genres", "cities", "country"],
   "properties": {
-    "text": { "type": "string", "maxLength": 200, "description": "The meaning to search for, in the user's language." },
     "kinds": {
       "type": "array",
       "maxItems": 9,
@@ -15,7 +14,7 @@
     },
     "instruments": { "type": "array", "maxItems": 5, "uniqueItems": true, "items": { "type": "string", "maxLength": 50 } },
     "genres": { "type": "array", "maxItems": 5, "uniqueItems": true, "items": { "type": "string", "maxLength": 50 } },
-    "city": { "type": ["string", "null"], "maxLength": 100 },
+    "cities": { "type": "array", "maxItems": 5, "description": "The one city that is named, in each common spelling and script.", "items": { "type": "string", "maxLength": 100 } },
     "country": { "type": ["string", "null"], "pattern": "^[A-Z]{2}$" }
   }
 }

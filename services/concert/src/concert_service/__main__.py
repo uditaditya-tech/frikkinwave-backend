@@ -1,4 +1,4 @@
-"""python -m concert_service serve | remind | migrate"""
+"""python -m concert_service serve | remind | resend | migrate"""
 
 import argparse
 import asyncio
@@ -10,12 +10,14 @@ from frikkinwave_service import migrations, runtime
 from frikkinwave_service.consumer import EventConsumer
 from frikkinwave_service.database import Database
 from frikkinwave_service.http import HttpServer
+from frikkinwave_service.kafka import Publisher
 from frikkinwave_service.logs import Log
 from frikkinwave_service.program import admin_port, program
+from frikkinwave_service.resend import resend
 from frikkinwave_service.rpc import channel
 from frikkinwave_service.tokens import KeySet, TokenVerifier
 
-from concert_service import api, reactions, reminders
+from concert_service import api, reactions, reminders, searchable
 from concert_service.access import Access
 from concert_service.settings import Settings
 
@@ -65,6 +67,17 @@ async def remind() -> bool:
     return True
 
 
+async def resend_all() -> bool:
+    """Search can then rebuild its index. Harmless at any time."""
+    async with (
+        program("concert-service"),
+        Database(os.environ["DATABASE_URL"], connections=1, wait=30) as database,
+    ):
+        publisher = Publisher(os.environ["KAFKA_BOOTSTRAP"])
+        await resend(database, publisher, "concert-service", searchable.page)
+    return True
+
+
 async def migrate() -> bool:
     async with program("concert-service"):
         await asyncio.to_thread(
@@ -79,12 +92,15 @@ async def main() -> bool:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("serve", help="the REST API and the event consumer")
     commands.add_parser("remind", help="announce the concerts of the next 24 hours, once each")
+    commands.add_parser("resend", help="send everything to Search again")
     commands.add_parser("migrate", help="bring the database up to date")
     match parser.parse_args().command:
         case "serve":
             return await serve()
         case "remind":
             return await remind()
+        case "resend":
+            return await resend_all()
         case _:
             return await migrate()
 

@@ -5,9 +5,12 @@ import uuid
 from collections import defaultdict
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
+from typing import Any
 
+import confluent_kafka
 import pytest
 import yaml
+from confluent_kafka import KafkaError, KafkaException
 from frikkinwave.events.v1.metadata_pb2 import EventMetadata
 from frikkinwave.events.v1.moderation_pb2 import ModerationEvent, UserBanDecided
 from frikkinwave_service.consumer import AfterCommit, EventConsumer, Handler
@@ -360,3 +363,46 @@ async def test_long_work_does_not_cost_the_consumer_its_partitions(
 def test_handled_events_are_remembered_longer_than_kafka_keeps_them() -> None:
     topics = yaml.safe_load((conftest.CONTRACTS / "kafka/topics.yaml").read_text())["topics"]
     assert max(topic["retention_hours"] for topic in topics.values()) < 14 * 24
+
+
+async def test_a_position_that_could_not_be_saved_is_saved_later(
+    db: conftest.Database, kafka: Kafka, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Even if no event follows. Otherwise it looks forever as if some were waiting."""
+    refused: list[object] = []
+
+    class Moody(confluent_kafka.Consumer):
+        def commit(self, *args: Any, **more: Any) -> Any:
+            if len(refused) < 2:
+                refused.append(more)
+                raise KafkaException(KafkaError(KafkaError.REBALANCE_IN_PROGRESS))
+            return super().commit(*args, **more)
+
+    monkeypatch.setattr(confluent_kafka, "Consumer", Moody)
+    topic = kafka.topic()
+    await put(kafka, topic, [ready_made(name) for name in "abc"])
+    async with Database(db.dsn) as database, running(consumer(kafka, topic, database)):
+        await until(lambda: kafka.unread(topic, f"c-{topic}") == 0, within=20)
+    assert len(refused) == 2
+    assert people(db, topic) == ["a", "b", "c"]
+
+
+def test_a_lost_partition_is_never_saved_again() -> None:
+    """Its new owner is further by now. An old position would send it back."""
+    saved: list[list[Any]] = []
+
+    class Client:
+        def commit(self, *, offsets: list[Any], asynchronous: bool) -> None:
+            assert not asynchronous
+            saved.append([(place.partition, place.offset) for place in offsets])
+
+        def consume(self, _count: int, _wait: float) -> list[Any]:
+            return []
+
+    one: Any = EventConsumer("c", {}, saving(""), database=Database(""), bootstrap="nowhere")
+    client = Client()
+    one._done = {("t", 0): 5, ("t", 1): 7}
+    one._taken(client, [confluent_kafka.TopicPartition("t", 0)])
+    for _ in range(3):
+        one._read(client)
+    assert saved == [[(1, 7)]]

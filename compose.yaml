@@ -136,6 +136,28 @@ x-notification: &notification
     TOKEN_AUDIENCE: frikkinwave
     AUTH_KEYS_URL: http://auth:8000/.well-known/jwks.json
 
+x-search: &search
+  image: frikkinwave/search
+  build: { context: ., args: { SERVICE: search } }
+  environment: &search-settings
+    QDRANT_URL: http://qdrant:6333
+    CACHE_URL: redis://redis-cache:6379/0
+    KAFKA_BOOTSTRAP: kafka:9092
+    PROFILE_ADDRESS: dns:///profile:50051
+    # pretend is free and understands nothing. openai costs money and needs the key.
+    MODELS: ${MODELS:-pretend}
+    OPENAI_KEY: ${OPENAI_API_KEY:-}
+    MODEL_DOLLARS_A_DAY: ${MODEL_DOLLARS_A_DAY:-0.25}
+    PRETEND_DELAY_MS: ${PRETEND_DELAY_MS:-0}
+    # New searches a day that a model reads. After that, words must do.
+    MODEL_SEARCHES_A_DAY: ${MODEL_SEARCHES_A_DAY:-500}
+    # A new model needs a new collection. search_service/__main__.py says how.
+    COLLECTION: ${SEARCH_COLLECTION:-search_v1}
+    TOKEN_ISSUER: frikkinwave-local
+    TOKEN_AUDIENCE: frikkinwave
+    AUTH_KEYS_URL: http://auth:8000/.well-known/jwks.json
+    MEDIA_URL: ${R2_PUBLIC_URL:-}
+
 x-health: &health
   interval: 3s
   timeout: 3s
@@ -271,7 +293,7 @@ services:
     volumes:
       - qdrant:/qdrant/storage
     ports: ["127.0.0.1:16333:6333", "127.0.0.1:16334:6334"]
-    mem_limit: 512m
+    mem_limit: 1g  # building an index over 50,000 things needs more than 512 MB
     healthcheck:
       # The image has no curl.
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/6333 && printf 'GET /readyz HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
@@ -522,6 +544,34 @@ services:
       notification-migrate: { condition: service_completed_successfully }
       pgbouncer-activity: { condition: service_healthy }
       redis-live: { condition: service_healthy }
+
+  search-prepare:
+    <<: [*search, *service]
+    command: ["prepare"]
+    environment:
+      <<: *search-settings
+      # One machine locally. In the cloud 6 parts with 2 copies each.
+      QDRANT_SHARDS: 1
+      QDRANT_COPIES: 1
+    healthcheck: { disable: true }
+    depends_on:
+      qdrant: { condition: service_healthy }
+
+  search-indexer:
+    <<: [*search, *service]
+    command: ["index"]
+    depends_on:
+      search-prepare: { condition: service_completed_successfully }
+      redis-cache: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  search-api:
+    <<: [*search, *service]
+    command: ["serve"]
+    ports: ["127.0.0.1:18009:8000"]
+    depends_on:
+      search-prepare: { condition: service_completed_successfully }
+      redis-cache: { condition: service_healthy }
 
   media-worker:
     <<: *service

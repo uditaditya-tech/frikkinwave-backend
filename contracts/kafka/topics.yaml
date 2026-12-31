@@ -50,3 +50,9 @@ topics:
   opportunity.events.notification.dlq: { partitions: 1, retention_hours: 312 }
   profile.events.notification-profiles.dlq: { partitions: 1, retention_hours: 312 }
   social.events.notification.dlq: { partitions: 1, retention_hours: 312 }
+  concert.events.search-indexer.dlq: { partitions: 1, retention_hours: 312 }
+  news.events.search-indexer.dlq: { partitions: 1, retention_hours: 312 }
+  opportunity.events.search-indexer.dlq: { partitions: 1, retention_hours: 312 }
+  profile.events.search-indexer.dlq: { partitions: 1, retention_hours: 312 }
+  social.events.search-indexer.dlq: { partitions: 1, retention_hours: 312 }
+  search.reindex.search-indexer.dlq: { partitions: 1, retention_hours: 312 }

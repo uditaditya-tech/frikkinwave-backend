@@ -1,4 +1,4 @@
-"""python -m social_service serve | count | migrate"""
+"""python -m social_service serve | count | resend | migrate"""
 
 import argparse
 import asyncio
@@ -12,13 +12,15 @@ from frikkinwave_service.cleanup import Cleaner
 from frikkinwave_service.consumer import EventConsumer
 from frikkinwave_service.database import Database
 from frikkinwave_service.http import HttpServer
+from frikkinwave_service.kafka import Publisher
 from frikkinwave_service.logs import Log
 from frikkinwave_service.program import admin_port, program
+from frikkinwave_service.resend import resend
 from frikkinwave_service.rpc import GrpcServer, channel
 from frikkinwave_service.storage import R2, R2Settings
 from frikkinwave_service.tokens import KeySet, TokenVerifier
 
-from social_service import api, counting, posts, reactions
+from social_service import api, counting, posts, reactions, searchable
 from social_service.access import Access
 from social_service.grpc_api import SocialService
 from social_service.settings import Settings
@@ -84,6 +86,17 @@ async def count() -> bool:
         )
 
 
+async def resend_all() -> bool:
+    """Search can then rebuild its index. Harmless at any time."""
+    async with (
+        program("social-service"),
+        Database(os.environ["DATABASE_URL"], connections=1, wait=30) as database,
+    ):
+        publisher = Publisher(os.environ["KAFKA_BOOTSTRAP"])
+        await resend(database, publisher, "social-service", searchable.page)
+    return True
+
+
 async def migrate() -> bool:
     async with program("social-service"):
         await asyncio.to_thread(
@@ -98,12 +111,15 @@ async def main() -> bool:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("serve", help="the REST and gRPC APIs, and the event consumer")
     commands.add_parser("count", help="counter-worker, which adds up likes and follows")
+    commands.add_parser("resend", help="send everything to Search again")
     commands.add_parser("migrate", help="bring the database up to date")
     match parser.parse_args().command:
         case "serve":
             return await serve()
         case "count":
             return await count()
+        case "resend":
+            return await resend_all()
         case _:
             return await migrate()
 

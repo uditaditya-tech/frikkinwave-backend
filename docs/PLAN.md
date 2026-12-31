@@ -255,7 +255,7 @@ Prometheus stays inside the cluster so that autoscaling and rollbacks do not dep
 | Need | Choice |
 | --- | --- |
 | Sign-in | Google (OpenID Connect) |
-| Embeddings and LLM | Model API, behind a common interface; embeddings must handle several languages, including Japanese |
+| Embeddings and LLM | OpenAI, behind a common interface (decision 0030); embeddings handle several languages, including Japanese |
 | News | Approved RSS feeds, then NewsData.io if coverage is thin |
 
 ## Data model and events

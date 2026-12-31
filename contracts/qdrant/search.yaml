@@ -12,25 +12,34 @@ shard_number: 6
 replication_factor: 2
 
 vectors:
-  # Meaning. The size comes from the embedding model, chosen at step 9. It must
-  # handle several languages, including Japanese.
-  dense: { size: null, distance: Cosine }
+  # Meaning, from text-embedding-3-large, shortened to this size (decision 0030).
+  # Missing for a moment after something is added, or while the model is down.
+  # The exact numbers are on disk. A copy with 1 byte instead of 4 for each stays in
+  # memory, about 1 GB for a million things.
+  dense: { size: 1024, distance: Cosine, on_disk: true, quantization: int8 }
 sparse_vectors:
-  # Exact words. The tokenizer is chosen with the model, because Japanese has no
-  # spaces between words.
+  # Exact words. Japanese has no spaces, so there every two neighbouring
+  # characters count as a word (services/search/src/search_service/words.py).
   keywords: { modifier: idf }
 
 # The point ID is the ID of the thing itself, so writing twice changes nothing.
 payload:
   kind:          { type: keyword, index: true, values: [musician, band, jampad, venue, post, concert, audition, jam, news] }
-  author_id:     { type: uuid, index: true, note: "Profile behind it; its own ID for a profile. Hiding a profile deletes by this. Absent for news." }
+  author_id:     { type: uuid, index: true, note: "Profile behind it; its own ID for a profile. Hiding a profile changes `hidden` by this. Absent for news." }
   instrument_ids: { type: "uuid[]", index: true, note: Musicians only }
   genre_ids:     { type: "uuid[]", index: true, note: Profiles and news }
   city_key:      { type: keyword, index: true, note: "Trimmed, lowercase. From the author for posts, concerts, auditions and jams." }
   country:       { type: keyword, index: true }
   active_at:     { type: datetime, index: true, note: "When it was posted; for a profile, its latest public activity. Used in ranking." }
   expires_at:    { type: datetime, index: true, note: "Concert start, closing time, or news expiry. Absent means never." }
-  version:       { type: integer, index: false, note: Older updates are ignored }
+  hidden:        { type: bool, index: true, note: "The profile behind it is hidden for now. Absent once deleted." }
+  gone_at:       { type: datetime, index: true, note: "Deleted. Only this and the version are left for 14 days, so that an older copy cannot bring it back." }
+  waiting:       { type: bool, index: true, note: "The text has no dense vector yet." }
+  taken_by:      { type: keyword, index: false, note: "Which search-indexer is asking the model, so that no text is paid for twice." }
+  taken_at:      { type: datetime, index: false, note: "When. After a minute another one may take over." }
+  text:          { type: text, index: false, note: "What is embedded." }
+  city:          { type: keyword, index: false, note: "As it is shown." }
+  version:       { type: integer, index: false, note: "Older updates are ignored. For posts, the time of the event in microseconds." }
   text_hash:     { type: keyword, index: false, note: "Of the embedded text. Unchanged text is not embedded again, which saves money." }
   card:          { type: object, index: false, note: "What a result shows: title, snippet, image key, start or closing time, news link." }
 

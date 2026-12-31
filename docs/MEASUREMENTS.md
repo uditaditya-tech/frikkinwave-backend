@@ -102,3 +102,19 @@ Messages, with 5,000 sockets open and 1,000 people writing. The times run from s
 - The few errors were `try_again`. The browser sends such a message again, and it is never saved twice.
 
 The same warning as above applies: this was one Mac, with everything on it.
+
+## 2026-12-30: Searching
+`make load-search`: one `search-api`, 50,000 things in the index, 500 people. Half of the searches are new, so a model is asked. The pretended model answers after 600 ms, about as long as a real one may take. The others were searched before.
+
+| Wanted per second | Done | Errors | Known searches: p50, p95, p99 | New searches: p50, p95, p99 |
+| ---: | ---: | ---: | ---: | ---: |
+| 100 | 100 | 0 | 11, 27, 53 ms | 613, 626, 644 ms |
+| 150 | 150 | 0 | 12, 30, 63 ms | 615, 633, 678 ms |
+| 200 | 192 | 0 | 195, 1,248, 1,447 ms | 930, 1,866, 2,063 ms |
+| 300 | 203 | 4.9% | 6,145, 9,023, 9,408 ms | 6,980, 9,723, 10,028 ms |
+
+- **One `search-api` answers about 150 searches per second.** Then its CPU core is full. Qdrant used 63% of a core, Profile 32%.
+- **The model is almost all of the waiting.** Everything else takes about 12 ms.
+- **Qdrant needs more than 512 MB** to build an index over 50,000 things. Locally it now has 1 GB. Afterwards it uses about 300 MB.
+
+The same warning as above applies: this was one Mac, with everything on it.

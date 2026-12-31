@@ -50,5 +50,8 @@ Add build, test and run commands here as they are created.
 - `make load-likes RATE=500 SECONDS=60`: likes on one post, counted with batches and without.
 - `make load-feed LIMITS=0,10000,unlimited`: how fast posts arrive and feeds open, for each follower limit.
 - `make load-open PEOPLE=5000 SENDING=50,300`: thousands of open connections on `live` and `chat`.
+- `make load-search SEARCHES=100,150`: how many searches one `search-api` answers.
+- `make quality-search`: 50 labelled searches by words, meaning and both. Free with the pretended model. `MODEL=openai YES=1` costs real money: only when Udit asks.
+- `make resend`: send everything to Search again, to rebuild its index.
 - `make format`: format the code and apply safe fixes.
 - `make help`: list all commands.
