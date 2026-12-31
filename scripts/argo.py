@@ -110,7 +110,11 @@ class Cluster:
                     },
                     "syncPolicy": {
                         "automated": {"prune": True, "selfHeal": True},
-                        "retry": {"limit": 10, "backoff": {"duration": "5s", "factor": 2}},
+                        "retry": {
+                            "limit": 10,
+                            "refresh": True,
+                            "backoff": {"duration": "5s", "factor": 2},
+                        },
                     },
                 },
             }

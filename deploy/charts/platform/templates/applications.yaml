@@ -23,6 +23,6 @@ spec:
     automated: { prune: true, selfHeal: true }
     # ServerSideApply: some definitions are too long to be repeated in an annotation.
     syncOptions: [CreateNamespace=true, ServerSideApply=true]
-    retry: { limit: 10, backoff: { duration: 5s, factor: 2, maxDuration: 1m } }
+    retry: { limit: 10, refresh: true, backoff: { duration: 5s, factor: 2, maxDuration: 1m } }
 {{- end }}
 {{- end }}

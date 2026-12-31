@@ -32,7 +32,8 @@ spec:
   syncPolicy:
     automated: { prune: true, selfHeal: {{ .root.Values.selfHeal }} }
     syncOptions: [CreateNamespace=true, RespectIgnoreDifferences=true]
-    retry: { limit: 10, backoff: { duration: 5s, factor: 2, maxDuration: 1m } }
+    # refresh: a fix is taken at once, while a broken version is still being retried.
+    retry: { limit: 10, refresh: true, backoff: { duration: 5s, factor: 2, maxDuration: 1m } }
 {{- end }}
 {{- $v := .Values }}
 {{- include "application" (dict "root" . "wave" 0 "name" "secrets" "path" "secrets" "values" $v.secrets) }}
