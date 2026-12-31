@@ -1,8 +1,8 @@
 # Status
 
-**Current step:** 9, built. Two pull requests wait to be merged
+**Current step:** 9, built and measured with the real model. One choice about Search is open
 
-**Next action:** the OpenAI and NewsData.io keys, checking the labels, then one real quality run each. One real Google sign-in is still untested.
+**Next action:** decide how strict the filters found in a search text are (see "Waiting for a decision"). One real Google sign-in is still untested.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
@@ -47,9 +47,10 @@
 - [x] Search: the index, `search-api`, posts like this one, rebuilding with `make resend`
 - [x] News: `news-job`, one story with several links, taking a story down
 - [x] The speed of one `search-api`. See `MEASUREMENTS.md`.
-- [ ] Udit checks the labels of the 50 searches in `tools/quality/searches.yaml`
-- [ ] About 200 real articles, fetched and labelled
-- [ ] One real quality run each, then set `LEAST_ALIKE` (Search) and `ALIKE` (News) from the numbers
+- [x] Udit checks the labels of the 50 searches in `tools/quality/searches.yaml`
+- [x] 193 real articles, fetched and labelled
+- [x] One real quality run each, for $0.073 together. `ALIKE` (News) is now 0.76, `LEAST_ALIKE` (Search) stays 0.25. See `MEASUREMENTS.md`.
+- [ ] Search finds less with the filters from the text than without them
 
 ## Decisions made since the plan
 All 2026-12-30:
@@ -114,4 +115,5 @@ All 2026-12-30:
 - Dead letters can be read but not sent again. No tool does that yet.
 
 ## Waiting for a decision
-- Nothing.
+- **Search:** should instruments, genres and kinds found in the text only lift results, instead of being required? Measured in `MEASUREMENTS.md`. It would change decisions 0013 and 0031.
+- **News in Hindi:** none arrives, because English articles fill the 10 places the two languages share. Asking for each language in turn, every other half hour, would stay within the free plan.

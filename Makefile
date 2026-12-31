@@ -62,7 +62,7 @@ load-search: ## How many searches one search-api answers, among 50,000 things
 news: ## Collect news once. Made up, unless .env says NEWS_FROM=newsdata
 	@docker compose run --rm --no-deps news run
 
-ALIKE ?= 0.5,0.6,0.7,0.8
+ALIKE ?= 0.7,0.74,0.76,0.78,0.8
 ARTICLES ?= tools/quality/articles.yaml
 quality-news: ## Labels and grouping. Real: ARTICLES=.secrets/articles.yaml MODEL=openai YES=1
 	@uv run python -m scripts.news_quality measure $(ARTICLES) --model $(or $(MODEL),pretend) --alike $(ALIKE) $(if $(YES),--yes)

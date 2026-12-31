@@ -30,7 +30,7 @@ ATTEMPTS = 3
 AT_ONCE = 100
 # How similar two articles must be to count as one story. Depends on the model: measured
 # with scripts/news_quality.py.
-ALIKE = 0.7
+ALIKE = 0.76
 
 
 @asynccontextmanager

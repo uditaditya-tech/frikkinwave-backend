@@ -166,7 +166,7 @@ async def main() -> None:
     measuring.add_argument("articles", type=Path)
     measuring.add_argument("--model", choices=["pretend", "openai"], default="pretend")
     measuring.add_argument("--yes", action="store_true", help="really pay for it")
-    measuring.add_argument("--alike", default="0.7", help="several, with commas between")
+    measuring.add_argument("--alike", default="0.76", help="several, with commas between")
     measuring.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
     if args.command == "fetch":

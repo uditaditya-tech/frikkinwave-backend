@@ -118,3 +118,50 @@ The same warning as above applies: this was one Mac, with everything on it.
 - **Qdrant needs more than 512 MB** to build an index over 50,000 things. Locally it now has 1 GB. Afterwards it uses about 300 MB.
 
 The same warning as above applies: this was one Mac, with everything on it.
+
+## 2026-12-31: how good Search is
+`make quality-search MODEL=openai`: 50 searches over 71 made-up profiles, posts, concerts and news. Udit checked which results are good. It cost $0.0152.
+
+Each cell: how many of the good results are among the first 10, and how early the first one comes (1 = always first).
+
+| Searches | | Words | Meaning | Both | Both, with filters |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| All | 50 | 66%, 0.59 | 99%, 0.96 | 95%, 0.76 | **82%, 0.78** |
+| An instrument, genre or city | 12 | 100%, 0.78 | 100%, 1.00 | 100%, 0.96 | 96%, 1.00 |
+| Exact names | 8 | 100%, 1.00 | 100%, 1.00 | 100%, 1.00 | 100%, 1.00 |
+| Said in other words | 18 | 31%, 0.28 | 98%, 0.92 | 85%, 0.52 | 63%, 0.50 |
+| In another language | 8 | 62%, 0.62 | 100%, 0.94 | 100%, 0.70 | 75%, 0.75 |
+| One kind of thing | 4 | 62%, 0.46 | 100%, 1.00 | 100%, 0.88 | 100%, 1.00 |
+
+- **"Both, with filters" is what people get today, and it is not the best.** The model often guesses a filter that is too narrow, and what does not fit it disappears. "Brass band for a wedding" asks for a trumpet, but bands list no instruments. Three of the 50 searches found nothing at all.
+- **Words count too much.** One common word in the wrong text is worth as much as the best match by meaning.
+- **A trial with the same answers:** only the place is required, the other filters lift a result by a quarter, and words count a quarter. That gives 98%, 0.85, and no search is empty. Not built yet.
+- **`LEAST_ALIKE` stays 0.25.** With today's filters no other value from 0.15 to 0.45 was better.
+
+**Do not trust the 99% for meaning alone.** With 71 things, 10 results are a seventh of everything. Among a million, many more would be nearly alike. The trial was also chosen on the same 50 searches it was measured with.
+
+## 2026-12-31: how good News is
+`make quality-news MODEL=openai`: 193 real articles from five days, labelled by Claude and checked by Udit. 71 are about music. It cost $0.0582.
+
+| | Right when the model said so | Found |
+| --- | ---: | ---: |
+| Is it music news? | 82% (70 of 85) | 99% (70 of 71) |
+| Artists | 85% (75 of 88) | 97% (75 of 77) |
+| Category | 69% (48 of 70) | |
+| Country | 74% (52 of 70) | |
+
+- **Almost no music news is lost.** The 15 wrong ones are mostly about musicians, but not about music: a family story, politics, health.
+- **Country:** 13 of the 18 differences are American topics whose text names no country. The model says US, the label says none.
+
+Are two articles about the same story? Among the 71 are 20 such pairs.
+
+| `ALIKE` | Wrongly together | Missed |
+| ---: | ---: | ---: |
+| 0.70 | 10 | 1 |
+| 0.75 | 5 | 1 |
+| **0.76** | **1** | **1** |
+| 0.78 | 0 | 5 |
+| 0.80 | 0 | 8 |
+
+- **`ALIKE` is now 0.76.** It was 0.7, a guess.
+- Half of the 20 pairs are one festival, so this rests on few stories. Measure again when there are more.
