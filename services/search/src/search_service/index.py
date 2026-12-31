@@ -155,6 +155,7 @@ class Index:
     # --- Reading ---
 
     async def load(self, ids: Sequence[UUID]) -> dict[UUID, dict[str, Any]]:
+        """An empty field may be missing: when only fields change, Qdrant drops those."""
         if not ids:
             return {}
         found = await _ask(

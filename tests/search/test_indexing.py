@@ -14,6 +14,7 @@ from frikkinwave.events.v1.news_pb2 import (
     NewsStoryPublished,
     NewsStoryRemoved,
     NewsStorySnapshot,
+    NewsStoryUpdated,
 )
 from frikkinwave.events.v1.opportunity_pb2 import (
     OpportunityClosed,
@@ -228,8 +229,15 @@ async def test_news_has_no_author(world: World) -> None:
     (item,) = (await reader.search("arijit"))["items"]
     assert (item["kind"], item["author"]) == ("news", None)
     assert item["news_url"] == "https://example.com/a"
+    # The same text again: only the other fields are written, and Qdrant drops empty ones.
+    story.country = ""
+    story.sources.add(name="Other", url="https://example.com/b")
+    joined = NewsEvent(news_story_updated=NewsStoryUpdated(story=story))
+    await world.hear(stamped(joined, version=2))
+    (item,) = (await reader.search("arijit"))["items"]
+    assert (item["author"], item["country"], item["snippet"]) == (None, None, "Paper, Other")
     gone = NewsEvent(news_story_removed=NewsStoryRemoved(story_id=story.id))
-    await world.hear(stamped(gone, version=2))
+    await world.hear(stamped(gone, version=3))
     assert await reader.find("arijit") == []
 
 

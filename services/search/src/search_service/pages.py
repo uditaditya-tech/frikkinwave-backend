@@ -89,12 +89,13 @@ class Pages:
     async def _show(self, reader: UUID, some: Sequence[UUID]) -> list[dict[str, Any]]:
         payloads = await self._index.load(some)
         shown = [(one, payloads[one]) for one in some if payloads.get(one, {}).get("kind")]
-        authors = {UUID(payload["author_id"]) for _, payload in shown if payload["author_id"]}
+        authors = {UUID(author) for _, payload in shown if (author := payload.get("author_id"))}
         profiles = await self._asking.visible(reader, authors)
         items = []
         for one, payload in shown:
-            author = profiles.get(UUID(payload["author_id"])) if payload["author_id"] else None
-            if payload["hidden"] or (payload["author_id"] and not author):
+            by = payload.get("author_id")
+            author = profiles.get(UUID(by)) if by else None
+            if payload["hidden"] or (by and not author):
                 continue
             items.append(_item(one, payload, author))
         return items
@@ -116,8 +117,8 @@ def _item(one: UUID, payload: dict[str, Any], author: ProfileSummary | None) -> 
         "snippet": card["snippet"],
         "image_url": public_url(image, width) if image else None,
         "author": by,
-        "city": payload["city"],
-        "country": payload["country"],
+        "city": payload.get("city"),
+        "country": payload.get("country"),
         "starts_at": card.get("starts_at"),
         "closes_at": card.get("closes_at"),
         "news_url": card.get("news_url"),

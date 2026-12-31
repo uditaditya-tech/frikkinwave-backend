@@ -8,6 +8,7 @@ import logging
 import socket
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from urllib.parse import urlsplit
@@ -199,6 +200,11 @@ class Reply:
         return json.loads(self.text)["code"]
 
 
+# Their own threads. The server shares the process, and with few processors, waiting
+# clients would take every thread it needs to answer them.
+CLIENTS = ThreadPoolExecutor(64)
+
+
 async def ask(
     port: int,
     path: str,
@@ -220,7 +226,7 @@ async def ask(
         finally:
             connection.close()
 
-    return await asyncio.to_thread(send)
+    return await asyncio.get_running_loop().run_in_executor(CLIENTS, send)
 
 
 @pytest.fixture(scope="session")
