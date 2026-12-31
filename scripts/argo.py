@@ -34,6 +34,26 @@ def read(path: str) -> Any:
     return yaml.safe_load((DEPLOY / path).read_text())
 
 
+def belongs(application: Values, name: str) -> bool:
+    """The application itself, or one that it made."""
+    about = application["metadata"]
+    made_by = about.get("annotations", {}).get("argocd.argoproj.io/tracking-id", "")
+    return bool(about["name"] == name or made_by.startswith(f"{name}:"))
+
+
+def as_wanted(application: Values) -> bool:
+    """Looked at since its last change, equal to Git, and healthy."""
+    status = application.get("status", {})
+    sync, spec = status.get("sync", {}), application["spec"]
+    return (
+        sync.get("status") == "Synced"
+        and status.get("health", {}).get("status") == "Healthy"
+        and all(
+            sync.get("comparedTo", {}).get(key) == spec.get(key) for key in ("source", "sources")
+        )
+    )
+
+
 class Cluster:
     """Every command names the cluster, so no other one can be touched by mistake."""
 
@@ -125,21 +145,15 @@ class Cluster:
         started, seen = time.monotonic(), set[str]()
         while True:
             found = json.loads(self.kubectl("-n", "argocd", "get", "applications", "-o", "json"))
-            state = {
-                one["metadata"]["name"]: (
-                    one.get("status", {}).get("sync", {}).get("status", "New"),
-                    one.get("status", {}).get("health", {}).get("status", "New"),
-                )
-                for one in found["items"]
-            }
-            ready = {one for one, now in state.items() if now == ("Synced", "Healthy")}
+            parts = [one for one in found["items"] if belongs(one, name)]
+            ready = {one["metadata"]["name"] for one in parts if as_wanted(one)}
             for one in sorted(ready - seen):
                 print(f"{one}: ready after {time.monotonic() - started:.0f} s", flush=True)
             seen |= ready
-            if name in ready and all(one in ready for one in state):
+            if name in ready and len(ready) == len(parts):
                 return
             if time.monotonic() - started > minutes * 60:
-                raise SystemExit(self._why(found["items"], ready))
+                raise SystemExit(self._why(parts, ready))
             time.sleep(3)
 
     @staticmethod
