@@ -1,8 +1,8 @@
 # Status
 
-**Current step:** 9 is done. Step 10, the frontend, is proposed but not approved
+**Current step:** 10, the frontend. Part 1 of 4, the groundwork in this repository, is built
 
-**Next action:** agree on step 10. One real Google sign-in is still untested.
+**Next action:** review part 1, then approve part 2, the website's foundation. One real Google sign-in is still untested.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
@@ -52,6 +52,13 @@
 - [x] 193 real articles, fetched and labelled
 - [x] One real quality run each, for $0.073 together. `ALIKE` (News) is now 0.76, `LEAST_ALIKE` (Search) stays 0.25. See `MEASUREMENTS.md`.
 - [x] Filters found in a text only lift results. That finds 97% instead of 82%. See decision 0033.
+
+## Step 10 checklist
+- [x] Part 1, here: one address for all APIs, names for up to 100 IDs, `make demo`
+- [ ] Part 2, `frikkinwave-frontend`: the look, sign-in, profile switcher, own profiles, automatic checks
+- [ ] Part 3: feed, profile and band pages, posts, concerts, auditions, search, news
+- [ ] Part 4: live alerts, chat, invites, applications, jam invites, blocking, moderation, deleting the account
+- [ ] Vercel connected, by Udit
 
 ## Decisions made since the plan
 All 2026-12-30:
@@ -114,6 +121,7 @@ All 2026-12-30:
 - **GitHub looks for secrets** in the repository and refuses a push that contains one.
 - **The frontend has its own public repository,** `frikkinwave-frontend`, and runs on Vercel. The launch needs our own domain. See decision 0034.
 - **The website looks like a gig poster,** uses six packages next to Next.js, and gets demo content from `make demo`. See decision 0035.
+- **One local address for all APIs,** `http://localhost:18000`, and names for up to 100 IDs at once. See decision 0036.
 - **`news_sources` holds a domain instead of a feed address,** because publishers are added when their first article arrives.
 - **A position in Kafka that could not be saved is saved later.** Before, a queue could look unread forever.
 - **Build order unchanged.**
@@ -122,4 +130,4 @@ All 2026-12-30:
 - Dead letters can be read but not sent again. No tool does that yet.
 
 ## Waiting for a decision
-- Step 10: the build plan.
+- Step 10: whether to go on with part 2.

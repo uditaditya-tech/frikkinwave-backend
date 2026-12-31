@@ -26,7 +26,7 @@ x-auth: &auth
     TOKEN_AUDIENCE: frikkinwave
     SIGNING_KEYS_FILE: /run/keys/signing-keys.json
     FLOW_KEY: ${AUTH_FLOW_KEY:?run make up}
-    PUBLIC_URL: http://localhost:18001
+    PUBLIC_URL: http://localhost:18000
     WEB_URL: ${WEB_URL:-http://localhost:3000}
     GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
@@ -312,6 +312,26 @@ services:
     healthcheck:
       # The image has no curl.
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/6333 && printf 'GET /readyz HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+      <<: *health
+
+  # The address for browsers. The ports of single services are for tests.
+  gateway:
+    image: envoyproxy/envoy:v1.40.2@sha256:8de97e654644827d62afdbf7e1d3dc9fee01a8690d410dd1c63a30dc6b6cecbb
+    entrypoint: ["/bin/sh", "/etc/frikkinwave/start.sh"]
+    user: envoy
+    environment:
+      WEB_URL: ${WEB_URL:-http://localhost:3000}
+    volumes:
+      - ./tools/local/envoy:/etc/frikkinwave:ro
+    ports: ["127.0.0.1:18000:8000"]
+    mem_limit: 128m
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      # The image has no curl.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8000"]
       <<: *health
 
   auth-migrate:

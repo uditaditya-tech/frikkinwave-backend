@@ -44,6 +44,36 @@ paths:
         '200': { $ref: '#/components/responses/Catalog' }
 
   /v1/profiles:
+    get:
+      operationId: listProfiles
+      summary: Names and pictures of up to 100 profiles
+      description: >
+        For lists that hold only IDs, such as comments. Answers come in the order
+        that was asked. Hidden and deleted profiles are left out.
+      security: []
+      parameters:
+        - name: id
+          in: query
+          required: true
+          description: 'Repeated: id=<uuid>&id=<uuid>.'
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 100
+            items: { $ref: 'common.yaml#/components/schemas/Id' }
+      responses:
+        '200':
+          description: The profiles that exist
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/ProfileSummary' }
+        '400': { $ref: 'common.yaml#/components/responses/BadRequest' }
     post:
       operationId: createProfile
       summary: Create a musician, band, jam pad or venue

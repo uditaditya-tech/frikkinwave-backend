@@ -8,7 +8,7 @@ BASE  ?= refs/heads/main
 DOCKER_RUN := docker run --rm -v "$(CURDIR)":/repo:ro -w /repo
 
 .DEFAULT_GOAL := help
-.PHONY: help generate images image up down reset check lint contracts scan test test-stack load load-likes load-feed load-open load-search news quality-news quality-search resend format
+.PHONY: help generate images image up down reset check lint contracts scan test test-stack load load-likes load-feed load-open load-search news quality-news quality-search resend demo format
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /|/' | column -t -s '|'
@@ -73,6 +73,10 @@ quality-search: ## 50 searches by words, meaning and both. Real model: MODEL=ope
 		$(if $(MODEL),--model $(MODEL)) $(if $(YES),--yes)
 
 # Harmless at any time: Search keeps whatever is newer.
+ME ?=
+demo: ## Fill the local system with made-up people. With ME=your_handle, a band invites you
+	@uv run python -m scripts.demo --me "$(ME)"
+
 resend: ## Send everything to Search again, to rebuild its index
 	@for service in profile social concert opportunity news; do \
 		docker compose run --rm --no-deps $$service resend || exit 1; done

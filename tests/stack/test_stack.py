@@ -626,3 +626,91 @@ def test_a_band_invites_a_musician_and_they_chat() -> None:
     while send(drummer, alerts)["unread_count"] != 1:
         assert time.monotonic() < deadline, "reading never cleared the alert"
         time.sleep(0.2)
+
+
+WEBSITE = "http://localhost:3000"
+
+
+def through_the_gateway(path: str, method: str = "GET", **headers: str) -> Any:
+    request = urllib.request.Request(
+        f"http://localhost:18000{path}", headers=headers, method=method
+    )
+    # Live alerts say something every 20 seconds.
+    return urllib.request.urlopen(request, timeout=30)  # noqa: S310
+
+
+def test_only_our_website_may_call_the_gateway() -> None:
+    """The browser asks first, before it sends a write from another address."""
+    asking = {
+        "Access-Control-Request-Method": "PATCH",
+        "Access-Control-Request-Headers": "content-type,x-acting-profile-id,x-csrf-token",
+    }
+    with through_the_gateway("/v1/profiles/x", "OPTIONS", Origin=WEBSITE, **asking) as answer:
+        assert answer.headers["Access-Control-Allow-Origin"] == WEBSITE
+        assert answer.headers["Access-Control-Allow-Credentials"] == "true"
+        assert "PATCH" in answer.headers["Access-Control-Allow-Methods"]
+        allowed = answer.headers["Access-Control-Allow-Headers"].lower()
+        assert all(name in allowed for name in asking["Access-Control-Request-Headers"].split(","))
+    with through_the_gateway("/v1/genres", Origin=WEBSITE) as answer:
+        assert answer.headers["Access-Control-Allow-Origin"] == WEBSITE
+    with through_the_gateway("/v1/genres", Origin="http://localhost:3001") as answer:
+        assert answer.headers["Access-Control-Allow-Origin"] is None
+    with pytest.raises(urllib.error.HTTPError, match="404"):
+        through_the_gateway("/.well-known/jwks.json")
+
+
+def test_live_alerts_and_chat_stay_open_through_the_gateway() -> None:
+    user = make_fake_user()
+    make_profile(user)
+    cookie = f"access_token={user['access_token']}"
+
+    def listen() -> None:
+        with through_the_gateway("/v1/live", Cookie=cookie) as stream:
+            assert stream.headers["Content-Type"].startswith("text/event-stream")
+            started = time.monotonic()
+            while time.monotonic() - started < 17:  # Envoy ends other answers after 15
+                assert stream.readline(), "the stream ended"
+
+    async def chat() -> None:
+        async with websockets.connect(
+            "ws://localhost:18000/v1/chat/socket",
+            origin=websockets.Origin(WEBSITE),
+            additional_headers={"Cookie": cookie},
+        ) as socket:
+            await asyncio.sleep(17)
+            await asyncio.wait_for(await socket.ping(), 5)
+
+    async def both() -> None:
+        await asyncio.gather(asyncio.to_thread(listen), chat())
+
+    asyncio.run(both())
+
+
+def test_the_demo_adds_everything_once_and_welcomes_you() -> None:
+    me = make_fake_user()
+    mine = make_profile(me)
+
+    def demo() -> str:
+        done = subprocess.run(  # noqa: S603 - fixed words and a handle made here
+            ["uv", "run", "python", "-m", "scripts.demo", "--me", mine["handle"]],  # noqa: S607
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return done.stdout
+
+    assert "has invited you" in demo()
+    assert "Added 0 new things" in demo()
+
+    requests = "http://localhost:18000/v1/membership-requests"
+    (invite,) = send(me, f"{requests}?box=incoming", acting=mine["id"])["items"]
+    accept = f"{requests}/{invite['id']}/accept"
+    send(me, accept, {"share_to_feed": False}, acting=mine["id"])
+    assert "You are an admin" in demo()
+    profiles = send(me, "http://localhost:18000/v1/me/profiles")["items"]
+    (band,) = [one for one in profiles if one["type"] == "band"]
+    assert band["display_name"] == "Monsoon Riot"
+    # Leaves again, so that the demo looks as before.
+    members = f"http://localhost:18000/v1/bands/{band['id']}/members/{mine['id']}"
+    send(me, members, method="DELETE", acting=mine["id"])

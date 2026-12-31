@@ -134,6 +134,23 @@ async def test_invalid_profiles_are_refused(world: World, change: dict[str, Any]
     assert (refused.status, refused.code) == (400, "invalid")
 
 
+async def test_names_for_a_list_of_ids(world: World) -> None:
+    first, second = await world.musician(display_name="First"), await world.musician()
+    gone = await world.musician()
+    hide = "UPDATE profiles SET status = 'hidden', hidden_reasons = '{moderator}' WHERE id = %s"
+    world.db.rows(f"{hide} RETURNING 1", gone.musician)
+
+    ids = [second.musician, str(uuid.uuid4()), gone.musician, first.musician, second.musician]
+    address = "/v1/profiles?" + "&".join(f"id={one}" for one in ids)
+    items = (await world.visitor.get(address))["items"]
+    assert [item["id"] for item in items] == [second.musician, first.musician]
+    assert items[1]["display_name"] == "First"
+
+    many = "&".join(f"id={uuid.uuid4()}" for _ in range(101))
+    for wrong in ("", "?id=x", f"?{many}"):
+        assert (await world.visitor.ask("GET", f"/v1/profiles{wrong}")).status == 400
+
+
 async def test_changing_a_profile(world: World) -> None:
     person = await world.musician(bio="before", musician={"experience_years": 3})
     path = f"/v1/profiles/{person.musician}"

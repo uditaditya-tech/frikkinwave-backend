@@ -11,6 +11,7 @@ You need Docker, [uv](https://docs.astral.sh/uv/) and Make.
 make up          # start the infrastructure and the finished services
 make test-stack  # check that they work
 make load        # measure Profile with k6
+make demo        # fill it with made-up people, bands and concerts
 make down        # stop them, keeping the data
 ```
 
@@ -19,10 +20,10 @@ make down        # stop them, keeping the data
 ### Real Google sign-in (optional)
 Everything else works without it.
 1. In the Google Cloud console, create an OAuth client of type "Web application".
-2. Add the redirect address `http://localhost:18001/v1/auth/google/callback`.
+2. Add the redirect address `http://localhost:18000/v1/auth/google/callback`.
 3. Put its ID and secret in `.env`, as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Git ignores this file.
-4. There is no website yet, so send the browser to the API afterwards: `WEB_URL=http://localhost:18001 make up`
-5. Open `http://localhost:18001/v1/auth/google/start?return_to=/v1/me`
+4. There is no website yet, so send the browser to the API afterwards: `WEB_URL=http://localhost:18000 make up`
+5. Open `http://localhost:18000/v1/auth/google/start?return_to=/v1/me`
 
 ### Uploads (optional)
 Files live in [Cloudflare R2](https://developers.cloudflare.com/r2/). Without it, only uploads are off.
@@ -42,7 +43,7 @@ Without keys, a pretended model answers. It is free and understands nothing, so 
 3. A new model needs a new index. `search_service/__main__.py` describes the steps.
 
 ### Moderating (optional)
-Only the user IDs in `MODERATOR_USER_IDS` in `.env` can decide about reports. To add yourself, sign in, open `http://localhost:18001/v1/me`, and put your `id` behind the one that is there, after a comma. Then run `make up`.
+Only the user IDs in `MODERATOR_USER_IDS` in `.env` can decide about reports. To add yourself, sign in, open `http://localhost:18000/v1/me`, and put your `id` behind the one that is there, after a comma. Then run `make up`.
 
 ## Find your way around
 
@@ -54,6 +55,8 @@ Only the user IDs in `MODERATOR_USER_IDS` in `.env` can decide about reports. To
 | [contracts/](contracts/) | APIs, events, tables and the search index |
 | [libs/service/](libs/service/) | Technical code every service uses |
 | [services/](services/) | One folder per service |
+| [tools/local/envoy/](tools/local/envoy/) | The one address for all APIs, `http://localhost:18000` |
+| [tools/demo/](tools/demo/) | What `make demo` tells |
 | [tools/load/](tools/load/) | Load tests |
 | [tests/service/](tests/service/) | Tests of that code during crashes and outages |
 | [tests/contracts/](tests/contracts/) | Tests of those contracts on real databases, including races |

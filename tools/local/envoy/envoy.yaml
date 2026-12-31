@@ -1,0 +1,190 @@
+# One address for every API, as the browser sees it. In the cloud, Envoy Gateway does this
+# job, and also checks tokens and limits. Here only the services check them.
+#
+#   http://localhost:3000 (website) --> http://localhost:18000 --> the service that knows
+#
+# No access log: addresses hold what people search for.
+
+static_resources:
+  listeners:
+    - name: api
+      address: { socket_address: { address: 0.0.0.0, port_value: 8000 } }
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: api
+                normalize_path: true
+                merge_slashes: true
+                http_filters:
+                  - name: envoy.filters.http.cors
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.cors.v3.Cors
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+                route_config:
+                  name: api
+                  virtual_hosts:
+                    - name: api
+                      domains: ["*"]
+                      typed_per_filter_config:
+                        envoy.filters.http.cors:
+                          "@type": type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy
+                          # Only our own website may read answers and send cookies.
+                          allow_origin_string_match: [{ exact: "@WEB_URL@" }]
+                          allow_credentials: true
+                          allow_methods: GET, POST, PUT, PATCH, DELETE
+                          allow_headers: Content-Type, X-CSRF-Token, X-Acting-Profile-Id
+                          expose_headers: Retry-After
+                          max_age: "600"
+                      routes:
+                        # These two stay open for as long as somebody is there.
+                        - match: { path: /v1/live }
+                          route: { cluster: live, timeout: 0s, idle_timeout: 60s }
+                        - match: { path: /v1/chat/socket }
+                          route:
+                            cluster: chat
+                            timeout: 0s
+                            idle_timeout: 60s
+                            upgrade_configs: [{ upgrade_type: websocket }]
+
+                        - match: { path: /v1/me }
+                          route: { cluster: auth }
+                        - match: { path_separated_prefix: /v1/auth }
+                          route: { cluster: auth }
+
+                        - match: { path_separated_prefix: /v1/conversations }
+                          route: { cluster: chat }
+                        - match: { path_separated_prefix: /v1/messages }
+                          route: { cluster: chat }
+
+                        - match: { path_separated_prefix: /v1/concerts }
+                          route: { cluster: concert }
+
+                        - match: { path_separated_prefix: /v1/feed }
+                          route: { cluster: feed-api }
+
+                        - match: { path_separated_prefix: /v1/notifications }
+                          route: { cluster: live }
+
+                        - match: { path_separated_prefix: /v1/applications }
+                          route: { cluster: opportunity }
+                        - match: { path_separated_prefix: /v1/attachments }
+                          route: { cluster: opportunity }
+                        - match: { path_separated_prefix: /v1/jam-invites }
+                          route: { cluster: opportunity }
+                        - match: { path_separated_prefix: /v1/opportunities }
+                          route: { cluster: opportunity }
+                        - match: { path_separated_prefix: /v1/pdf-uploads }
+                          route: { cluster: opportunity }
+
+                        - match: { path_separated_prefix: /v1/bands }
+                          route: { cluster: profile }
+                        - match: { path_separated_prefix: /v1/blocks }
+                          route: { cluster: profile }
+                        - match: { path_separated_prefix: /v1/genres }
+                          route: { cluster: profile }
+                        - match: { path_separated_prefix: /v1/instruments }
+                          route: { cluster: profile }
+                        - match: { path_separated_prefix: /v1/me/profiles }
+                          route: { cluster: profile }
+                        - match: { path_separated_prefix: /v1/membership-requests }
+                          route: { cluster: profile }
+                        - match: { path_separated_prefix: /v1/musicians }
+                          route: { cluster: profile }
+                        - match: { path_separated_prefix: /v1/profiles }
+                          route: { cluster: profile }
+
+                        - match: { path_separated_prefix: /v1/search }
+                          route: { cluster: search-api }
+
+                        - match: { path_separated_prefix: /v1/comments }
+                          route: { cluster: social }
+                        - match: { path_separated_prefix: /v1/engagement }
+                          route: { cluster: social }
+                        - match: { path_separated_prefix: /v1/follows }
+                          route: { cluster: social }
+                        - match: { path_separated_prefix: /v1/likes }
+                          route: { cluster: social }
+                        - match: { path_separated_prefix: /v1/moderation }
+                          route: { cluster: social }
+                        - match: { path_separated_prefix: /v1/posts }
+                          route: { cluster: social }
+                        - match: { path_separated_prefix: /v1/reports }
+                          route: { cluster: social }
+
+  clusters:
+    - name: auth
+      connect_timeout: 2s
+      type: STRICT_DNS
+      load_assignment:
+        cluster_name: auth
+        endpoints:
+          - lb_endpoints:
+              - endpoint: { address: { socket_address: { address: auth, port_value: 8000 } } }
+    - name: chat
+      connect_timeout: 2s
+      type: STRICT_DNS
+      load_assignment:
+        cluster_name: chat
+        endpoints:
+          - lb_endpoints:
+              - endpoint: { address: { socket_address: { address: chat, port_value: 8000 } } }
+    - name: concert
+      connect_timeout: 2s
+      type: STRICT_DNS
+      load_assignment:
+        cluster_name: concert
+        endpoints:
+          - lb_endpoints:
+              - endpoint: { address: { socket_address: { address: concert, port_value: 8000 } } }
+    - name: feed-api
+      connect_timeout: 2s
+      type: STRICT_DNS
+      load_assignment:
+        cluster_name: feed-api
+        endpoints:
+          - lb_endpoints:
+              - endpoint: { address: { socket_address: { address: feed-api, port_value: 8000 } } }
+    - name: live
+      connect_timeout: 2s
+      type: STRICT_DNS
+      load_assignment:
+        cluster_name: live
+        endpoints:
+          - lb_endpoints:
+              - endpoint: { address: { socket_address: { address: live, port_value: 8000 } } }
+    - name: opportunity
+      connect_timeout: 2s
+      type: STRICT_DNS
+      load_assignment:
+        cluster_name: opportunity
+        endpoints:
+          - lb_endpoints:
+              - endpoint: { address: { socket_address: { address: opportunity, port_value: 8000 } } }
+    - name: profile
+      connect_timeout: 2s
+      type: STRICT_DNS
+      load_assignment:
+        cluster_name: profile
+        endpoints:
+          - lb_endpoints:
+              - endpoint: { address: { socket_address: { address: profile, port_value: 8000 } } }
+    - name: search-api
+      connect_timeout: 2s
+      type: STRICT_DNS
+      load_assignment:
+        cluster_name: search-api
+        endpoints:
+          - lb_endpoints:
+              - endpoint: { address: { socket_address: { address: search-api, port_value: 8000 } } }
+    - name: social
+      connect_timeout: 2s
+      type: STRICT_DNS
+      load_assignment:
+        cluster_name: social
+        endpoints:
+          - lb_endpoints:
+              - endpoint: { address: { socket_address: { address: social, port_value: 8000 } } }

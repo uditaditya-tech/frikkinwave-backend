@@ -1,0 +1,111 @@
+# What happens among the made-up people of tools/quality/searches.yaml, for `make demo`.
+# Names, texts and cities are in that file. Everyone and everything is made up.
+
+# The first musician is the band's admin.
+bands:
+  monsoon: [rohan, arjun, naina]
+  teacups: [nora, sam]
+  kaala: [priya, farhan]
+  neon: [yuki, kenji, hanako]
+  brass: [ines, lena]
+  metalbox: [dev, zoya]
+  qawwal: [kabir, farhan, zoya]
+
+# One person can run several profiles, so musicians run these.
+places:
+  dimroom: { by: rohan, area: Sector 18, address: "4 Tin Shed Lane", lat: 28.5702, lng: 77.3261, capacity: 8, rate: ["400", INR] }
+  loft: { by: arjun, area: Bandra West, address: "9 Mill Road", lat: 19.0596, lng: 72.8295, capacity: 6, rate: ["700", INR] }
+  basement: { by: kenji, area: 下北沢, address: "1-2-3 Nowhere", lat: 35.6616, lng: 139.6680, capacity: 10, rate: ["2500", JPY] }
+  frog: { by: arjun, address: "1 Banyan Park", lat: 19.0178, lng: 72.8478, capacity: 300 }
+  cellar: { by: kabir, address: "41 Lamp Street", lat: 28.6315, lng: 77.2167, capacity: 80 }
+  anvil: { by: tom, address: "Hammerweg 13", lat: 52.4996, lng: 13.4180, capacity: 220 }
+  temple: { by: meera, address: "7 Tank Street", lat: 13.0339, lng: 80.2707, capacity: 500 }
+
+beginners: [nora]
+
+# Days from today, and the hour there. Never in the past, however often this runs.
+concerts:
+  c_thrash: { in: 2, at: 20, zone: Europe/Berlin, bands: [monsoon, kaala] }
+  c_candle: { in: 5, at: 21, zone: Asia/Kolkata, bands: [] }
+  c_kids: { in: 9, at: 10, zone: Asia/Kolkata, bands: [teacups] }
+  c_sufi: { in: 12, at: 20, zone: Asia/Kolkata, bands: [qawwal] }
+  c_monsoon: { in: 16, at: 18, zone: Asia/Kolkata, bands: [teacups, kaala, neon], text: "Indie bands play outside. Bring an umbrella." }
+  c_noise: { in: 20, at: 21, zone: Europe/Berlin, bands: [metalbox] }
+  c_margazhi: { in: 25, at: 17, zone: Asia/Kolkata, bands: [] }
+
+# Days until they close.
+opportunities:
+  a_drums: { days: 14 }
+  a_singer: { days: 21 }
+  a_keys: { days: 10 }
+  a_bass: { days: 5 }
+  a_horn: { days: 28 }
+  j_blues: { days: 6, at: dimroom }
+  j_beginners: { days: 12 }
+  j_raga: { days: 18 }
+  j_modular: { days: 9 }
+
+# p_split is left out: that band is looking for a drummer.
+posts: [p_pedal, p_wrist, p_strings, p_stagefright, p_rice, p_riyaz, p_vinyl, p_stolen, p_moon, p_tuning, p_voice]
+
+follows:
+  asha: [monsoon, kaala, kenji, rohan, anvil, dimroom, c_thrash]
+  ravi: [cellar, brass, ines, asha, c_candle]
+  kenji: [monsoon, asha, yuki, basement, c_thrash]
+  hanako: [ravi, lena, cellar]
+  meera: [zoya, vik, farhan, temple, qawwal]
+  arjun: [monsoon, brass, ravi, frog, c_monsoon]
+  zoya: [kabir, qawwal, farhan, meera, c_sufi]
+  kabir: [zoya, qawwal, vik]
+  dev: [naina, metalbox, ana, omar]
+  naina: [dev, monsoon, omar]
+  tom: [anvil, metalbox, lena, c_noise]
+  lena: [tom, hanako, priya, brass]
+  farhan: [vik, kabir, kaala, temple]
+  priya: [kaala, lena, vik, c_monsoon]
+  sam: [teacups, nora, priya]
+  ines: [brass, ravi, ana]
+  yuki: [neon, ana, dev, basement]
+  rohan: [monsoon, asha, dimroom, kaala, c_thrash]
+  ana: [dev, yuki, tom]
+  vik: [farhan, zoya, temple, c_margazhi]
+  nora: [teacups, sam, hanako, loft]
+  omar: [dev, naina, neon]
+
+likes:
+  p_wrist: [kenji, ravi, rohan, arjun, nora]
+  p_stolen: [asha, rohan, monsoon, ravi, priya, sam, naina]
+  p_stagefright: [sam, hanako, asha, lena, teacups, meera]
+  p_rice: [naina, ana, omar, yuki]
+  p_pedal: [rohan, metalbox, yuki]
+  p_strings: [priya, hanako, omar]
+  p_riyaz: [meera, kabir, vik, farhan]
+  p_vinyl: [dev, yuki, tom]
+  p_moon: [asha, yuki, neon]
+  p_tuning: [vik, zoya, ravi]
+  p_voice: [zoya, sam, naina, kabir]
+  c_thrash: [asha, kenji, rohan, tom]
+  c_monsoon: [priya, nora, arjun]
+  c_sufi: [zoya, vik, meera]
+
+# In this order.
+comments:
+  - { about: p_wrist, by: ravi, text: "Looser grip, and warm water before you play. Took me years to learn." }
+  - { about: p_wrist, by: kenji, text: "Rest is practice too." }
+  - { about: p_wrist, by: asha, text: "Trying both tonight. Thank you!" }
+  - { about: p_stolen, by: rohan, text: "Shared with every shop I know in Noida." }
+  - { about: p_stolen, by: frog, text: "We will ask our crew to look out for it." }
+  - { about: p_stagefright, by: sam, text: "Everybody forgets a chord. Nobody remembers it afterwards." }
+  - { about: p_stagefright, by: hanako, text: "がんばって!" }
+  - { about: p_stagefright, by: nora, text: "I did it. Two songs. I want to go again." }
+  - { about: p_rice, by: naina, text: "Send it to me. I have a verse about dinner." }
+  - { about: p_pedal, by: metalbox, text: "All on eleven is where it starts." }
+  - { about: p_strings, by: tom, text: "Please do this on one of my songs." }
+  - { about: p_riyaz, by: meera, text: "Five in the morning! I start at six and feel lazy now." }
+  - { about: p_voice, by: zoya, text: "Mulethi. My grandmother swore by it." }
+  - { about: c_thrash, by: asha, text: "Front row. See you there." }
+  - { about: c_monsoon, by: nora, text: "Is there a roof anywhere near the stage?" }
+  - { about: c_monsoon, by: frog, text: "One small one. Come early." }
+
+# Who follows you with `make demo ME=your_handle`, and the band that invites you.
+welcome: { band: monsoon, followers: [asha, teacups, anvil] }

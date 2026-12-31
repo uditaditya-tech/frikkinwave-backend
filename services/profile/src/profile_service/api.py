@@ -79,6 +79,16 @@ def create(database: Database, verifier: TokenVerifier, storage: Storage | None)
             made = await profiles.create(conn, user.id, body)
             return JSONResponse(await profiles.show(conn, made, user.id), 201)
 
+    @app.get("/v1/profiles")
+    async def list_profiles(
+        profile_ids: Annotated[list[UUID], Query(alias="id", min_length=1, max_length=100)],
+        fresh: Fresh,
+    ) -> JSONResponse:
+        wanted = list(dict.fromkeys(profile_ids))
+        async with database.reader(fresh=fresh) as conn:
+            found = await profiles.summaries(conn, wanted)
+        return JSONResponse({"items": [found[one] for one in wanted if one in found]})
+
     @app.get("/v1/profiles/by-handle/{handle}")
     async def get_profile_by_handle(
         handle: Annotated[str, Path(max_length=100)], viewer: Viewer, fresh: Fresh
