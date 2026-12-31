@@ -101,7 +101,8 @@ test: generate ## All tests, on real containers
 test-stack: ## Test what `make up` started
 	uv run pytest tests/stack
 
-# Needs about 5 GB, so stop the local containers first with `make down`.
+# Needs 10 GB of memory for Docker, without the local containers (`make down`). The last
+# commit has to be pushed: Argo CD reads it from GitHub.
 cluster: images ## Start everything in a throwaway Kubernetes, as in the cloud
 	uv run python -m scripts.cluster up
 

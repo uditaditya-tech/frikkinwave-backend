@@ -17,7 +17,7 @@ OUTSIDE = [*KUBECTL, "-n", "envoy-gateway-system"]
 # Makes a profile for each person, asks for their feeds at a steady pace, and counts the
 # answers when it is told to stop.
 ASK = """
-import asyncio, collections, json, os, signal, urllib.request, urllib.error, uuid
+import asyncio, collections, json, os, signal, time, urllib.request, urllib.error, uuid
 from concurrent.futures import ThreadPoolExecutor
 address, pace = os.environ["ADDRESS"], float(os.environ["PACE"])
 answers = collections.Counter()
@@ -34,7 +34,11 @@ def join(person):
     return login | {"X-Acting-Profile-Id": json.loads(made)["id"]}
 def ask(headers):
     try: status, _ = send(address, headers)
-    except urllib.error.HTTPError as error: status = error.code
+    except urllib.error.HTTPError as error:
+        # The gateway answers in its own words, a service with a code.
+        said = error.read().decode(errors="replace")[:120] if error.code >= 500 else ""
+        when = time.strftime(" %H:%M:%S ", time.gmtime()) if said else ""
+        status = f"{error.code}{when}{said}"
     except OSError as error: status = repr(error)[:60]
     answers[str(status)] += 1
 async def main():
