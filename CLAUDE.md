@@ -44,6 +44,7 @@ Add build, test and run commands here as they are created.
 - `make check`: Ruff, mypy, buf and Trivy, as in a pull request.
 - `make generate`: rebuild `libs/contracts` from the protobuf files. `make lint` and `make test` do it first.
 - `make test`: all tests on real containers. One file: `uv run pytest tests/contracts/test_chat_tables.py`
+- `make infra`: check and test the Terraform files with a pretended Google. `infra/README.md` says what each part is. Never apply without approval.
 - `make image SERVICE=auth`: build and scan one image. New migrations go in `services/<name>/src/*/migrations/versions/`; never edit a merged one.
 - `make test-stack`: test what `make up` started.
 - `make cluster`, `make test-cluster`, `make cluster-down`: the same in a throwaway Kubernetes, from `deploy/`. Needs kind, helm and about 5 GB, so `make down` first. Name the cluster in every `kubectl` and `helm` command: `--context kind-frikkinwave-check`.

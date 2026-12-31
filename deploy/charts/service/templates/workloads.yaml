@@ -21,6 +21,7 @@ spec:
     metadata:
       labels: {{- include "labels" (dict "name" $name "root" $) | nindent 8 }}
     spec:
+      {{- include "account" $ | nindent 6 }}
       automountServiceAccountToken: false
       enableServiceLinks: false
       # 5 seconds until nobody sends anything more, and 20 to finish. See runtime.py.

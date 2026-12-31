@@ -1,0 +1,35 @@
+# Google Cloud
+
+| Folder | What | When |
+| --- | --- | --- |
+| [foundation](foundation/) | Network, databases, images, secrets, address, nightly shutdown, budget | Always |
+| [session](session/) | Clusters, machines, replicas | From `cloud-up` to `cloud-down` |
+| [edge](edge/) | Load balancer | Last to come, first to go |
+| [modules/region](modules/region/) | One region | Used by `session` for each entry it needs of [regions.json](regions.json) |
+
+[Decision 0038](../docs/decisions/0038-google-cloud-in-three-parts.md) says why. `make infra` checks all of it without an account.
+
+The project and the billing account are not in Git. They are given as `TF_VAR_project` and `TF_VAR_billing_account`.
+
+## The first time (step 13)
+
+1. The bucket for Terraform's state. It keeps old versions, so a broken state can be taken back.
+
+   ```bash
+   gcloud --configuration frikkinwave storage buckets create "gs://$TF_VAR_project-terraform" --location us-central1 --uniform-bucket-level-access --public-access-prevention
+   ```
+
+   ```bash
+   gcloud --configuration frikkinwave storage buckets update "gs://$TF_VAR_project-terraform" --versioning
+   ```
+
+2. Terraform uses the login of that `gcloud` configuration, for an hour at a time:
+
+   ```bash
+   export GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud --configuration frikkinwave auth print-access-token)"
+   ```
+
+3. In `foundation`: `terraform init -backend-config="bucket=$TF_VAR_project-terraform"`, then `plan`, read it, `apply`.
+4. Enter the records from `terraform output dns_records` at the DNS provider. They never change.
+5. `uv run python -m scripts.cloud_secrets production`. It asks for the keys of others and makes the rest.
+6. At OpenAI, add Google as an identity provider with the `sub` from `terraform output models_identity`.

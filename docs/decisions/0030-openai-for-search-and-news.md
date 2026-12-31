@@ -16,6 +16,6 @@ Date: 2026-12-30. Status: accepted.
 
 **Privacy:** searches and public texts go to OpenAI. By default it does not train on them and keeps them for up to 30 days. DMs, comments, applications and files are never sent. Search text is never logged by us.
 
-**In the cloud, no stored key.** OpenAI accepts short-lived proof from our cluster instead (Workload Identity Federation). The settings and a change in `models.py` come in step 12, the setup at OpenAI in step 13. First check that a cluster that was destroyed and created again is still recognised. If that is impractical, the key goes into Secret Manager.
+**In the cloud, no stored key.** OpenAI accepts short-lived proof from our cluster instead (Workload Identity Federation). The settings and a change in `models.py` come in step 12, the setup at OpenAI in step 13. Decision 0038 says how.
 
 **Text is data.** What people write goes into the user message only. The model has no tools, and every answer is checked against its schema.

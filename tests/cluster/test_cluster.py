@@ -189,6 +189,15 @@ def test_only_our_website_may_ask_and_the_inside_stays_inside() -> None:
         assert refusal(None, path) == 404
 
 
+def test_the_load_balancer_finds_the_gateway() -> None:
+    """infra/ names the address of the health check and the port of the pods."""
+    with urllib.request.urlopen(f"{API}/healthz", timeout=10) as answer:  # noqa: S310
+        assert answer.status == 200
+    command = ["-n", "envoy-gateway-system", "get", "svc", "api-gateway", "-o", "json"]
+    (port,) = json.loads(run(*KUBECTL, *command))["spec"]["ports"]
+    assert port["targetPort"] == 10080
+
+
 def test_a_bad_token_is_answered_by_the_service() -> None:
     """The website understands only our own answers."""
     bad = {"access_token": "made.up.token", "csrf_token": "x"}
@@ -283,6 +292,20 @@ def test_a_stranger_in_the_cluster_reaches_nothing() -> None:
     assert knock("stranger", "app=stranger") == set()
     ours = knock("ours", "app.kubernetes.io/part-of=frikkinwave")
     assert ours == {f"{host}:{port}" for host, port in doors.items()}
+
+
+def test_a_service_cannot_open_the_database_of_another() -> None:
+    code = (
+        "import os, psycopg\n"
+        "for name in ('profile', 'auth'):\n"
+        "    url = os.environ['DATABASE_URL'].rsplit('/', 1)[0] + '/' + name\n"
+        "    try: psycopg.connect(url).close(); print(name, 'open')\n"
+        "    except psycopg.Error as error: print(name, 'closed', error)\n"
+    )
+    said = run(*PRODUCTION, "exec", "deploy/profile", "--", "python", "-c", code)
+    assert "profile open" in said
+    assert "auth closed" in said
+    assert "permission denied" in said
 
 
 def test_an_update_loses_no_request() -> None:

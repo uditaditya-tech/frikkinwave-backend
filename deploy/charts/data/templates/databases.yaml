@@ -1,0 +1,73 @@
+{{- range $instance, $services := .Values.databases.services }}
+{{- $one := index $.Values.pgbouncer.instances (printf "pgbouncer-%s" $instance) }}
+# Gives each service its own database and login, so that Postgres itself stops one from
+# reading another's tables. Runs before every change, and changes nothing the second time.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: databases-{{ $instance }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 4
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: databases-{{ $instance }}, app.kubernetes.io/part-of: frikkinwave-data }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: databases
+          image: {{ $.Values.databases.image }}
+          command: [bash, -euc]
+          args:
+            - |
+              for name in {{ join " " $services }}; do
+                variable="PASSWORD_${name}"
+                NAME="{{ $.Values.databasePrefix }}${name}" PASSWORD="${!variable}" \
+                  psql -v ON_ERROR_STOP=1 -q <<'SQL'
+              \getenv name NAME
+              \getenv password PASSWORD
+              SELECT format('CREATE ROLE %I LOGIN', :'name')
+                WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'name') \gexec
+              ALTER ROLE :"name" PASSWORD :'password';
+              -- Cloud SQL's admin is no superuser: it must belong to an owner to act for it.
+              GRANT :"name" TO CURRENT_USER;
+              SELECT format('CREATE DATABASE %I OWNER %I', :'name', :'name')
+                WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = :'name') \gexec
+              REVOKE ALL ON DATABASE :"name" FROM PUBLIC;
+              REVOKE :"name" FROM CURRENT_USER;
+              SQL
+              done
+          env:
+            - { name: PGHOST, value: {{ $one.host | quote }} }
+            - { name: PGPORT, value: {{ $one.port | quote }} }
+            - { name: PGUSER, value: postgres }
+            - { name: PGDATABASE, value: postgres }
+            - { name: PGSSLMODE, value: {{ $.Values.pgbouncer.serverTls }} }
+            - name: PGPASSWORD
+              valueFrom: { secretKeyRef: { name: databases-admin, key: PASSWORD } }
+            {{- range $services }}
+            - name: PASSWORD_{{ . }}
+              valueFrom: { secretKeyRef: { name: {{ . }}, key: DB_PASSWORD } }
+            {{- end }}
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          # The shell keeps the lines for psql there.
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+{{- end }}

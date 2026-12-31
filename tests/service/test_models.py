@@ -10,7 +10,17 @@ from typing import Any
 import pytest
 from frikkinwave_service.cache import Cache
 from frikkinwave_service.errors import Unavailable
-from frikkinwave_service.models import DIMENSIONS, BadAnswer, DailyBudget, OpenAi, Pretend, check
+from frikkinwave_service.models import (
+    DIMENSIONS,
+    BadAnswer,
+    DailyBudget,
+    GoogleIdentity,
+    ModelSettings,
+    OpenAi,
+    Pretend,
+    StoredKey,
+    check,
+)
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 
@@ -83,7 +93,9 @@ class Purse:
 
 
 def model(company: Company, budget: Any, **more: Any) -> OpenAi:
-    return OpenAi("the-key", budget, address=f"http://127.0.0.1:{company.port}/v1", **more)
+    return OpenAi(
+        StoredKey("the-key"), budget, address=f"http://127.0.0.1:{company.port}/v1", **more
+    )
 
 
 async def test_what_is_sent_and_what_comes_back(company: Company) -> None:
@@ -199,3 +211,86 @@ async def test_pretending() -> None:
 def test_dates_are_checked_too() -> None:
     with pytest.raises(BadAnswer):
         check("yesterday", {"type": "string", "format": "date"})
+
+
+class Desk:
+    """Google's metadata server and OpenAI's token desk in one."""
+
+    def __init__(self) -> None:
+        self.asked: list[tuple[str, str]] = []
+        self.good, self.seconds = True, 3600
+
+    async def accept(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        head = (await reader.readuntil(b"\r\n\r\n")).decode()
+        length = [line for line in head.lower().split("\r\n") if line.startswith("content-length")]
+        body = await reader.readexactly(int(length[0].split(":")[1])) if length else b""
+        self.asked.append((head, body.decode()))
+        content = "proof-of-google"
+        if head.startswith("POST"):
+            count = sum(asked.startswith("POST") for asked, _ in self.asked)
+            content = json.dumps({"access_token": f"token-{count}", "expires_in": self.seconds})
+        status = "200 OK" if self.good else "403 No"
+        writer.write(
+            f"HTTP/1.1 {status}\r\nContent-Length: {len(content)}\r\nConnection: close\r\n\r\n"
+            f"{content}".encode()
+        )
+        await writer.drain()
+        writer.close()
+
+
+@pytest.fixture
+async def desk() -> AsyncIterator[tuple[Desk, GoogleIdentity]]:
+    desk = Desk()
+    server = await asyncio.start_server(desk.accept, "127.0.0.1", 0)
+    address = f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}"
+    yield desk, GoogleIdentity("idp_1", "sa_1", google=address, openai=address)
+    server.close()
+
+
+async def test_in_the_cloud_google_vouches_for_us(
+    company: Company, desk: tuple[Desk, GoogleIdentity]
+) -> None:
+    other, identity = desk
+    address = f"http://127.0.0.1:{company.port}/v1"
+    async with OpenAi(identity, Purse(), address=address) as ai:
+        await asyncio.gather(*(ai.embed(["x"]) for _ in range(5)))
+        assert {headers["authorization"] for _, headers, _ in company.asked} == {"Bearer token-1"}
+        (google, _), (_, exchange) = other.asked  # once, for all five
+        assert "Metadata-Flavor: Google" in google
+        assert "audience=https" in google
+        assert json.loads(exchange) == {
+            "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+            "subject_token_type": "urn:ietf:params:oauth:token-type:id_token",
+            "subject_token": "proof-of-google",
+            "identity_provider_id": "idp_1",
+            "service_account_id": "sa_1",
+        }
+
+
+async def test_a_token_is_renewed_before_it_ends(desk: tuple[Desk, GoogleIdentity]) -> None:
+    other, identity = desk
+    other.seconds = 59
+    assert [await identity.get(), await identity.get()] == ["token-1", "token-2"]
+
+
+async def test_without_a_token_nothing_is_asked(
+    company: Company, desk: tuple[Desk, GoogleIdentity]
+) -> None:
+    other, identity = desk
+    other.good = False
+    async with OpenAi(identity, Purse(), address=f"http://127.0.0.1:{company.port}/v1") as ai:
+        with pytest.raises(Unavailable):
+            await ai.embed(["x"])
+    assert company.asked == []
+
+
+def test_openai_needs_a_key_or_an_identity(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("OPENAI_KEY", "OPENAI_PROVIDER_ID", "OPENAI_ACCOUNT_ID"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("MODELS", "openai")
+    monkeypatch.setenv("OPENAI_PROVIDER_ID", "idp_1")
+    with pytest.raises(ValueError, match="OPENAI_KEY"):
+        ModelSettings.from_environment()
+    monkeypatch.setenv("OPENAI_ACCOUNT_ID", "sa_1")
+    assert isinstance(ModelSettings.from_environment().key, GoogleIdentity)
+    assert "secret" not in repr(StoredKey("secret"))

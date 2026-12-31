@@ -58,6 +58,7 @@ def test_the_same_settings_as_locally(service: str) -> None:
         wanted = set(COMPOSE[local.pop()]["environment"])
         have = {one["name"] for one in container["env"]} - {"DB_PASSWORD"}
         extra = {"PRETEND_DELAY_MS", "COOKIE_DOMAIN", "QDRANT_SHARDS", "QDRANT_COPIES"}
+        extra |= {"OPENAI_PROVIDER_ID", "OPENAI_ACCOUNT_ID"}  # instead of the key
         if (wanted ^ have) - extra:
             wrong[name] = sorted((wanted ^ have) - extra)
     assert wrong == {}

@@ -5,10 +5,13 @@ relay: true
 jobs:
   # direct: the job's lock lasts longer than a transaction.
   news-job: { command: run, schedule: "*/30 * * * *", direct: true }
+googleAccount: "{{ .Values.settings.modelAccess.googleAccount }}"
 env:
   KAFKA_BOOTSTRAP: kafka-kafka-bootstrap:9092
   CACHE_URL: redis://redis-cache:6379/0
   NEWS_FROM: "{{ .Values.settings.newsFrom }}"
   MODELS: "{{ .Values.settings.models }}"
+  OPENAI_PROVIDER_ID: "{{ .Values.settings.modelAccess.provider }}"
+  OPENAI_ACCOUNT_ID: "{{ .Values.settings.modelAccess.account }}"
   MODEL_DOLLARS_A_DAY: "{{ .Values.settings.modelDollarsADay }}"
 secretEnv: [NEWSDATA_KEY, OPENAI_KEY]

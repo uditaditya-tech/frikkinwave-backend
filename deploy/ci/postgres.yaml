@@ -1,7 +1,17 @@
-# Stands in for Cloud SQL in the throwaway cluster. Its data goes with it.
+# Stands in for Cloud SQL in the throwaway cluster. As there, `postgres` may make databases
+# and logins, but is no superuser. Its data goes with it.
 apiVersion: v1
 kind: List
 items:
+  - apiVersion: v1
+    kind: ConfigMap
+    metadata: { name: postgres-init }
+    data:
+      init.sh: |
+        psql -U google -d google -v ON_ERROR_STOP=1 <<'SQL'
+        \getenv password ADMIN_PASSWORD
+        CREATE ROLE postgres LOGIN CREATEDB CREATEROLE PASSWORD :'password';
+        SQL
   - apiVersion: apps/v1
     kind: Deployment
     metadata: &core { name: postgres-core, labels: { app: postgres-core } }
@@ -13,10 +23,12 @@ items:
           containers:
             - name: postgres
               image: postgres:18.7@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
-              env: [{ name: SERVICES, value: auth profile social concert opportunity news }]
-              envFrom: &secret [{ secretRef: { name: postgres } }]
+              env: &env
+                - { name: POSTGRES_USER, value: google }
+                - { name: POSTGRES_PASSWORD, valueFrom: &password { secretKeyRef: { name: databases-admin, key: PASSWORD } } }
+                - { name: ADMIN_PASSWORD, valueFrom: *password }
               readinessProbe: &ready
-                exec: { command: [pg_isready, -h, 127.0.0.1, -U, postgres] }
+                exec: { command: [pg_isready, -h, 127.0.0.1, -U, google] }
                 periodSeconds: 2
               volumeMounts: &mounts
                 - { name: init, mountPath: /docker-entrypoint-initdb.d }
@@ -41,8 +53,7 @@ items:
           containers:
             - name: postgres
               image: postgres:18.7@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
-              env: [{ name: SERVICES, value: feed chat notification }]
-              envFrom: *secret
+              env: *env
               readinessProbe: *ready
               volumeMounts: *mounts
           volumes: *volumes

@@ -8,7 +8,6 @@ names the cluster, so no other cluster on this machine can be touched by mistake
 """
 
 import argparse
-import base64
 import json
 import os
 import secrets
@@ -19,18 +18,14 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from cryptography.hazmat.primitives.asymmetric import ec
-from jwt.algorithms import ECAlgorithm
+
+from scripts.cloud_secrets import FROM_OTHERS, SERVICES, ours
 
 ROOT = Path(__file__).parent.parent
 DEPLOY = ROOT / "deploy"
 NAME = "frikkinwave-check"
 CONTEXT = f"kind-{NAME}"
 NAMESPACE = "production"
-DATABASES = {
-    "core": ["auth", "profile", "social", "concert", "opportunity", "news"],
-    "activity": ["feed", "chat", "notification"],
-}
 # A laptop has to run all of it, too.
 AT_ONCE = 4
 
@@ -76,39 +71,17 @@ def install(
     print(f"{name}: ready after {time.monotonic() - started:.0f} s", flush=True)
 
 
-def made_up_secrets() -> list[dict[str, Any]]:
+def made_up_secrets() -> list[dict[str, str]]:
     """What Secret Manager holds in the cloud. R2 comes from the settings, if it is there."""
-    passwords = {s: secrets.token_hex(16) for group in DATABASES.values() for s in group}
-    key = ECAlgorithm.to_jwk(ec.generate_private_key(ec.SECP256R1()), as_dict=True)
-    r2 = {n: os.environ.get(n, "") for n in ("R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY")}
-    more: dict[str, dict[str, str]] = {
-        "auth": {
-            "FLOW_KEY": base64.urlsafe_b64encode(secrets.token_bytes(32)).decode(),
-            "GOOGLE_CLIENT_ID": "",
-            "GOOGLE_CLIENT_SECRET": "",
-            "SIGNING_KEYS": json.dumps({"signing": "ci-1", "keys": [key | {"kid": "ci-1"}]}),
-        },
-        "profile": r2,
-        "social": r2,
-        "opportunity": r2,
-        "media-worker": r2 | {"GOOGLE_VISION_KEY": ""},
-        "news": {"NEWSDATA_KEY": "", "OPENAI_KEY": ""},
-        "search": {"OPENAI_KEY": ""},
-    }
-    entries = {name: {"DB_PASSWORD": password} for name, password in passwords.items()}
-    for name, values in more.items():
-        entries[name] = entries.get(name, {}) | values
-    for group, names in DATABASES.items():
-        lines = [f'"{name}" "{passwords[name]}"\n' for name in names]
-        entries[f"pgbouncer-{group}"] = {"userlist.txt": "".join(lines)}
-    entries["postgres"] = {f"{s.upper()}_DB_PASSWORD": p for s, p in passwords.items()} | {
-        "POSTGRES_PASSWORD": secrets.token_hex(16),
-        "PGBOUNCER_PASSWORD": secrets.token_hex(16),
-    }
-    return [
-        {"apiVersion": "v1", "kind": "Secret", "metadata": {"name": name}, "stringData": values}
-        for name, values in entries.items()
-    ]
+    boxes = {"databases-admin": {"PASSWORD": secrets.token_hex(24)}}
+    for service in SERVICES:
+        made = {name: make() for name, make in ours(service).items()}
+        others = {name: os.environ.get(name, "") for name in FROM_OTHERS.get(service, [])}
+        # Only the test buckets are real. Everything else in the cluster is pretended.
+        boxes[f"production-{service}"] = made | {
+            name: value if name.startswith("R2_") else "" for name, value in others.items()
+        }
+    return [{"key": key, "value": json.dumps(value)} for key, value in boxes.items()]
 
 
 def up() -> None:
@@ -138,16 +111,12 @@ def up() -> None:
 
     made = {"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": NAMESPACE}}
     run("kubectl", "--context", CONTEXT, "apply", "-f", "-", give=yaml.safe_dump(made))
-    if "auth" not in kubectl("get", "secrets", "-o", "name").replace("secret/", "").split():
-        kubectl("apply", "-f", "-", give=yaml.safe_dump_all(made_up_secrets()))
-    init = {
-        "apiVersion": "v1",
-        "kind": "ConfigMap",
-        "metadata": {"name": "postgres-init"},
-        "data": {"init.sh": (ROOT / "tools/local/postgres/init.sh").read_text()},
-    }
-    kubectl("apply", "-f", "-", give=yaml.safe_dump(init))
+    if "store" not in kubectl("get", "secretstores", "-o", "name"):
+        install("secrets", str(DEPLOY / "charts/secrets"), {"fake": made_up_secrets()})
+    kubectl("wait", "--for=condition=Ready", "externalsecrets", "--all", "--timeout=2m")
     kubectl("apply", "-f", str(DEPLOY / "ci/postgres.yaml"))
+    kubectl("rollout", "status", "deployment/postgres-core", "--timeout=2m")
+    kubectl("rollout", "status", "deployment/postgres-activity", "--timeout=2m")
 
     qdrant = read(DEPLOY / "qdrant.yaml")
     with ThreadPoolExecutor(AT_ONCE) as pool:
@@ -173,8 +142,6 @@ def up() -> None:
             job.result()
     kubectl("wait", "--for=condition=Ready", "kafka/kafka", "--timeout=5m")
     kubectl("wait", "--for=condition=Ready", "kafkatopics", "--all", "--timeout=2m")
-    kubectl("rollout", "status", "deployment/postgres-core", "--timeout=2m")
-    kubectl("rollout", "status", "deployment/postgres-activity", "--timeout=2m")
 
     settings = environment["service"]
     settings["settings"]["r2"] = {

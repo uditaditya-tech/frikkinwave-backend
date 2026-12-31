@@ -48,6 +48,9 @@ spec:
   {{- if .Values.trustedHops }}
   clientIPDetection: { xForwardedFor: { numTrustedHops: {{ .Values.trustedHops }} } }
   {{- end }}
+  # Google's load balancer asks here (infra/edge). The gateway answers by itself, so a
+  # broken service does not take the whole region away.
+  healthCheck: { path: /healthz }
   path: { disableMergeSlashes: false, escapedSlashesAction: RejectRequest }
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1

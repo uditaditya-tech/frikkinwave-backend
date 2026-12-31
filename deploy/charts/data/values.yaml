@@ -28,3 +28,11 @@ pgbouncer:
   instances:
     pgbouncer-core: { host: postgres-core, port: 5432 }
     pgbouncer-activity: { host: postgres-activity, port: 5432 }
+
+databases:
+  image: postgres:18.7@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+  services:
+    core: [auth, profile, social, concert, opportunity, news]
+    activity: [feed, chat, notification]
+# The same as in the chart secrets.
+databasePrefix: ""

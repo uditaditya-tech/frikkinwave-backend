@@ -10,6 +10,7 @@ import json
 import math
 import os
 import re
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -89,12 +90,80 @@ class Prices:
     write: float = 0.50
 
 
+class Key(Protocol):
+    async def get(self) -> str:
+        """What to show to the company. Raises httpx.HTTPError if there is none."""
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class StoredKey:
+    key: str
+
+    async def get(self) -> str:
+        return self.key
+
+
+class GoogleIdentity:
+    """No key at all. In our cluster Google says in writing who this pod is, and OpenAI
+    gives a token for it that ends within the hour (decision 0038).
+    """
+
+    SPARE = 60  # seconds before its end, when a new one is fetched
+
+    def __init__(
+        self,
+        provider: str,
+        account: str,
+        *,
+        google: str = "http://metadata.google.internal",
+        openai: str = "https://auth.openai.com",
+    ) -> None:
+        self._provider = provider
+        self._account = account
+        self._google = google
+        self._openai = openai
+        self._token = ""
+        self._good_until = 0.0
+        self._one = asyncio.Lock()
+
+    async def get(self) -> str:
+        async with self._one:
+            if time.time() < self._good_until:
+                return self._token
+            # A redirect could carry the proof to somebody else, so none is followed.
+            async with httpx.AsyncClient(timeout=5, follow_redirects=False) as http:
+                proof = await http.get(
+                    f"{self._google}/computeMetadata/v1/instance/service-accounts/default/identity",
+                    params={"audience": "https://api.openai.com/v1"},
+                    headers={"Metadata-Flavor": "Google"},
+                )
+                proof.raise_for_status()
+                answer = await http.post(
+                    f"{self._openai}/oauth/token",
+                    json={
+                        "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+                        "subject_token_type": "urn:ietf:params:oauth:token-type:id_token",
+                        "subject_token": proof.text,
+                        "identity_provider_id": self._provider,
+                        "service_account_id": self._account,
+                    },
+                )
+            answer.raise_for_status()
+            try:
+                found = answer.json()
+                token, seconds = str(found["access_token"]), float(found["expires_in"])
+            except (KeyError, TypeError, ValueError) as error:
+                raise httpx.DecodingError("not a token") from error
+            self._token, self._good_until = token, time.time() + seconds - self.SPARE
+            return token
+
+
 class OpenAi:
     MOST_WRITTEN = 400  # tokens in one answer
 
     def __init__(
         self,
-        key: str,
+        key: Key,
         budget: Budget,
         *,
         prices: Prices = Prices(),
@@ -110,9 +179,8 @@ class OpenAi:
         self._embedder = embedder
         self._rest = rest
         self._resting_until = 0.0
-        self._http = httpx.AsyncClient(
-            base_url=address, timeout=patience, headers={"Authorization": f"Bearer {key}"}
-        )
+        self._key = key
+        self._http = httpx.AsyncClient(base_url=address, timeout=patience)
 
     async def __aenter__(self) -> Self:
         return self
@@ -186,7 +254,8 @@ class OpenAi:
         SPENT.labels(task).inc(price)
         started = clock()
         try:
-            reply = await self._http.post(path, json=body)
+            headers = {"Authorization": f"Bearer {await self._key.get()}"}
+            reply = await self._http.post(path, json=body, headers=headers)
         except httpx.HTTPError as error:
             self._failed(task, started, type(error).__name__)
             raise Unavailable from error
@@ -273,19 +342,28 @@ def _numbers(text: str) -> list[float]:
 
 @dataclass(frozen=True, slots=True)
 class ModelSettings:
-    """pretend costs nothing and understands nothing. openai needs a key."""
+    """pretend costs nothing and understands nothing. openai needs a key or, in the cloud,
+    an identity.
+    """
 
     name: str
-    key: str
+    key: Key
     dollars_a_day: float
     delay: float  # of the pretended one
 
     @staticmethod
     def from_environment() -> "ModelSettings":
         env = os.environ
-        name, key = env.get("MODELS", "pretend"), env.get("OPENAI_KEY", "")
-        if name not in {"pretend", "openai"} or (name == "openai" and not key):
-            raise ValueError("MODELS must be pretend, or openai together with OPENAI_KEY")
+        name, stored = env.get("MODELS", "pretend"), env.get("OPENAI_KEY", "")
+        identity = env.get("OPENAI_PROVIDER_ID", ""), env.get("OPENAI_ACCOUNT_ID", "")
+        if name not in {"pretend", "openai"} or (
+            name == "openai" and not (stored or all(identity))
+        ):
+            raise ValueError(
+                "MODELS must be pretend, or openai together with OPENAI_KEY,"
+                " or with OPENAI_PROVIDER_ID and OPENAI_ACCOUNT_ID"
+            )
+        key: Key = GoogleIdentity(*identity) if all(identity) else StoredKey(stored)
         return ModelSettings(
             name=name,
             key=key,

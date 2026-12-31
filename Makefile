@@ -1,5 +1,6 @@
 # Pull requests run these same commands, in the same pinned images.
 BUF   := bufbuild/buf:1.76.0@sha256:d81ef436d89faaffda2f5241ebccc9e4a5a9c3aed626a2dab1a54086b01487ed
+TERRAFORM := hashicorp/terraform:1.15.5@sha256:15bf5a08b1fb9c9747c8ff01098aeeefb4aec9a6c24eb13e7661bdf9447e4aee
 TRIVY := aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
 K6    := grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
 # What contracts must stay compatible with.
@@ -8,7 +9,7 @@ BASE  ?= refs/heads/main
 DOCKER_RUN := docker run --rm -v "$(CURDIR)":/repo:ro -w /repo
 
 .DEFAULT_GOAL := help
-.PHONY: help generate images image up down reset check lint contracts scan test test-stack cluster cluster-down test-cluster load load-likes load-feed load-open load-search news quality-news quality-search resend demo format
+.PHONY: help generate images image up down reset check lint contracts infra scan test test-stack cluster cluster-down test-cluster load load-likes load-feed load-open load-search news quality-news quality-search resend demo format
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /|/' | column -t -s '|'
@@ -48,6 +49,18 @@ lint: generate ## Ruff and mypy
 contracts: ## Lint the protobuf files and refuse breaking changes
 	$(DOCKER_RUN) $(BUF) lint contracts
 	$(DOCKER_RUN) $(BUF) breaking contracts --against ".git#ref=$(BASE),subdir=contracts"
+
+# Works on a copy, and with a pretended Google. It cannot reach or change anything real.
+infra: ## Check and test the Terraform files
+	@$(DOCKER_RUN) -e TF_PLUGIN_CACHE_DIR=/plugins -v frikkinwave-terraform:/plugins \
+		--entrypoint sh $(TERRAFORM) -euc '\
+		terraform fmt -check -recursive infra; \
+		mkdir /work; cp -r infra deploy /work; \
+		for part in foundation session edge; do \
+			cd /work/infra/$$part; rm -rf .terraform; \
+			terraform init -backend=false -lockfile=readonly -no-color >/dev/null; \
+			terraform validate -no-color; terraform test -no-color; \
+		done'
 
 scan: ## Look for known vulnerabilities, secrets and unsafe settings
 	$(DOCKER_RUN) -v frikkinwave-trivy:/root/.cache $(TRIVY) fs --quiet --exit-code 1 \

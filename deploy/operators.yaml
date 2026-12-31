@@ -29,3 +29,14 @@ operators:
           resources:
             requests: { cpu: 50m, memory: 128Mi }
             limits: { memory: 512Mi }
+  external-secrets:
+    chart: external-secrets
+    repo: https://charts.external-secrets.io
+    version: 3.0.0
+    namespace: platform
+    values:
+      resources: &little
+        requests: { cpu: 20m, memory: 64Mi }
+        limits: { memory: 256Mi }
+      webhook: { resources: *little }
+      certController: { resources: *little }

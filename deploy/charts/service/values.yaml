@@ -17,6 +17,9 @@ databases:
   core: { host: postgres-core, port: 5432 }
   activity: { host: postgres-activity, port: 5432 }
 
+# staging_ in staging, which has its own databases in the same two instances.
+databasePrefix: ""
+
 # A command that runs before a new version starts, such as migrate.
 prepare: ""
 # Whether it publishes events and so needs an outbox-relay.
@@ -41,6 +44,9 @@ secretEnv: []
 # Entry in the Secret --> file.
 secretFiles: {}
 
+# The Google account it acts as, if any. May use {{ .Values... }}.
+googleAccount: ""
+
 replicas: 1
 resources:
   # A Python process uses one core at most, so no limit is set: spare CPU may be used.
@@ -58,6 +64,8 @@ settings:
   mediaUrl: ""
   r2: { endpoint: "", privateBucket: "", publicBucket: "" }
   models: pretend
+  # OpenAI knows us by this account of Google instead of a key (decision 0038).
+  modelAccess: { googleAccount: "", provider: "", account: "" }
   modelDollarsADay: "0.25"
   newsFrom: pretend
   contentCheck: stand-in

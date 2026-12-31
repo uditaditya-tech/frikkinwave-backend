@@ -62,4 +62,5 @@ Only the user IDs in `MODERATOR_USER_IDS` in `.env` can decide about reports. To
 | [tests/contracts/](tests/contracts/) | Tests of those contracts on real databases, including races |
 | [compose.yaml](compose.yaml) | Everything `make up` starts |
 | [deploy/](deploy/) | The same for Kubernetes (decision 0037) |
+| [infra/](infra/) | Google Cloud, as code |
 | [tests/cluster/](tests/cluster/) | Tests of `deploy/` in a throwaway cluster |

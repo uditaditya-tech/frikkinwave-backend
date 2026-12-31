@@ -51,6 +51,7 @@ spec:
           labels: {{- include "labels" (dict "name" $name "root" $) | nindent 12 }}
         spec:
           restartPolicy: Never
+          {{- include "account" $ | nindent 10 }}
           automountServiceAccountToken: false
           enableServiceLinks: false
           securityContext: {{- include "podSecurity" $ | nindent 12 }}

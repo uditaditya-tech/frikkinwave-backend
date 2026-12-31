@@ -13,10 +13,10 @@ frikkinwave/service: {{ .root.Values.service }}
   valueFrom: { secretKeyRef: { name: {{ $v.service }}, key: DB_PASSWORD } }
 {{- if .direct }}
 - name: {{ .direct }}
-  value: postgresql://{{ $v.service }}:$(DB_PASSWORD)@{{ $db.host }}:{{ $db.port }}/{{ $v.service }}
+  value: postgresql://{{ $v.databasePrefix }}{{ $v.service }}:$(DB_PASSWORD)@{{ $db.host }}:{{ $db.port }}/{{ $v.databasePrefix }}{{ $v.service }}
 {{- else }}
 - name: DATABASE_URL
-  value: postgresql://{{ $v.service }}:$(DB_PASSWORD)@pgbouncer-{{ $v.database }}:6432/{{ $v.service }}
+  value: postgresql://{{ $v.databasePrefix }}{{ $v.service }}:$(DB_PASSWORD)@pgbouncer-{{ $v.database }}:6432/{{ $v.databasePrefix }}{{ $v.service }}
 {{- end }}
 {{- end }}
 {{- /* A migration needs its database and nothing else. */ -}}
@@ -29,6 +29,13 @@ frikkinwave/service: {{ .root.Values.service }}
 - name: {{ . }}
   valueFrom: { secretKeyRef: { name: {{ $v.service }}, key: {{ . }} } }
 {{- end }}
+{{- end }}
+{{- end }}
+
+{{- /* Acts as an account of Google, without a key, where the environment names one. */ -}}
+{{- define "account" -}}
+{{- if and .Values.googleAccount (tpl .Values.googleAccount .) }}
+serviceAccountName: {{ .Values.service }}
 {{- end }}
 {{- end }}
 

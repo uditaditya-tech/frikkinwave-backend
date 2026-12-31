@@ -119,8 +119,8 @@ Consent is required when an action makes a public claim about someone or gives s
 ```text
                  Browser (Next.js) --> Global load balancer (one IP)
                           |                              |
-        US HOME REGION    v                              v   MUMBAI READ REGION
-        API gateway  <--------------- writes ------- API gateway
+        US HOME REGION    v  writes, search, chat        v   MUMBAI READ REGION
+        API gateway          and nearby reads        API gateway, only reads
              |                                           |
         all 10 services                    profile, social, feed-api, live
           |      |       |                          |               |
@@ -130,7 +130,7 @@ Consent is required when an action makes a public claim about someone or gives s
           workers <--- Kafka
 ```
 
-The US holds the Postgres primaries, Kafka and all workers. Mumbai serves reads from its own replicas and cache, and forwards every write to the US.
+The US holds the Postgres primaries, Kafka and all workers. Mumbai serves reads from its own replicas and cache. The global load balancer sends every write straight to the US (decision 0038).
 
 - **Why the US is home:** testing happens from India, so the slow reads are felt directly and then improve when Mumbai is switched on. A real product would sit near most of its users.
 - **More regions:** a region is one Terraform module. Tokyo or Europe is added by listing it, with no redesign.
@@ -237,7 +237,7 @@ Each cluster has `production` and `platform` namespaces. The US cluster also has
 | Images | Google Artifact Registry | One image per service, tagged by commit |
 | Secrets | Secret Manager, External Secrets | No secrets in Git |
 | CI access to cloud | Workload Identity Federation | No stored cloud keys |
-| Cloud access to OpenAI | Workload Identity Federation, else a key in Secret Manager | No stored key (decision 0030) |
+| Cloud access to OpenAI | Workload Identity Federation, else a key in Secret Manager | No stored key (decision 0038) |
 
 ### Observability and testing
 
@@ -428,7 +428,7 @@ If the cluster is switched off, the pipeline publishes the image and skips the d
 | Pull request | Services with real Postgres, Redis, Kafka and Qdrant | Testcontainers |
 | Pull request | Breaking gRPC and event changes | `buf breaking` |
 | Pull request | Kubernetes files, in a temporary cluster (decision 0037) | kind, Helm |
-| Pull request | Terraform files | `terraform validate` |
+| Pull request | Terraform files, with a pretended Google | `terraform validate`, `terraform test` |
 | Pull request | Known vulnerabilities | Trivy |
 | Pull request, frontend | Whole journeys in a real browser | Playwright |
 | Nightly | Whole system starts and talks to itself | Docker Compose; temporary Kubernetes inside CI |

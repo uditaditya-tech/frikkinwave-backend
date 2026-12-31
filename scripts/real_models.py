@@ -11,7 +11,7 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
-from frikkinwave_service.models import OpenAi, Schema
+from frikkinwave_service.models import OpenAi, Schema, StoredKey
 
 ROOT = Path(__file__).parent.parent
 FOLDER = ROOT / ".secrets"
@@ -95,7 +95,7 @@ def open_real() -> tuple[OpenAi, Ledger]:
     if not key:
         sys.exit("OPENAI_API_KEY in .env is empty")
     ledger = Ledger()
-    return OpenAi(key, ledger, patience=60, rest=0), ledger
+    return OpenAi(StoredKey(key), ledger, patience=60, rest=0), ledger
 
 
 def agree(price: float, ledger: Ledger, *, yes: bool) -> None:
