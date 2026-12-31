@@ -70,10 +70,12 @@ def up() -> None:
     cluster = Cluster(f"kind-{NAME}")
     cluster.install_argo()
     print("Argo CD is running", flush=True)
-    own: dict[str, Any] = {}
+    # Looks more often than in the cloud, so that a test does not wait for minutes.
+    often = {"scrape_interval": "5s", "evaluation_interval": "5s"}
+    own: dict[str, Any] = {"prometheus": {"server": {"global": often}}}
     if platform.machine() == "arm64":
         plugin = {"name": "argoproj-labs/gatewayAPI", "location": PLUGIN, "sha256": PLUGIN_SHA}
-        own = {"argo-rollouts": {"controller": {"trafficRouterPlugins": [plugin]}}}
+        own["argo-rollouts"] = {"controller": {"trafficRouterPlugins": [plugin]}}
     cluster.give(
         "platform",
         "platform",

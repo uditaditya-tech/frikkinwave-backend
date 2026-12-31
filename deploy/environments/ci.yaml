@@ -4,7 +4,7 @@ selfHeal: false # tests break things on purpose
 service:
   image: { registry: frikkinwave, pullPolicy: Never }
   autoscale: { enabled: true, least: 1, most: 2 }
-  gradual: { pause: 40s, every: 10s, errors: 0.02, p99Seconds: 1 }
+  gradual: { pause: 30s, every: 5s, errors: 0.02, p99Seconds: 5 }
   settings:
     webUrl: http://localhost:3000
     publicUrl: http://localhost:18100
