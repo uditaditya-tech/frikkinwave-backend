@@ -1,6 +1,6 @@
 # Status
 
-**Current step:** 10, the frontend, is done. Step 11, data and traffic tools, has not started.
+**Current step:** 10, the frontend. All four parts are merged. Only connecting Vercel is left, which Udit does. Step 11, data and traffic tools, has not started.
 
 **Next action:** propose step 11, once Udit says so.
 
@@ -13,7 +13,7 @@
 - 2026-12-30: **step 7, Feed.** Pull requests #11 and #12.
 - 2026-12-30: **step 8, Notification and Chat.** Pull requests #13 and #14. Alerts are shown only in the app.
 - 2026-12-31: **step 9, Search and News.** Pull requests #16, #17 and #18, and one for looser filters. Both measured once with the real model.
-- 2026-12-31: **step 10, Frontend.** Pull requests #21 here, and #1, #2 and #3 in `frikkinwave-frontend`. Not on Vercel yet: sign-in there needs an own domain.
+- 2026-12-31: **step 10, Frontend**, except Vercel. Pull requests #21 here, and #1, #2 and #3 in `frikkinwave-frontend`. Sign-in on Vercel needs an own domain.
 
 ## Step 4 checklist
 - [x] Migrations, images, and building only changed services
