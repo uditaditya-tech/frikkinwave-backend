@@ -1,8 +1,8 @@
 # Status
 
-**Current step:** 10, the frontend, is done. The website is live at https://www.frikkinwave.com, without its API until step 14. Step 11, data and traffic tools, has not started.
+**Current step:** 10, the frontend, is done. The website is live at https://www.frikkinwave.com, without its API until step 14. Step 11, data and traffic tools, is skipped for now. Next is step 12, infrastructure code.
 
-**Next action:** propose step 11, once Udit says so.
+**Next action:** Udit approves the proposal for step 12.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
@@ -127,10 +127,11 @@ All 2026-12-30:
 - **A position in Kafka that could not be saved is saved later.** Before, a queue could look unread forever.
 - **The website's address is `https://www.frikkinwave.com`,** and `frikkinwave.com` redirects there. The Vercel project is `frikkinwave-web`. It publishes each change to the frontend's `main`. Its only setting is `NEXT_PUBLIC_API_URL`, `https://api.frikkinwave.com`. That name does not exist before step 14.
 - **DNS is at GoDaddy for now.** The plan has Cloudflare, so moving it belongs to the launch.
-- **Build order unchanged.**
+- **The cloud comes before step 11,** because the credit has an end date and the launch does not need the traffic tools. What step 15 needs from them is built before it.
 
 ## Known gaps
+- Three experiments of the plan have no switch yet: one refresh at a time for a popular cache key, gRPC balancing, and database connections per container.
 - Dead letters can be read but not sent again. No tool does that yet.
 
 ## Waiting for a decision
-- When to propose step 11.
+- The proposal for step 12: sizes, the throwaway Kubernetes in CI, and DNS.
