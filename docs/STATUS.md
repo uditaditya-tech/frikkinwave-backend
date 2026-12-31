@@ -107,6 +107,7 @@ All 2026-12-30:
 - **Search gets the acting profile,** so people who blocked it are left out. See decision 0031.
 - **Search in the language of the text:** we split words ourselves, because Qdrant's splitting misses some Japanese.
 - **News comes from NewsData.io,** not from RSS feeds. The free plan is 12 hours late. See decision 0032.
+- **The limits of NewsData.io are respected:** one request at a time, waiting when told to, and longer waits after each failure. Before, 20 requests at once were half refused. See decision 0032.
 - **`news_sources` holds a domain instead of a feed address,** because publishers are added when their first article arrives.
 - **A position in Kafka that could not be saved is saved later.** Before, a queue could look unread forever.
 - **Build order unchanged.**

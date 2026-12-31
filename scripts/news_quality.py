@@ -18,7 +18,7 @@ from uuid import UUID, uuid4
 
 import yaml
 from frikkinwave_service.models import BadAnswer, Models, Pretend
-from news_service.articles import SEARCHES, Article, NewsData
+from news_service.articles import SEARCHES, NewsData
 from news_service.labels import INSTRUCTIONS, SCHEMA, Label, guess, label
 from news_service.stories import COMPARED_DAYS, closest
 
@@ -36,15 +36,12 @@ async def fetch() -> None:
         sys.exit("NEWSDATA_API_KEY in .env is empty")
     # The free plan has nothing from the last 12 hours.
     today = datetime.now(UTC).date()
-    by_url: dict[str, Article] = {}
-    # A day at a time, as many requests at once as news-job sends. Of 20 at once,
-    # NewsData.io refused half.
-    for back in range(1, DAYS + 1):
-        day = str(today - timedelta(days=back))
-        searches = [one | {"from_date": day, "to_date": day} for one in SEARCHES]
-        async with NewsData(key, searches=searches) as source:
-            by_url |= {one.url: one for one in await source.newest()}
-    found = sorted(by_url.values(), key=lambda one: one.published_at)
+    days = [str(today - timedelta(days=back)) for back in range(1, DAYS + 1)]
+    searches = [one | {"from_date": day, "to_date": day} for day in days for one in SEARCHES]
+    async with NewsData(key, searches=searches) as source:
+        found = sorted(await source.newest(), key=lambda one: one.published_at)
+    if not source.is_complete:
+        sys.exit("NewsData.io did not answer everything. Nothing was saved. Try again later")
     rows: list[dict[str, Any]] = [
         {
             "publisher": one.domain,

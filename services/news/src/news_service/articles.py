@@ -13,6 +13,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import httpx
 from frikkinwave_service.logs import Log
+from frikkinwave_service.waiting import Backoff
 
 log = Log(__name__)
 ADDRESS = "https://newsdata.io/api/2/news"
@@ -34,6 +35,9 @@ SEARCHES: list[dict[str, str]] = [
 ]
 TRACKING = ("utm_", "fbclid", "gclid", "mc_", "igshid", "cmpid", "ref_src")
 LONGEST_SUMMARY = 1000
+MOST_AGAIN = 3  # in one run
+LONGEST_WAIT = 60  # seconds. The next run comes within 30 minutes anyway
+LEFT = ("x-ratelimit-remaining", "x_api_limit_remaining")  # in 15 minutes, today
 DOMAIN = re.compile(r"[a-z0-9.-]+")
 
 
@@ -53,6 +57,15 @@ class Articles(Protocol):
 
 
 class NewsData:
+    """The free plan allows 30 requests in 15 minutes and 200 a day.
+
+    One at a time, because of 20 at once it refused half.
+
+        refused --> it says when to come back: soon  --> wait that long, ask again
+                                               later --> stop, the next run continues
+        broken  --> wait, each time twice as long, ask again
+    """
+
     def __init__(
         self,
         key: str,
@@ -60,9 +73,12 @@ class NewsData:
         address: str = ADDRESS,
         searches: Sequence[dict[str, str]] = SEARCHES,
         patience: float = 20,
+        pace: float = 1,
     ) -> None:
         self._searches = searches
         self._address = address
+        self._pace = pace  # seconds between two searches
+        self.is_complete = False  # whether every search was answered the last time
         # In a header, because addresses end up in logs.
         self._http = httpx.AsyncClient(timeout=patience, headers={"X-ACCESS-KEY": key})
 
@@ -75,23 +91,68 @@ class NewsData:
         await self._http.aclose()
 
     async def newest(self) -> list[Article]:
-        found = await asyncio.gather(*(self._search(search) for search in self._searches))
-        # The same article can fit two searches.
-        return list({one.url: one for some in found for one in some}.values())
+        """What was found until then, if it has to stop early."""
+        found: dict[str, Article] = {}  # the same article can fit two searches
+        waiting = list(self._searches)
+        answered = again = 0
+        backoff = Backoff(first=4 * self._pace, longest=LONGEST_WAIT)
+        while waiting:
+            reply = await self._ask(waiting[0])
+            if reply is not None and reply.status_code == httpx.codes.OK:
+                found |= {one.url: one for one in articles_in(reply)}
+                answered += 1
+                waiting.pop(0)
+                if waiting and is_used_up(reply):
+                    log.warning("NewsData.io allows no more for now", count=len(waiting))
+                    break
+                await asyncio.sleep(self._pace if waiting else 0)
+                continue
+            wait = backoff.next()
+            if reply is not None:
+                log.error("NewsData.io refused a search", http_status=reply.status_code)
+                if reply.status_code == httpx.codes.TOO_MANY_REQUESTS:
+                    wait = max(wait, seconds_to_wait(reply))
+                elif reply.status_code in {httpx.codes.UNAUTHORIZED, httpx.codes.FORBIDDEN}:
+                    break  # the key is wrong, so the others would fail as well
+                elif reply.status_code < httpx.codes.INTERNAL_SERVER_ERROR:
+                    waiting.pop(0)  # this search is wrong, the others may be fine
+                    continue
+            # For all searches together, because each attempt may count towards the limits.
+            if again == MOST_AGAIN or wait > LONGEST_WAIT:
+                break
+            again += 1
+            log.warning("Asking NewsData.io again", attempt=again, retry_in_s=wait)
+            await asyncio.sleep(wait)
+        self.is_complete = answered == len(self._searches)
+        return list(found.values())
 
-    async def _search(self, search: dict[str, str]) -> list[Article]:
-        """The others still count if one fails. In half an hour it is asked again."""
+    async def _ask(self, search: dict[str, str]) -> httpx.Response | None:
+        """None if there was no answer."""
         query = search | {"size": "10", "remove_duplicate": "1", "source_priority": MEDIUM}
         try:
-            reply = await self._http.get(self._address, params=query)
-            if reply.status_code != httpx.codes.OK:
-                log.error("NewsData.io refused a search", status=reply.status_code)
-                return []
-            rows = reply.json()["results"]
-            return [one for row in rows if (one := read(row))]
-        except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:
+            return await self._http.get(self._address, params=query)
+        except httpx.HTTPError as error:
             log.error("NewsData.io cannot be asked", error)
-            return []
+            return None
+
+
+def seconds_to_wait(reply: httpx.Response) -> float:
+    """Its documents say 15 minutes, so that counts if the answer says nothing."""
+    said = reply.headers.get("Retry-After", "")
+    return float(said) if said.isascii() and said.isdigit() else 15 * 60
+
+
+def is_used_up(reply: httpx.Response) -> bool:
+    """These headers are not documented. Without them, the next search is just refused."""
+    return "0" in {reply.headers.get(name) for name in LEFT}
+
+
+def articles_in(reply: httpx.Response) -> list[Article]:
+    try:
+        return [one for row in reply.json()["results"] if (one := read(row))]
+    except (ValueError, KeyError, TypeError) as error:
+        log.error("NewsData.io answered something strange", error)
+        return []
 
 
 def read(row: dict[str, Any]) -> Article | None:
