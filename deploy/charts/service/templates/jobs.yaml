@@ -1,0 +1,67 @@
+{{- if .Values.prepare }}
+# Before every new version. A failure stops the release, and the old version stays.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Values.service }}-{{ .Values.prepare }}
+  labels: {{- include "labels" (dict "name" (printf "%s-%s" .Values.service .Values.prepare) "root" $) | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 4
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels: {{- include "labels" (dict "name" (printf "%s-%s" .Values.service .Values.prepare) "root" $) | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {{- include "podSecurity" . | nindent 8 }}
+      containers:
+        - name: {{ .Values.prepare }}
+          image: {{ .Values.image.registry }}/{{ .Values.service }}:{{ .Values.image.tag }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: [{{ .Values.prepare }}]
+          env: {{- include "env" (dict "root" $ "direct" (ternary "MIGRATION_DATABASE_URL" "" (ne .Values.database ""))) | nindent 12 }}
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          securityContext: {{- include "containerSecurity" . | nindent 12 }}
+{{- end }}
+{{- range $name, $job := .Values.jobs }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $name }}
+  labels: {{- include "labels" (dict "name" $name "root" $) | nindent 4 }}
+spec:
+  schedule: {{ $job.schedule | quote }}
+  concurrencyPolicy: Forbid
+  # The cluster is often off. One late run is enough, not one for each that was missed.
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels: {{- include "labels" (dict "name" $name "root" $) | nindent 12 }}
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext: {{- include "podSecurity" $ | nindent 12 }}
+          containers:
+            - name: {{ $name }}
+              image: {{ $.Values.image.registry }}/{{ $.Values.service }}:{{ $.Values.image.tag }}
+              imagePullPolicy: {{ $.Values.image.pullPolicy }}
+              args: [{{ $job.command }}]
+              env: {{- include "env" (dict "root" $ "direct" (ternary "DATABASE_URL" "" ($job.direct | default false))) | nindent 16 }}
+              resources: {{- toYaml $.Values.resources | nindent 16 }}
+              securityContext: {{- include "containerSecurity" $ | nindent 16 }}
+              {{- include "files" $ | nindent 14 }}
+          {{- include "volumes" $ | nindent 10 }}
+{{- end }}

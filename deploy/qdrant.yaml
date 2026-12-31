@@ -1,0 +1,13 @@
+# For the chart of Qdrant's makers.
+chart: qdrant
+repo: https://qdrant.github.io/qdrant-helm
+version: 1.21.0
+values:
+  fullnameOverride: qdrant
+  replicaCount: 1
+  image: { useUnprivilegedImage: true }
+  persistence: { size: 5Gi }
+  resources:
+    requests: { cpu: 100m, memory: 384Mi }
+    # Building an index over 50,000 things needs more than 512 MB.
+    limits: { memory: 1Gi }

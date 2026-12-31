@@ -1,0 +1,19 @@
+service: feed
+database: activity
+prepare: migrate
+relay: true
+workloads:
+  feed-api: { command: serve, http: true }
+  feed-fanout: { command: fill }
+env:
+  KAFKA_BOOTSTRAP: kafka-kafka-bootstrap:9092
+  TOKEN_ISSUER: "{{ .Values.settings.tokenIssuer }}"
+  TOKEN_AUDIENCE: frikkinwave
+  AUTH_KEYS_URL: http://auth:8000/.well-known/jwks.json
+  PROFILE_ADDRESS: dns:///profile-grpc:50051
+  SOCIAL_ADDRESS: dns:///social-grpc:50051
+  # Up to this many followers, an item is copied to each (decision 0010).
+  FOLLOWER_LIMIT: "{{ .Values.settings.followerLimit }}"
+  CACHE_URL: redis://redis-cache:6379/0
+  COUNTRY_BOOST_HOURS: "12"
+  MEDIA_URL: "{{ .Values.settings.mediaUrl }}"

@@ -1,0 +1,20 @@
+service: auth
+database: core
+prepare: migrate
+relay: true
+workloads:
+  auth: { command: serve, http: true, givesKeys: true }
+jobs:
+  # Erases accounts whose 30 days are over.
+  account-erasure-job: { command: erase, schedule: "15 21 * * *" }
+env:
+  KAFKA_BOOTSTRAP: kafka-kafka-bootstrap:9092
+  TOKEN_ISSUER: "{{ .Values.settings.tokenIssuer }}"
+  TOKEN_AUDIENCE: frikkinwave
+  SIGNING_KEYS_FILE: /run/keys/signing-keys.json
+  PUBLIC_URL: "{{ .Values.settings.publicUrl }}"
+  WEB_URL: "{{ .Values.settings.webUrl }}"
+  COOKIE_DOMAIN: "{{ .Values.settings.cookieDomain }}"
+secretEnv: [FLOW_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET]
+secretFiles:
+  SIGNING_KEYS: /run/keys/signing-keys.json

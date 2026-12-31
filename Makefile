@@ -8,7 +8,7 @@ BASE  ?= refs/heads/main
 DOCKER_RUN := docker run --rm -v "$(CURDIR)":/repo:ro -w /repo
 
 .DEFAULT_GOAL := help
-.PHONY: help generate images image up down reset check lint contracts scan test test-stack load load-likes load-feed load-open load-search news quality-news quality-search resend demo format
+.PHONY: help generate images image up down reset check lint contracts scan test test-stack cluster cluster-down test-cluster load load-likes load-feed load-open load-search news quality-news quality-search resend demo format
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /|/' | column -t -s '|'
@@ -52,6 +52,7 @@ contracts: ## Lint the protobuf files and refuse breaking changes
 scan: ## Look for known vulnerabilities, secrets and unsafe settings
 	$(DOCKER_RUN) -v frikkinwave-trivy:/root/.cache $(TRIVY) fs --quiet --exit-code 1 \
 		--scanners vuln,secret,misconfig --severity HIGH,CRITICAL --include-dev-deps \
+		--helm-values deploy/services/auth.yaml \
 		--skip-dirs .venv --skip-dirs .git .
 
 load-search: ## How many searches one search-api answers, among 50,000 things
@@ -86,6 +87,16 @@ test: generate ## All tests, on real containers
 
 test-stack: ## Test what `make up` started
 	uv run pytest tests/stack
+
+# Needs about 5 GB, so stop the local containers first with `make down`.
+cluster: images ## Start everything in a throwaway Kubernetes, as in the cloud
+	uv run python -m scripts.cluster up
+
+test-cluster: ## Test what `make cluster` started
+	uv run pytest tests/cluster
+
+cluster-down: ## Delete the throwaway Kubernetes
+	uv run python -m scripts.cluster down
 
 # Fake people with tokens that work for two hours. k6 runs inside the same network.
 RATES   ?= 50,100,200,400

@@ -1,0 +1,43 @@
+# Which service answers what. tests/contracts/test_gateway.py holds this to contracts/openapi.
+routes:
+  auth: { exact: [/v1/me], below: [/v1/auth] }
+  chat: { open: [/v1/chat/socket], below: [/v1/conversations, /v1/messages] }
+  concert: { below: [/v1/concerts] }
+  feed-api: { below: [/v1/feed] }
+  live: { open: [/v1/live], below: [/v1/notifications] }
+  opportunity:
+    below: [/v1/applications, /v1/attachments, /v1/jam-invites, /v1/opportunities, /v1/pdf-uploads]
+  profile:
+    below:
+      - /v1/bands
+      - /v1/blocks
+      - /v1/genres
+      - /v1/instruments
+      - /v1/me/profiles
+      - /v1/membership-requests
+      - /v1/musicians
+      - /v1/profiles
+  search-api: { below: [/v1/search] }
+  social:
+    below: [/v1/comments, /v1/engagement, /v1/follows, /v1/likes, /v1/moderation, /v1/posts, /v1/reports]
+
+# The only website that may read answers and send cookies.
+webUrl: ""
+# Name of the API. Empty answers to every name.
+host: ""
+tokenIssuer: ""
+
+# How many programs between the browser and here add to X-Forwarded-For. Google's load
+# balancer adds two addresses. 0 believes nothing that the browser says.
+trustedHops: 0
+
+# Requests in a minute. Signed in: for each person. Otherwise: for each address, which a
+# whole school or phone network can share.
+limits: { person: 600, address: 1200 }
+
+replicas: 1
+service:
+  type: ClusterIP
+  annotations: {}
+# One for the whole cluster, so only one environment makes it.
+createClass: true

@@ -1,0 +1,56 @@
+# Stands in for Cloud SQL in the throwaway cluster. Its data goes with it.
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata: &core { name: postgres-core, labels: { app: postgres-core } }
+    spec:
+      selector: { matchLabels: { app: postgres-core } }
+      template:
+        metadata: *core
+        spec:
+          containers:
+            - name: postgres
+              image: postgres:18.7@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+              env: [{ name: SERVICES, value: auth profile social concert opportunity news }]
+              envFrom: &secret [{ secretRef: { name: postgres } }]
+              readinessProbe: &ready
+                exec: { command: [pg_isready, -h, 127.0.0.1, -U, postgres] }
+                periodSeconds: 2
+              volumeMounts: &mounts
+                - { name: init, mountPath: /docker-entrypoint-initdb.d }
+          volumes: &volumes
+            - { name: init, configMap: { name: postgres-init } }
+  - apiVersion: v1
+    kind: Service
+    metadata: *core
+    spec: { selector: { app: postgres-core }, ports: [{ port: 5432 }] }
+  - apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata: *core
+    spec: { podSelector: { matchLabels: { app: postgres-core } }, ingress: [{}] }
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata: &activity { name: postgres-activity, labels: { app: postgres-activity } }
+    spec:
+      selector: { matchLabels: { app: postgres-activity } }
+      template:
+        metadata: *activity
+        spec:
+          containers:
+            - name: postgres
+              image: postgres:18.7@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+              env: [{ name: SERVICES, value: feed chat notification }]
+              envFrom: *secret
+              readinessProbe: *ready
+              volumeMounts: *mounts
+          volumes: *volumes
+  - apiVersion: v1
+    kind: Service
+    metadata: *activity
+    spec: { selector: { app: postgres-activity }, ports: [{ port: 5432 }] }
+  - apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata: *activity
+    spec: { podSelector: { matchLabels: { app: postgres-activity } }, ingress: [{}] }

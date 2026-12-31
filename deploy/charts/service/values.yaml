@@ -1,0 +1,66 @@
+# Defaults for every service. Three files are laid on top of each other:
+#   this one  <--  deploy/services/<name>.yaml  <--  deploy/environments/<where>.yaml
+
+# The service's own name: its database, its login and its Secret are called the same.
+service: ""
+
+image:
+  registry: frikkinwave
+  # The commit it was built from.
+  tag: latest
+  pullPolicy: IfNotPresent
+
+# core or activity (decision 0016). Empty for services without a database.
+database: ""
+# Migrations go straight to Postgres. Everything else goes through PgBouncer.
+databases:
+  core: { host: postgres-core, port: 5432 }
+  activity: { host: postgres-activity, port: 5432 }
+
+# A command that runs before a new version starts, such as migrate.
+prepare: ""
+# Whether it publishes events and so needs an outbox-relay.
+relay: false
+
+# Each becomes a Deployment. All keys but command are optional:
+#   command: serve        what the image should do
+#   http: true            answers REST on 8000
+#   grpc: true            answers gRPC on 50051
+#   askedBy: [feed-api]   workloads that may call it, besides the gateway
+#   env: {}               more settings, only for this one
+#   resources, replicas   instead of the defaults below
+workloads: {}
+
+# Each becomes a CronJob: { command, schedule, direct }. direct skips PgBouncer.
+jobs: {}
+
+# Settings for every workload of this service. May use {{ .Values... }}.
+env: {}
+# Names of entries in the service's Secret that become settings of the same name.
+secretEnv: []
+# Entry in the Secret --> file.
+secretFiles: {}
+
+replicas: 1
+resources:
+  # A Python process uses one core at most, so no limit is set: spare CPU may be used.
+  requests: { cpu: 50m, memory: 160Mi }
+  # Under overload they reached 216 MB (docs/MEASUREMENTS.md).
+  limits: { memory: 384Mi }
+
+# Where things are. The same for all services of an environment.
+settings:
+  webUrl: ""
+  publicUrl: ""
+  # Shared by the website and the API, so that both can read the CSRF cookie.
+  cookieDomain: ""
+  tokenIssuer: ""
+  mediaUrl: ""
+  r2: { endpoint: "", privateBucket: "", publicBucket: "" }
+  models: pretend
+  modelDollarsADay: "0.25"
+  newsFrom: pretend
+  contentCheck: stand-in
+  followerLimit: "10000"
+  moderators: ""
+  qdrant: { shards: "1", copies: "1" }

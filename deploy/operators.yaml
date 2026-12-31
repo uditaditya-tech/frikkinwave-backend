@@ -1,0 +1,31 @@
+# Programs made by others that run in every cluster, each at one exact version.
+# scripts/cluster.py puts them into the throwaway cluster of the checks.
+operators:
+  strimzi:
+    chart: strimzi-kafka-operator
+    repo: https://strimzi.io/charts/
+    version: 1.4.0
+    namespace: platform
+    values:
+      watchAnyNamespace: true
+      resources:
+        requests: { cpu: 50m, memory: 384Mi }
+        limits: { memory: 512Mi }
+  envoy-gateway:
+    chart: oci://docker.io/envoyproxy/gateway-helm
+    version: 1.10.1
+    namespace: envoy-gateway-system
+    values:
+      config:
+        envoyGateway:
+          # Counts requests per person, for all gateway pods together. When this Redis
+          # is down, everybody is let through.
+          rateLimit:
+            backend:
+              type: Redis
+              redis: { url: redis-cache.production.svc.cluster.local:6379 }
+      deployment:
+        envoyGateway:
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }

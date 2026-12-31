@@ -1,0 +1,37 @@
+{{- range $service, $paths := .Values.routes }}
+{{- $kinds := dict "" (dict "Exact" ($paths.exact | default list) "PathPrefix" ($paths.below | default list)) }}
+{{- if $paths.open }}{{ $_ := set $kinds "-open" (dict "Exact" $paths.open "PathPrefix" list) }}{{ end }}
+{{- range $suffix, $matches := $kinds }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ $service }}{{ $suffix }}
+spec:
+  parentRefs: [{ name: api }]
+  rules:
+    - matches:
+        {{- range $type, $list := $matches }}
+        {{- range $list }}
+        - path: { type: {{ $type }}, value: {{ . }} }
+        {{- end }}
+        {{- end }}
+      {{- if $suffix }}
+      # Stays open for as long as somebody is there.
+      timeouts: { request: 0s }
+      {{- end }}
+      backendRefs: [{ name: {{ $service }}, port: 8000 }]
+{{- end }}
+{{- end }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: open
+spec:
+  targetRefs:
+    {{- range $service, $paths := .Values.routes }}{{ if $paths.open }}
+    - { group: gateway.networking.k8s.io, kind: HTTPRoute, name: {{ $service }}-open }
+    {{- end }}{{ end }}
+  mergeType: StrategicMerge
+  timeout: { http: { requestTimeout: 0s, streamIdleTimeout: 60s } }

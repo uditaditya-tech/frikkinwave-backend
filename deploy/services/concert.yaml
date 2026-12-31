@@ -1,0 +1,14 @@
+service: concert
+database: core
+prepare: migrate
+relay: true
+workloads:
+  concert: { command: serve, http: true }
+jobs:
+  reminder-job: { command: remind, schedule: "*/10 * * * *" }
+env:
+  KAFKA_BOOTSTRAP: kafka-kafka-bootstrap:9092
+  TOKEN_ISSUER: "{{ .Values.settings.tokenIssuer }}"
+  TOKEN_AUDIENCE: frikkinwave
+  AUTH_KEYS_URL: http://auth:8000/.well-known/jwks.json
+  PROFILE_ADDRESS: dns:///profile-grpc:50051

@@ -1,0 +1,22 @@
+service: search
+prepare: prepare
+workloads:
+  search-api: { command: serve, http: true }
+  search-indexer: { command: index }
+env:
+  KAFKA_BOOTSTRAP: kafka-kafka-bootstrap:9092
+  TOKEN_ISSUER: "{{ .Values.settings.tokenIssuer }}"
+  TOKEN_AUDIENCE: frikkinwave
+  AUTH_KEYS_URL: http://auth:8000/.well-known/jwks.json
+  PROFILE_ADDRESS: dns:///profile-grpc:50051
+  QDRANT_URL: http://qdrant:6333
+  QDRANT_SHARDS: "{{ .Values.settings.qdrant.shards }}"
+  QDRANT_COPIES: "{{ .Values.settings.qdrant.copies }}"
+  # A new model needs a new collection. search_service/__main__.py says how.
+  COLLECTION: search_v1
+  CACHE_URL: redis://redis-cache:6379/0
+  MODELS: "{{ .Values.settings.models }}"
+  MODEL_DOLLARS_A_DAY: "{{ .Values.settings.modelDollarsADay }}"
+  MODEL_SEARCHES_A_DAY: "500"
+  MEDIA_URL: "{{ .Values.settings.mediaUrl }}"
+secretEnv: [OPENAI_KEY]

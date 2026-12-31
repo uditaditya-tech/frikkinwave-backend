@@ -1,0 +1,4 @@
+apiVersion: v2
+name: gateway
+description: The one address of the API. tools/local/envoy does this job locally.
+version: 1.0.0

@@ -1,0 +1,14 @@
+service: news
+database: core
+prepare: migrate
+relay: true
+jobs:
+  # direct: the job's lock lasts longer than a transaction.
+  news-job: { command: run, schedule: "*/30 * * * *", direct: true }
+env:
+  KAFKA_BOOTSTRAP: kafka-kafka-bootstrap:9092
+  CACHE_URL: redis://redis-cache:6379/0
+  NEWS_FROM: "{{ .Values.settings.newsFrom }}"
+  MODELS: "{{ .Values.settings.models }}"
+  MODEL_DOLLARS_A_DAY: "{{ .Values.settings.modelDollarsADay }}"
+secretEnv: [NEWSDATA_KEY, OPENAI_KEY]

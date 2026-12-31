@@ -1,0 +1,51 @@
+{{- range $name, $redis := .Values.redis.instances }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: { app.kubernetes.io/name: {{ $name }}, app.kubernetes.io/part-of: frikkinwave-data }
+spec:
+  replicas: 1
+  # Never two at once: half of the clients would talk to the other one.
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app.kubernetes.io/name: {{ $name }} } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: {{ $name }}, app.kubernetes.io/part-of: frikkinwave-data }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: redis
+          image: {{ $.Values.redis.image }}
+          # Everything in it can be worked out again, so nothing is kept on a disk.
+          args: [redis-server, --maxmemory, {{ $redis.memoryMb }}mb, --maxmemory-policy, {{ $redis.policy }}, --save, "", --appendonly, "no"]
+          ports: [{ name: redis, containerPort: 6379 }]
+          readinessProbe:
+            exec: { command: [redis-cli, ping] }
+            periodSeconds: 3
+          livenessProbe:
+            tcpSocket: { port: redis }
+          resources:
+            requests: { cpu: 30m, memory: {{ add $redis.memoryMb 32 }}Mi }
+            limits: { memory: {{ mul $redis.memoryMb 2 }}Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: { app.kubernetes.io/name: {{ $name }}, app.kubernetes.io/part-of: frikkinwave-data }
+spec:
+  selector: { app.kubernetes.io/name: {{ $name }} }
+  ports: [{ name: redis, port: 6379, targetPort: redis }]
+{{- end }}

@@ -1,0 +1,38 @@
+# Nobody in this namespace is reached unless a rule allows it. Each service's chart
+# brings its own rules, and Strimzi makes those of Kafka.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: closed-by-default
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+{{- $open := dict "qdrant" 6333 }}
+{{- range $name, $_ := .Values.redis.instances }}{{ $_ := set $open $name 6379 }}{{ end }}
+{{- range $name, $_ := .Values.pgbouncer.instances }}{{ $_ := set $open $name 6432 }}{{ end }}
+{{- range $name, $port := $open }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }} } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/part-of: frikkinwave } }
+        {{- if eq $name "redis-cache" }}
+        # The gateway counts requests there.
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: envoy-gateway-system } }
+        {{- end }}
+        {{- if eq $name "qdrant" }}
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: platform } }
+        {{- end }}
+      ports: [{ port: {{ $port }} }]
+    {{- if eq $name "qdrant" }}
+    # Its pods agree with each other.
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/name: qdrant } } }]
+      ports: [{ port: 6333 }, { port: 6335 }]
+    {{- end }}
+{{- end }}

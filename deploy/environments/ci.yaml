@@ -1,0 +1,16 @@
+# The throwaway cluster of the checks: one of everything, and made-up models.
+service:
+  image: { pullPolicy: Never }
+  settings:
+    webUrl: http://localhost:3000
+    publicUrl: http://localhost:18100
+    tokenIssuer: frikkinwave-ci
+    moderators: 7ed841c0-6203-5864-b4df-2991dde20b3d
+data:
+  kafka: { storage: { size: 2Gi } }
+qdrant: {}
+gateway:
+  webUrl: http://localhost:3000
+  tokenIssuer: frikkinwave-ci
+  # Low enough that a test can reach it.
+  limits: { person: 100, address: 5000 }

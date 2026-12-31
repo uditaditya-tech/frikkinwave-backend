@@ -427,7 +427,8 @@ If the cluster is switched off, the pipeline publishes the image and skips the d
 | Pull request | Style, types, unit tests | Ruff, mypy, pytest |
 | Pull request | Services with real Postgres, Redis, Kafka and Qdrant | Testcontainers |
 | Pull request | Breaking gRPC and event changes | `buf breaking` |
-| Pull request | Kubernetes and Terraform files | kubeconform, `terraform validate` |
+| Pull request | Kubernetes files, in a temporary cluster (decision 0037) | kind, Helm |
+| Pull request | Terraform files | `terraform validate` |
 | Pull request | Known vulnerabilities | Trivy |
 | Pull request, frontend | Whole journeys in a real browser | Playwright |
 | Nightly | Whole system starts and talks to itself | Docker Compose; temporary Kubernetes inside CI |
@@ -437,7 +438,7 @@ If the cluster is switched off, the pipeline publishes the image and skips the d
 
 Tests that must exist: two admins leaving at once, two admins answering the same request, a crash before publishing, a duplicate event, and a removed admin losing chat access.
 
-There is no local Kubernetes. The temporary cluster exists only inside a CI run, to catch broken deployment files before any cloud money is spent.
+Daily work uses Docker Compose, not Kubernetes. The temporary cluster belongs to CI runs, to catch broken deployment files before any cloud money is spent. `make cluster` starts it by hand when one of them fails.
 
 ### Deployment strategies
 

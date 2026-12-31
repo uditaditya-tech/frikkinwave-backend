@@ -1,0 +1,30 @@
+# Used together with contracts/kafka/topics.yaml, the one list of topics:
+#   helm template deploy/charts/data --values contracts/kafka/topics.yaml
+topics: {}
+
+kafka:
+  # 3 keeps every message on three brokers, so one may be lost.
+  brokers: 1
+  storage: { size: 10Gi }
+  heap: 512m
+  resources:
+    requests: { cpu: 200m, memory: 1Gi }
+    limits: { memory: 1536Mi }
+
+redis:
+  image: redis:8.12.2@sha256:1a83f8503a70bf0197c8a1dbf96a12ade5954714e9170955cc6e9159431b7a71
+  instances:
+    # May drop keys when full.
+    redis-cache: { policy: allkeys-lru, memoryMb: 128 }
+    # Live alerts and online status. Never drops keys.
+    redis-live: { policy: noeviction, memoryMb: 128 }
+
+pgbouncer:
+  image: edoburu/pgbouncer:v1.26.2-p0@sha256:001ba8507c02529935f25116d7ca678b95a1112c7b1d8b682f6d986b8c76f28c
+  replicas: 1
+  # Connections to Postgres for each service's database, from each PgBouncer.
+  poolSize: 10
+  serverTls: prefer
+  instances:
+    pgbouncer-core: { host: postgres-core, port: 5432 }
+    pgbouncer-activity: { host: postgres-activity, port: 5432 }

@@ -1,0 +1,22 @@
+service: chat
+database: activity
+prepare: migrate
+relay: true
+workloads:
+  chat:
+    command: serve
+    http: true
+    # 5,000 open connections need about 350 MB.
+    resources:
+      requests: { cpu: 50m, memory: 192Mi }
+      limits: { memory: 768Mi }
+env:
+  KAFKA_BOOTSTRAP: kafka-kafka-bootstrap:9092
+  TOKEN_ISSUER: "{{ .Values.settings.tokenIssuer }}"
+  TOKEN_AUDIENCE: frikkinwave
+  AUTH_KEYS_URL: http://auth:8000/.well-known/jwks.json
+  PROFILE_ADDRESS: dns:///profile-grpc:50051
+  LIVE_URL: redis://redis-live:6379/0
+  # Sockets are opened only from here.
+  WEB_URL: "{{ .Values.settings.webUrl }}"
+  MEDIA_URL: "{{ .Values.settings.mediaUrl }}"

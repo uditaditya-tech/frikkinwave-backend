@@ -1,0 +1,18 @@
+service: notification
+database: activity
+prepare: migrate
+workloads:
+  notify-worker: { command: decide }
+  live:
+    command: live
+    http: true
+    # 5,000 open connections need about 350 MB.
+    resources:
+      requests: { cpu: 50m, memory: 192Mi }
+      limits: { memory: 768Mi }
+env:
+  KAFKA_BOOTSTRAP: kafka-kafka-bootstrap:9092
+  TOKEN_ISSUER: "{{ .Values.settings.tokenIssuer }}"
+  TOKEN_AUDIENCE: frikkinwave
+  AUTH_KEYS_URL: http://auth:8000/.well-known/jwks.json
+  LIVE_URL: redis://redis-live:6379/0
