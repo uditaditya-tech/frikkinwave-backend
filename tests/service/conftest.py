@@ -3,8 +3,10 @@
 import asyncio
 import contextlib
 import http.client
+import itertools
 import json
 import logging
+import random
 import socket
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
@@ -30,11 +32,23 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
+# Below 32768, where Linux and macOS take the ports of outgoing connections from. One of
+# those could take the port between the moment it is picked and the moment it is used.
+_PORTS = itertools.cycle(random.sample(range(20_000, 32_000), 12_000))
+
+
 def free_port() -> int:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port: int = probe.getsockname()[1]
-        return port
+    while True:
+        port = next(_PORTS)
+        with socket.socket() as probe:
+            if probe.connect_ex(("127.0.0.1", port)) == 0:
+                continue  # somebody listens there
+        with socket.socket() as probe:
+            try:
+                probe.bind(("127.0.0.1", port))
+            except OSError:
+                continue
+            return port
 
 
 class Kafka:
