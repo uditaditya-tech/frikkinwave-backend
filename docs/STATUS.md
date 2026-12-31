@@ -2,7 +2,7 @@
 
 **Current step:** 10, the frontend. Parts 1 and 2 of 4 are merged: the groundwork here, and the website's foundation in `frikkinwave-frontend`
 
-**Next action:** part 3, the public pages, once Udit says so.
+**Next action:** Udit reviews part 3, the public pages: pull request 2 in `frikkinwave-frontend`. Then part 4.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
@@ -56,7 +56,7 @@
 ## Step 10 checklist
 - [x] Part 1, here: one address for all APIs, names for up to 100 IDs, `make demo`
 - [x] Part 2, `frikkinwave-frontend`: the look, sign-in, profile switcher, own profiles, automatic checks
-- [ ] Part 3: feed, profile and band pages, posts, concerts, auditions, search, news
+- [ ] Part 3: feed, profile and band pages, posts, concerts, auditions, search, news. Built, waiting for review
 - [ ] Part 4: live alerts, chat, invites, applications, jam invites, blocking, moderation, deleting the account
 - [ ] Vercel connected, by Udit
 
@@ -130,4 +130,4 @@ All 2026-12-30:
 - Dead letters can be read but not sent again. No tool does that yet.
 
 ## Waiting for a decision
-- Step 10: whether to go on with part 3, and when to connect Vercel.
+- Step 10: whether to go on with part 4, and when to connect Vercel.
