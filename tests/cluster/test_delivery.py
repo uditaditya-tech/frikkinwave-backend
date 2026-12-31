@@ -2,7 +2,6 @@
 
 import json
 import re
-import time
 import uuid
 from collections import Counter
 from collections.abc import Iterator
@@ -131,22 +130,21 @@ def watch(end: str) -> list[int]:
 
 
 def test_a_release_is_gradual_and_a_bad_one_goes_back() -> None:
-    people = make_users(60)
     gateway = "http://api-gateway.envoy-gateway-system.svc/v1/feed"
     good = next(
         one["value"]
         for one in rollout()["spec"]["template"]["spec"]["containers"][0]["env"]
         if one["name"] == "DATABASE_URL"
     )
-    with visitors(gateway, pace=40, people=people) as answers:
+    with visitors(gateway, pace=40, people=make_users(60)) as answers:
         release(TRACE_SAMPLE_RATIO=f"0.1{uuid.uuid4().int % 10**6}")
         seen = watch("Healthy")
         assert [one for one in seen if one][:2] == [10, 50], seen
-        assert weight() == 0  # it is now the old version
+        until("the new version did not become the usual one", lambda: weight() == 0)
     assert set(answers) == {"200"}, answers
     assert answers["200"] > 500
 
-    with visitors(gateway, pace=40, people=people) as answers:
+    with visitors(gateway, pace=40, people=make_users(60)) as answers:
         release(DATABASE_URL=good.replace("pgbouncer-activity", "nowhere"))
         seen = watch("Degraded")
         assert max(seen) == 10, seen
