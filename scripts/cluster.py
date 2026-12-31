@@ -12,6 +12,7 @@ import json
 import os
 import platform
 import secrets
+import time
 from typing import Any
 
 from scripts.argo import DEPLOY, Cluster, run
@@ -59,6 +60,28 @@ def pushed_commit() -> str:
     return commit
 
 
+def wait_for_databases(cluster: Cluster, seconds: float = 180) -> None:
+    """A pod is ready without its database, so that an outage does not remove every pod. But
+    here thirty programs start at once, and the first connection can take a while.
+    """
+    pods = json.loads(cluster.kubectl("-n", "production", "get", "pods", "-o", "json"))["items"]
+    need = {
+        pod["metadata"]["labels"]["app.kubernetes.io/name"]
+        for pod in pods
+        # Jobs come and go, and nobody measures them.
+        if pod["metadata"]["ownerReferences"][0]["kind"] == "ReplicaSet"
+        for one in pod["spec"]["containers"]
+        if any(env["name"] == "DATABASE_URL" for env in one.get("env", []))
+    }
+    query = 'sum by (workload) (database_connections{namespace="production",state="idle"}) > 0'
+    started = time.monotonic()
+    while missing := need - set(cluster.ask(query)):
+        if time.monotonic() - started > seconds:
+            raise SystemExit(f"Without a connection to the database: {sorted(missing)}")
+        time.sleep(2)
+    print(f"{len(need)} programs have reached their database", flush=True)
+
+
 def up() -> None:
     commit = pushed_commit()
     if NAME not in run("kind", "get", "clusters").split():
@@ -96,6 +119,7 @@ def up() -> None:
     files = ["qdrant.yaml", "environments/ci.yaml"]
     cluster.give("production", "environment", files, values, revision=commit)
     cluster.wait("production", minutes=10)
+    wait_for_databases(cluster)
 
 
 def main() -> None:
