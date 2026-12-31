@@ -30,7 +30,7 @@ Musician social platform, built to learn and prove distributed-system scaling. S
 - Experiments are configuration switches, not separate code.
 
 ## Stack
-Python, FastAPI, gRPC, Postgres, PgBouncer, Redis, Kafka, Qdrant, Next.js, Docker Compose, Terraform, Helm, Argo CD, GKE, GitHub Actions. Tests: pytest, Testcontainers, k6. Quality: Ruff, mypy, buf. Python packages: uv.
+Python, FastAPI, gRPC, Postgres, PgBouncer, Redis, Kafka, Qdrant, Next.js (in `frikkinwave-frontend`, on Vercel), Docker Compose, Terraform, Helm, Argo CD, GKE, GitHub Actions. Tests: pytest, Testcontainers, k6. Quality: Ruff, mypy, buf. Python packages: uv.
 
 ## Working style
 - Plan before multi-file changes and wait for approval.

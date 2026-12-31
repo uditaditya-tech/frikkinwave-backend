@@ -175,7 +175,7 @@ Ten services run as 18 workloads: 15 long-running containers and 3 scheduled job
 - **`outbox-relay`** is one image with a small instance for each service that publishes events.
 - **Next split, only if measured:** move follows out of Social if fan-out reads slow down posts.
 
-All code lives in one monorepo. Separate deployment does not need separate repositories. Shared libraries hold technical code only, never business logic or database models.
+All backend code lives in one monorepo. The frontend has its own repository, `frikkinwave-frontend` (decision 0034). Separate deployment does not need separate repositories. Shared libraries hold technical code only, never business logic or database models.
 
 ## Infrastructure inventory
 
@@ -222,7 +222,7 @@ Each cluster has `production` and `platform` namespaces. The US cluster also has
 | API gateway | Envoy Gateway, one per region | Routing, token checks, rate limits, WebSocket and SSE |
 | Private network | Google VPC across both regions | Mumbai to US writes, database traffic |
 | Internal rules | Kubernetes NetworkPolicies | Only expected services can talk to each other |
-| Frontend | Next.js on Cloudflare | Web app with the profile switcher |
+| Frontend | Next.js on Vercel, free plan | Web app with the profile switcher. Data goes from the browser straight to the API |
 
 ### Platform and delivery
 
@@ -548,7 +548,7 @@ Each step is finished in its final form before the next begins. The cloud is not
 7. **Feed.** Hybrid design with the follower limit, nearby items and country ranking.
 8. **Notification and Chat.** Alerts in the app, SSE and WebSockets.
 9. **Search and News.** Indexing, hybrid search, “posts like this”, news pipeline, and both evaluation sets.
-10. **Frontend.** The complete Next.js app with the profile switcher.
+10. **Frontend.** The complete Next.js app with the profile switcher, in its own repository.
 11. **Data and traffic tools.** Fake user generator, k6 scenarios, failure scripts.
 12. **Infrastructure code.** Terraform for both regions, Helm, Argo CD, scaling rules, dashboards, `make cloud-up` and `make cloud-down`. Tested as far as possible in CI.
 13. **Open the Google Cloud account.** Automatic shutdown and budget alerts first, then the parts that are always kept.

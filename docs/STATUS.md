@@ -55,7 +55,7 @@
 
 ## Decisions made since the plan
 All 2026-12-30:
-- **Layout:** `contracts/`, `services/`, `libs/`, `web/`, `tools/`, `deploy/`, `infra/`, `tests/e2e/`, `docs/decisions/`. Each folder is created at its own step. Generated code is not committed. A service's table design becomes its first migration, so there is only one copy.
+- **Layout:** `contracts/`, `services/`, `libs/`, `tools/`, `deploy/`, `infra/`, `docs/decisions/`. The web app and its tests of whole journeys are in `frikkinwave-frontend`. Each folder is created at its own step. Generated code is not committed. A service's table design becomes its first migration, so there is only one copy.
 - **Social, Concert and Opportunity call Profile over gRPC** for permission and block checks, and refuse the write if it fails. The plan listed no way to check. See decision 0005.
 - **`auth.events` topic added,** because no service could learn that an account was created or deleted.
 - **`media.events` topic added,** because nothing told the owning service that an upload had passed its checks.
@@ -112,6 +112,7 @@ All 2026-12-30:
 - **No news in Hindi.** English, and Japanese for Japan. See decision 0032.
 - **No stored OpenAI key in the cloud,** if it works with clusters that are created again each time. See decision 0030.
 - **GitHub looks for secrets** in the repository and refuses a push that contains one.
+- **The frontend has its own public repository,** `frikkinwave-frontend`, and runs on Vercel. The launch needs our own domain. See decision 0034.
 - **`news_sources` holds a domain instead of a feed address,** because publishers are added when their first article arrives.
 - **A position in Kafka that could not be saved is saved later.** Before, a queue could look unread forever.
 - **Build order unchanged.**
@@ -120,4 +121,4 @@ All 2026-12-30:
 - Dead letters can be read but not sent again. No tool does that yet.
 
 ## Waiting for a decision
-- Step 10: how pages are delivered, the extra packages, the demo content and the look.
+- Step 10: the look, the extra packages and the demo content.

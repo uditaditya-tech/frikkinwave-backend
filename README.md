@@ -2,7 +2,7 @@
 
 A social platform for musicians, built to learn and prove how distributed systems scale.
 
-**Now:** the contracts, local infrastructure, automatic checks and shared libraries are done. Auth, Profile, file uploads, Social, reporting, Concert, Opportunity and Feed are finished. See [docs/STATUS.md](docs/STATUS.md).
+**Now:** the contracts, local infrastructure, automatic checks and shared libraries are done. All ten services are finished. The website comes next, in its own repository, [frikkinwave-frontend](https://github.com/uditaditya-tech/frikkinwave-frontend). See [docs/STATUS.md](docs/STATUS.md).
 
 ## Run it
 You need Docker, [uv](https://docs.astral.sh/uv/) and Make.

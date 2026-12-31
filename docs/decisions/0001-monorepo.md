@@ -2,7 +2,7 @@
 
 Date: 2026-12-30. Status: accepted.
 
-**Decision:** all services, contracts, libraries, infrastructure and the web app live in one repository. Contracts sit together in `contracts/`, not inside each service.
+**Decision:** all services, contracts, libraries and infrastructure live in one repository. The web app was meant to as well, but has its own (decision 0034). Contracts sit together in `contracts/`, not inside each service.
 
 **Why:** a contract change and the code that uses it can be reviewed and merged together. CI can compare every contract against the main branch in one place.
 
