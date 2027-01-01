@@ -219,6 +219,7 @@ class Desk:
     def __init__(self) -> None:
         self.asked: list[tuple[str, str]] = []
         self.good, self.seconds = True, 3600
+        self.exchanged = asyncio.Event()
 
     async def accept(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         head = (await reader.readuntil(b"\r\n\r\n")).decode()
@@ -227,6 +228,7 @@ class Desk:
         self.asked.append((head, body.decode()))
         content = "proof-of-google"
         if head.startswith("POST"):
+            self.exchanged.set()
             count = sum(asked.startswith("POST") for asked, _ in self.asked)
             content = json.dumps({"access_token": f"token-{count}", "expires_in": self.seconds})
         status = "200 OK" if self.good else "403 No"
@@ -271,6 +273,21 @@ async def test_a_token_is_renewed_before_it_ends(desk: tuple[Desk, GoogleIdentit
     other, identity = desk
     other.seconds = 59
     assert [await identity.get(), await identity.get()] == ["token-1", "token-2"]
+
+
+async def test_nobody_waits_for_a_token(desk: tuple[Desk, GoogleIdentity]) -> None:
+    other, identity = desk
+    async with OpenAi(identity, Purse()), asyncio.timeout(5):
+        await other.exchanged.wait()  # before anybody asks the model anything
+        assert await identity.get() == "token-1"
+    await identity.renew()
+    assert len(other.asked) == 2  # good for an hour
+
+    other.seconds = 300
+    identity = GoogleIdentity("idp", "sa", google=identity._google, openai=identity._openai)
+    assert await identity.get() == "token-2"
+    await identity.renew()  # it ends in five minutes
+    assert await identity.get() == "token-3"
 
 
 async def test_without_a_token_nothing_is_asked(

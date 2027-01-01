@@ -6,6 +6,7 @@ asked while nobody can count.
 """
 
 import asyncio
+import contextlib
 import json
 import math
 import os
@@ -94,6 +95,9 @@ class Key(Protocol):
     async def get(self) -> str:
         """What to show to the company. Raises httpx.HTTPError if there is none."""
 
+    async def renew(self) -> None:
+        """Called every minute, so that no user waits for a new one."""
+
 
 @dataclass(frozen=True, slots=True, repr=False)
 class StoredKey:
@@ -102,13 +106,17 @@ class StoredKey:
     async def get(self) -> str:
         return self.key
 
+    async def renew(self) -> None:
+        """It never ends."""
+
 
 class GoogleIdentity:
     """No key at all. In our cluster Google says in writing who this pod is, and OpenAI
     gives a token for it that ends within the hour (decision 0038).
     """
 
-    SPARE = 60  # seconds before its end, when a new one is fetched
+    SPARE = 60  # seconds before its end, when it is not used any more
+    EARLY = 600  # seconds before its end, when a new one is fetched in the background
 
     def __init__(
         self,
@@ -127,8 +135,17 @@ class GoogleIdentity:
         self._one = asyncio.Lock()
 
     async def get(self) -> str:
+        if time.time() < self._good_until:
+            return self._token  # also while a new one is on its way
+        return await self._fetch(0)
+
+    async def renew(self) -> None:
+        await self._fetch(self.EARLY - self.SPARE)
+
+    async def _fetch(self, left: float) -> str:
+        """Unless there is one that is good for longer than that."""
         async with self._one:
-            if time.time() < self._good_until:
+            if time.time() + left < self._good_until:
                 return self._token
             # A redirect could carry the proof to somebody else, so none is followed.
             async with httpx.AsyncClient(timeout=5, follow_redirects=False) as http:
@@ -181,13 +198,27 @@ class OpenAi:
         self._resting_until = 0.0
         self._key = key
         self._http = httpx.AsyncClient(base_url=address, timeout=patience)
+        self._renewing: asyncio.Task[None] | None = None
 
     async def __aenter__(self) -> Self:
+        self._renewing = asyncio.create_task(self._keep_the_key_fresh())
         return self
+
+    async def _keep_the_key_fresh(self) -> None:
+        """Seen at Google: the first search of each pod waited for a token, and then had no
+        time left for the model.
+        """
+        while True:
+            with contextlib.suppress(httpx.HTTPError):  # the next call tries again, and says so
+                await self._key.renew()
+            await asyncio.sleep(60)
 
     async def __aexit__(
         self, _: type[BaseException] | None, __: BaseException | None, ___: TracebackType | None
     ) -> None:
+        if self._renewing:
+            self._renewing.cancel()
+            await asyncio.gather(self._renewing, return_exceptions=True)
         await self._http.aclose()
 
     async def embed(self, texts: Sequence[str]) -> list[list[float]]:
