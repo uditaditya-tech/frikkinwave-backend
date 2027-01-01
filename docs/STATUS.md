@@ -2,7 +2,7 @@
 
 **Current step:** 10, the frontend, is done. The website is live at https://www.frikkinwave.com, without its API until step 14. Step 11, data and traffic tools, is skipped for now. Step 12, infrastructure code, is merged. Step 13, the parts at Google that always stay, is done.
 
-**Next action:** Step 14, part 2: staging alone in the US, about $4 of credit. It needs its own yes, and Google's login helper for `kubectl` on this Mac (infra/README.md).
+**Next action:** Step 14, part 3: production in the US, about $3 of credit. It needs its own yes. Before it, run "Release to production" once: production has no folder on the branch `releases` yet.
 
 **To measure in step 14:** a new pod counts as ready before its first database connection, so on a busy machine its first requests can fail. Seen once on GitHub's small machine.
 
@@ -73,7 +73,9 @@
 
 ## Step 14 checklist
 - [x] Part 1, fixes before anything starts (#33, and #4 in the frontend): storage of its own for staging, staging alone or first, at most 24 CPUs, a first machine that Mumbai accepts, demo people for the live site, and a page for when the API is off
-- [ ] Part 2, staging alone in the US. Its buckets, image address and key are ready: the key reaches only its own two buckets. Not started yet.
+- [x] Part 2, staging alone in the US, on 2027-01-01 for two hours. Seven flows passed through its real address: uploads, follows, auditions, feed, search, chat, live connections. One release reached all 22 programs in 3 minutes without a failed request. Everything is off again.
+- [x] Four faults found by it and fixed: releases from two branches (#34), the login helper (#34), a second `make cloud-up` that wanted to change the cluster, and Kafka topics that blocked switching off. The nightly check now removes an environment, too.
+- [ ] Still to see: a release that arrives while nobody does anything, and more than one pod by scaling. Staging has one of each.
 - [ ] Part 3, production in the US: sign-in, uploads, search, news, and OpenAI without a key
 - [ ] Part 4, both regions
 
@@ -162,4 +164,4 @@ All 2026-12-30:
 - Dead letters can be read but not sent again. No tool does that yet.
 
 ## Waiting for a decision
-- Step 14, part 2. It costs money by the hour.
+- Step 14, part 3. It costs money by the hour.

@@ -62,6 +62,12 @@ spec:
       share.coordinator.state.topic.replication.factor: {{ $replicas }}
       share.coordinator.state.topic.min.isr: {{ max 1 (sub $replicas 1) }}
   entityOperator:
+    template:
+      topicOperatorContainer:
+        env:
+          # Otherwise every topic waits for this operator before it can be deleted. With a
+          # whole environment the operator goes first, and the topics would wait for ever.
+          - { name: STRIMZI_USE_FINALIZERS, value: "false" }
     topicOperator:
       resources:
         requests: { cpu: 20m, memory: 256Mi }

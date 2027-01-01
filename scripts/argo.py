@@ -139,6 +139,14 @@ class Cluster:
             }
         )
 
+    def remove(self, name: str, minutes: int = 10) -> None:
+        """An environment with its disks. One that Kubernetes made would outlive its cluster at
+        Google, and cost.
+        """
+        end = ("--ignore-not-found", f"--timeout={minutes}m")
+        self.kubectl("-n", "argocd", "delete", "application", name, *end)
+        self.kubectl("delete", "namespace", name, *end)
+
     def wait(self, name: str, minutes: float) -> None:
         """Until the application and everything in it is as wanted. Says what is slow."""
         started, seen = time.monotonic(), set[str]()

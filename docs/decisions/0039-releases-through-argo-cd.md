@@ -28,4 +28,6 @@ merge --> images --> branch `releases`: staging/ ----> Argo CD --> staging
 
 **`make cloud-down` loses no event:** it closes the load balancer, waits until the outboxes and Kafka are empty, makes backups, and only then deletes. It ends with a list of what still costs money.
 
-**Not tested before step 13:** scaling by CPU, which needs a part that only Google's clusters have; Alloy sending to Grafana Cloud; two regions together; and everything that Google itself answers.
+**Kafka's topics are not guarded:** normally each one waits for Strimzi's operator before it can be deleted. With a whole environment the operator goes first, and switching off at Google hung for that reason. The nightly check now removes an environment, too, and looks for disks left behind.
+
+**Seen at Google on 2027-01-01, in staging:** the start, a gradual release, Alloy sending to Grafana Cloud, and CPU numbers for scaling. Not yet: a release that arrives while nobody does anything, more than one pod by scaling, and two regions together.

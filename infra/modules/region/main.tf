@@ -128,6 +128,12 @@ resource "google_container_cluster" "this" {
       enabled = false
     }
   }
+
+  # Only for the first pool, which is gone. Google then shows another pool's settings here,
+  # and a second `make cloud-up` would "correct" those, and take the firewall's tag away.
+  lifecycle {
+    ignore_changes = [node_config]
+  }
 }
 
 resource "google_container_node_pool" "this" {

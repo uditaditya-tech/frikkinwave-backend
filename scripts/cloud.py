@@ -326,15 +326,8 @@ class Cloud:
             with ThreadPoolExecutor() as pool:
                 list(pool.map(self._back_up, PRIMARIES))
         for cluster in clusters.values():
-            # A disk or address that Kubernetes made would outlive its cluster, and cost.
             for environment in ("staging", "production"):
-                cluster.kubectl(
-                    *("-n", "argocd", "delete", "application", environment),
-                    *("--ignore-not-found", "--timeout=10m"),
-                )
-                cluster.kubectl(
-                    *("delete", "namespace", environment, "--ignore-not-found", "--timeout=10m")
-                )
+                cluster.remove(environment)
 
         print("Terraform: clusters, machines and copies", flush=True)
         self._google.terraform("session", "destroy", "-var=size=full")
