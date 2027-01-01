@@ -48,7 +48,7 @@ resource "google_project_iam_member" "shutdown" {
 }
 
 # Twice, because an unfinished change to a cluster makes Google refuse the first time. What
-# is already gone answers 404, which is fine. Cloud SQL answers this account 403 instead.
+# is already gone answers 404, which is fine. Cloud SQL answers 403 instead.
 resource "google_cloud_scheduler_job" "delete" {
   for_each  = local.delete
   name      = "nightly-delete-${each.key}"
