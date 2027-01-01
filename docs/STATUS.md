@@ -1,8 +1,8 @@
 # Status
 
-**Current step:** 10, the frontend, is done. The website is live at https://www.frikkinwave.com, without its API until step 14. Step 11, data and traffic tools, is skipped for now. Step 12, infrastructure code, is written and waits for review.
+**Current step:** 10, the frontend, is done. The website is live at https://www.frikkinwave.com, without its API until step 14. Step 11, data and traffic tools, is skipped for now. Step 12, infrastructure code, is merged.
 
-**Next action:** Udit reviews and merges #26, #27, #28 and #29, in this order. Then propose step 13, which creates the first things at Google and needs its own yes.
+**Next action:** Propose step 13, which creates the first things at Google and needs its own yes.
 
 **To measure in step 13:** a new pod counts as ready before its first database connection, so on a busy machine its first requests can fail. Seen once on GitHub's small machine.
 
@@ -16,6 +16,7 @@
 - 2026-12-30: **step 8, Notification and Chat.** Pull requests #13 and #14. Alerts are shown only in the app.
 - 2026-12-31: **step 9, Search and News.** Pull requests #16, #17 and #18, and one for looser filters. Both measured once with the real model.
 - 2026-12-31: **step 10, Frontend.** Pull requests #21 here, and #1, #2 and #3 in `frikkinwave-frontend`. Live on Vercel.
+- 2027-01-01: **step 12, Infrastructure code.** Pull requests #26 to #29. Tried in two throwaway clusters. Nothing exists at Google yet.
 
 ## Step 4 checklist
 - [x] Migrations, images, and building only changed services
