@@ -1,0 +1,4 @@
+apiVersion: v2
+name: environment
+description: Everything of ours in one namespace, such as production. One Argo CD application each.
+version: 1.0.0

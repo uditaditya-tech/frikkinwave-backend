@@ -1,0 +1,28 @@
+{{- /* The addresses and the login of Grafana Cloud, for Alloy. */ -}}
+{{- if not (has "alloy" .Values.without) }}
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: store
+  namespace: platform
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  provider:
+    gcpsm: { projectID: {{ required "project is missing" .Values.project }} }
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: grafana
+  namespace: platform
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  refreshInterval: 1h
+  secretStoreRef: { name: store }
+  target: { name: grafana }
+  dataFrom: [{ extract: { key: grafana } }]
+{{- end }}

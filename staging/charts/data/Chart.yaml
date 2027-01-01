@@ -1,0 +1,4 @@
+apiVersion: v2
+name: data
+description: Kafka and its topics, both Redis, PgBouncer, and the databases inside Postgres. Qdrant has its makers' own chart.
+version: 1.0.0

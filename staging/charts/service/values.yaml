@@ -1,0 +1,110 @@
+# Defaults for every service. Three files are laid on top of each other:
+#   this one  <--  deploy/services/<name>.yaml  <--  deploy/environments/<where>.yaml
+
+# The service's own name: its database, its login and its Secret are called the same.
+service: ""
+
+image:
+  registry: frikkinwave
+  # The commit it was built from.
+  tag: latest
+  # outbox-relay is an image of its own.
+  relayTag: latest
+  pullPolicy: IfNotPresent
+
+# core or activity (decision 0016). Empty for services without a database.
+database: ""
+# Migrations go straight to Postgres. Everything else goes through PgBouncer.
+databases:
+  core: { host: postgres-core, port: 5432 }
+  activity: { host: postgres-activity, port: 5432 }
+
+# staging_ in staging, which has its own databases in the same two instances.
+databasePrefix: ""
+
+# A command that runs before a new version starts, such as migrate.
+prepare: ""
+# Whether it publishes events and so needs an outbox-relay.
+relay: false
+
+# Each becomes a Deployment. All keys but command are optional:
+#   command: serve        what the image should do
+#   http: true            answers REST on 8000
+#   grpc: true            answers gRPC on 50051
+#   askedBy: [feed-api]   workloads that may call it, besides the gateway
+#   env: {}               more settings, only for this one
+#   resources, replicas   instead of the defaults below
+#   scale: { least: 2, most: 6, ... }   how it grows, with one of:
+#     cpu: 60                 percent of the CPU it asks for
+#     messages: 500           waiting in Kafka for each pod, in any one topic, and
+#     lag: { group: [topic] } who reads what
+#     requests: 105           a second for each pod
+#     connections: 5000       open ones for each pod
+#   gradual: true         a new version gets 10%, 50%, then all of the traffic
+#   nearby: true          also runs in regions that only read
+#   interruptible: true   may run on machines that Google can take back
+workloads: {}
+
+# Each becomes a CronJob: { command, schedule, direct }. direct skips PgBouncer.
+jobs: {}
+
+# Settings for every workload of this service. May use {{ .Values... }}.
+env: {}
+# Names of entries in the service's Secret that become settings of the same name.
+secretEnv: []
+# Entry in the Secret --> file.
+secretFiles: {}
+
+# The Google account it acts as, if any. May use {{ .Values... }}.
+googleAccount: ""
+
+# Whether it can send everything to Search again, to rebuild that index.
+resends: false
+
+replicas: 1
+# Off: always `replicas`. least and most win over those of the services, if they are not 0.
+autoscale: { enabled: false, least: 0, most: 0 }
+# How long each part of a gradual release is watched, and what takes it back.
+gradual: { pause: 2m, every: 20s, errors: 0.02, p99Seconds: 1 }
+# A region far from the primary databases (decision 0017): only what is `nearby`, without
+# consumers, jobs, migrations and relays.
+readOnly: false
+# Whether this service can read from a copy of its database, and whether there are copies.
+readsCopies: false
+replicaDatabases: false
+# Whether there are machines only for interruptible work.
+workerPool: false
+# A fixed private address, so that other regions can reach the first workload.
+insideAddress: ""
+# Where those regions' pods are.
+insideFrom: []
+
+resources:
+  # A Python process uses one core at most, so no limit is set: spare CPU may be used.
+  requests: { cpu: 50m, memory: 160Mi }
+  # Under overload they reached 216 MB (docs/MEASUREMENTS.md).
+  limits: { memory: 384Mi }
+
+# Where things are. The same for all services of an environment.
+settings:
+  kafka: kafka-kafka-bootstrap:9092
+  authKeysUrl: http://auth:8000/.well-known/jwks.json
+  liveUrl: redis://redis-live:6379/0
+  # Where traces go. Empty: nowhere.
+  tracesTo: ""
+  webUrl: ""
+  publicUrl: ""
+  # Shared by the website and the API, so that both can read the CSRF cookie.
+  cookieDomain: ""
+  tokenIssuer: ""
+  mediaUrl: ""
+  r2: { endpoint: "", privateBucket: "", publicBucket: "" }
+  models: pretend
+  # OpenAI knows us by this account of Google instead of a key (decision 0038).
+  modelAccess: { googleAccount: "", provider: "", account: "" }
+  modelDollarsADay: "0.25"
+  newsFrom: pretend
+  contentCheck: stand-in
+  followerLimit: "10000"
+  moderators: ""
+  qdrant: { shards: "1", copies: "1" }

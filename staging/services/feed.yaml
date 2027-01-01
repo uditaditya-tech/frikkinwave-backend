@@ -1,0 +1,35 @@
+service: feed
+database: activity
+readsCopies: true
+prepare: migrate
+relay: true
+workloads:
+  feed-api:
+    command: serve
+    http: true
+    nearby: true
+    gradual: true
+    # One pod opens about 150 feeds a second (docs/MEASUREMENTS.md). This is 70% of it.
+    scale: { least: 2, most: 10, requests: 105 }
+  feed-fanout:
+    command: fill
+    interruptible: true
+    scale:
+      least: 1
+      most: 12
+      messages: 1000
+      lag:
+        feed: [concert.events, news.events, opportunity.events, profile.events, social.events]
+        feed-fanout: [feed.fanout-jobs]
+env:
+  KAFKA_BOOTSTRAP: "{{ .Values.settings.kafka }}"
+  TOKEN_ISSUER: "{{ .Values.settings.tokenIssuer }}"
+  TOKEN_AUDIENCE: frikkinwave
+  AUTH_KEYS_URL: "{{ .Values.settings.authKeysUrl }}"
+  PROFILE_ADDRESS: dns:///profile-grpc:50051
+  SOCIAL_ADDRESS: dns:///social-grpc:50051
+  # Up to this many followers, an item is copied to each (decision 0010).
+  FOLLOWER_LIMIT: "{{ .Values.settings.followerLimit }}"
+  CACHE_URL: redis://redis-cache:6379/0
+  COUNTRY_BOOST_HOURS: "12"
+  MEDIA_URL: "{{ .Values.settings.mediaUrl }}"

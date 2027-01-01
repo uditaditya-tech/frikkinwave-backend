@@ -1,0 +1,86 @@
+{{- range $name, $one := .Values.pgbouncer.instances }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+data:
+  pgbouncer.ini: |
+    [databases]
+    * = host={{ $one.host }} port={{ $one.port }}
+
+    [pgbouncer]
+    listen_addr = 0.0.0.0
+    listen_port = 6432
+    ; Its disk is read-only, and everybody comes over the network.
+    unix_socket_dir =
+    auth_type = scram-sha-256
+    auth_file = /etc/pgbouncer/users/userlist.txt
+    ; A connection is borrowed for one transaction, so a few serve many pods.
+    ; Nothing may rely on session state, such as SET or session advisory locks.
+    pool_mode = transaction
+    max_client_conn = 1000
+    default_pool_size = {{ $.Values.pgbouncer.poolSize }}
+    max_prepared_statements = 200
+    ignore_startup_parameters = extra_float_digits
+    server_tls_sslmode = {{ $.Values.pgbouncer.serverTls }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: { app.kubernetes.io/name: {{ $name }}, app.kubernetes.io/part-of: frikkinwave-data }
+spec:
+  replicas: {{ $.Values.pgbouncer.replicas }}
+  strategy: { rollingUpdate: { maxSurge: 1, maxUnavailable: 0 } }
+  selector: { matchLabels: { app.kubernetes.io/name: {{ $name }} } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: {{ $name }}, app.kubernetes.io/part-of: frikkinwave-data }
+      annotations: { checksum/settings: {{ toYaml $.Values.pgbouncer | sha256sum }} }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: pgbouncer
+          image: {{ $.Values.pgbouncer.image }}
+          command: [pgbouncer, /etc/pgbouncer/pgbouncer.ini]
+          ports: [{ name: postgres, containerPort: 6432 }]
+          readinessProbe:
+            tcpSocket: { port: postgres }
+            periodSeconds: 3
+          livenessProbe:
+            tcpSocket: { port: postgres }
+          resources:
+            requests: { cpu: 30m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: settings, mountPath: /etc/pgbouncer/pgbouncer.ini, subPath: pgbouncer.ini, readOnly: true }
+            - { name: users, mountPath: /etc/pgbouncer/users, readOnly: true }
+      volumes:
+        - name: settings
+          configMap: { name: {{ $name }} }
+        # Every service's login. Cloud SQL lets nobody look passwords up, as Postgres
+        # does locally.
+        - name: users
+          secret: { secretName: {{ $one.users | default $name }}, defaultMode: 0440 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: { app.kubernetes.io/name: {{ $name }}, app.kubernetes.io/part-of: frikkinwave-data }
+spec:
+  selector: { app.kubernetes.io/name: {{ $name }} }
+  ports: [{ name: postgres, port: 6432, targetPort: postgres }]
+{{- end }}

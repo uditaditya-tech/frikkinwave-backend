@@ -1,0 +1,4 @@
+apiVersion: v2
+name: platform
+description: The programs of others that every cluster needs. One Argo CD application each.
+version: 1.0.0

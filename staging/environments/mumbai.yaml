@@ -1,0 +1,14 @@
+# On top of small.yaml: the region that only reads (decision 0017). Google's load balancer
+# sends changes to the US, so what is here never writes.
+services: [profile, social, feed, notification]
+withQdrant: false
+gateway:
+  only: [profile, social, feed-api, live]
+service:
+  readOnly: true
+  replicaDatabases: true
+  autoscale: { least: 1, most: 3 }
+data:
+  kafka: { enabled: false }
+  databases: { prepare: false }
+  redis: { live: false } # it uses that of the US

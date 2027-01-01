@@ -1,0 +1,4 @@
+apiVersion: v2
+name: service
+description: Any of our services. What differs between them is in deploy/services.
+version: 1.0.0

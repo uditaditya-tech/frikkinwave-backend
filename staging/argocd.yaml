@@ -1,0 +1,49 @@
+# Argo CD reads this repository and makes the cluster equal to it. It is the only thing that
+# is installed from outside, by scripts/argo.py.
+chart: argo-cd
+repo: https://argoproj.github.io/argo-helm
+version: 10.21.2
+values:
+  dex: { enabled: false }
+  notifications: { enabled: false }
+  applicationSet: { replicas: 0 }
+  configs:
+    params:
+      # Its website is only reached through `kubectl port-forward`, which is encrypted.
+      server.insecure: true
+      # Eleven services at once took over 1 GB, and the controller was stopped halfway.
+      controller.operation.processors: "4"
+      controller.status.processors: "8"
+      controller.kubectl.parallelism.limit: "4"
+      # scripts/argo.py says which part is not healthy.
+      controller.resource.health.persist: "true"
+      # A new cluster downloads everything at once, so a chart can take over a minute.
+      controller.repo.server.timeout.seconds: "240"
+      applicationsetcontroller.enable.progressive.syncs: false
+    cm:
+      admin.enabled: true
+      # An application is healthy when what it contains is. Argo CD left that out, but
+      # without it the waves of deploy/charts/environment would not wait for each other.
+      resource.customizations.health.argoproj.io_Application: |
+        local health = { status = "Progressing", message = "" }
+        if obj.status ~= nil and obj.status.health ~= nil then
+          health.status = obj.status.health.status
+          health.message = obj.status.health.message or ""
+          if obj.status.sync ~= nil and obj.status.sync.status ~= "Synced" and health.status == "Healthy" then
+            health.status = "Progressing"
+          end
+        end
+        return health
+  controller:
+    env: [{ name: GOMEMLIMIT, value: 1200MiB }]
+    resources: { requests: { cpu: 100m, memory: 384Mi }, limits: { memory: 1536Mi } }
+  repoServer:
+    env: [{ name: ARGOCD_EXEC_TIMEOUT, value: 3m }]
+    resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
+  server:
+    resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 256Mi } }
+  redis:
+    # The image of our own Redis. The registry that the chart asks refuses GitHub's machines
+    # when too many people use them.
+    image: { repository: docker.io/library/redis, tag: "8.12.2@sha256:1a83f8503a70bf0197c8a1dbf96a12ade5954714e9170955cc6e9159431b7a71" }
+    resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 128Mi } }

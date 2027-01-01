@@ -1,0 +1,38 @@
+service: social
+database: core
+readsCopies: true
+prepare: migrate
+relay: true
+resends: true
+workloads:
+  social:
+    command: serve
+    http: true
+    grpc: true
+    nearby: true
+    askedBy: [feed-api, feed-fanout]
+    scale: { least: 2, most: 6, cpu: 60 }
+  counter-worker:
+    command: count
+    interruptible: true
+    scale:
+      least: 1
+      most: 6
+      messages: 500
+      lag:
+        counter-worker: [social.events, social.likes]
+env:
+  KAFKA_BOOTSTRAP: "{{ .Values.settings.kafka }}"
+  TOKEN_ISSUER: "{{ .Values.settings.tokenIssuer }}"
+  TOKEN_AUDIENCE: frikkinwave
+  AUTH_KEYS_URL: "{{ .Values.settings.authKeysUrl }}"
+  PROFILE_ADDRESS: dns:///profile-grpc:50051
+  R2_ENDPOINT: "{{ .Values.settings.r2.endpoint }}"
+  R2_PRIVATE_BUCKET: "{{ .Values.settings.r2.privateBucket }}"
+  R2_PUBLIC_BUCKET: "{{ .Values.settings.r2.publicBucket }}"
+  MEDIA_URL: "{{ .Values.settings.mediaUrl }}"
+  # User IDs, separated by commas. The only people who can decide about reports.
+  MODERATOR_USER_IDS: "{{ .Values.settings.moderators }}"
+  # 1 turns batching off, to see what it is worth (decision 0008).
+  COUNT_BATCH: "500"
+secretEnv: [R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY]

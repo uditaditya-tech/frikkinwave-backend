@@ -1,0 +1,30 @@
+service: notification
+database: activity
+readsCopies: true
+prepare: migrate
+workloads:
+  notify-worker:
+    command: decide
+    interruptible: true
+    scale:
+      least: 1
+      most: 6
+      messages: 500
+      lag:
+        notification: [auth.events, chat.events, concert.events, opportunity.events, social.events]
+        notification-profiles: [profile.events]
+  live:
+    command: live
+    http: true
+    nearby: true
+    scale: { least: 2, most: 6, connections: 5000 }
+    # 5,000 open connections need about 350 MB.
+    resources:
+      requests: { cpu: 50m, memory: 192Mi }
+      limits: { memory: 768Mi }
+env:
+  KAFKA_BOOTSTRAP: "{{ .Values.settings.kafka }}"
+  TOKEN_ISSUER: "{{ .Values.settings.tokenIssuer }}"
+  TOKEN_AUDIENCE: frikkinwave
+  AUTH_KEYS_URL: "{{ .Values.settings.authKeysUrl }}"
+  LIVE_URL: "{{ .Values.settings.liveUrl }}"

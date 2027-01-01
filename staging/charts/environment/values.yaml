@@ -1,0 +1,32 @@
+# deploy/environments says what differs between them.
+repository: https://github.com/uditaditya-tech/frikkinwave-backend.git
+
+# These two come from the branch `releases`: the commit whose files are used, and which
+# image each service runs. Changing them there is a release, and changing them back too.
+revision: main
+images: {}
+
+services:
+  - auth
+  - chat
+  - concert
+  - feed
+  - media-worker
+  - news
+  - notification
+  - opportunity
+  - profile
+  - search
+  - social
+# Regions that only read have none.
+withQdrant: true
+
+# Puts back what somebody changed by hand.
+selfHeal: true
+
+# Values for the charts of the same name.
+secrets: {}
+data: {}
+qdrant: {}
+gateway: {}
+service: {}

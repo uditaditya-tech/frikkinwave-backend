@@ -1,0 +1,28 @@
+{{- range $name, $one := .Values.operators }}
+{{- if not (has $name $.Values.without) }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ $name }}
+  {{- if eq $name "alloy" }}
+  annotations: { argocd.argoproj.io/sync-wave: "2" } # needs its secret
+  {{- end }}
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: default
+  destination: { server: https://kubernetes.default.svc, namespace: {{ $one.namespace }} }
+  source:
+    repoURL: {{ $one.repo }}
+    chart: {{ $one.chart }}
+    targetRevision: {{ $one.version }}
+    helm:
+      releaseName: {{ $name }}
+      valuesObject: {{- mergeOverwrite (deepCopy ($one.values | default dict)) (get $.Values.own $name | default dict) | toYaml | nindent 8 }}
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    # ServerSideApply: some definitions are too long to be repeated in an annotation.
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]
+    retry: { limit: 10, refresh: true, backoff: { duration: 5s, factor: 2, maxDuration: 1m } }
+{{- end }}
+{{- end }}
