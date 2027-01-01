@@ -58,6 +58,12 @@ The project and the billing account are not in Git. They are given as `TF_VAR_pr
 
 ## Every time (step 14)
 
+`kubectl` needs Google's login helper, once on each computer:
+
+```bash
+gcloud components install gke-gcloud-auth-plugin
+```
+
 ```bash
 make cloud-up SIZE=small STAGING=only
 ```

@@ -2,7 +2,7 @@
 
 **Current step:** 10, the frontend, is done. The website is live at https://www.frikkinwave.com, without its API until step 14. Step 11, data and traffic tools, is skipped for now. Step 12, infrastructure code, is merged. Step 13, the parts at Google that always stay, is done.
 
-**Next action:** Step 14, part 2: staging alone in the US, about $4 of credit. It needs its own yes, two buckets with a key at Cloudflare, and the part `staging` in `.secrets/cloud.yaml`.
+**Next action:** Step 14, part 2: staging alone in the US, about $4 of credit. It needs its own yes, and Google's login helper for `kubectl` on this Mac (infra/README.md).
 
 **To measure in step 14:** a new pod counts as ready before its first database connection, so on a busy machine its first requests can fail. Seen once on GitHub's small machine.
 
@@ -72,8 +72,8 @@
 - [ ] Only step 13 can show: limits and permissions at Google, scaling by CPU, Grafana Cloud, publishing images, two regions together.
 
 ## Step 14 checklist
-- [ ] Part 1, fixes before anything starts: storage of its own for staging, staging alone or first, at most 24 CPUs, a first machine that Mumbai accepts, demo people for the live site, and a page for when the API is off
-- [ ] Part 2, staging alone in the US
+- [x] Part 1, fixes before anything starts (#33, and #4 in the frontend): storage of its own for staging, staging alone or first, at most 24 CPUs, a first machine that Mumbai accepts, demo people for the live site, and a page for when the API is off
+- [ ] Part 2, staging alone in the US. Its buckets, image address and key are ready: the key reaches only its own two buckets. Not started yet.
 - [ ] Part 3, production in the US: sign-in, uploads, search, news, and OpenAI without a key
 - [ ] Part 4, both regions
 
