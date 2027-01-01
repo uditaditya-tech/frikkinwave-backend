@@ -73,8 +73,8 @@
 ## Step 13 checklist
 - [x] Part 1, safety: storage for Terraform's record, budget alerts at about $50, $100 and $200, nightly timers that delete clusters, copies and the load balancer. Started by hand on 2027-01-01. Cloud SQL answers "not allowed" for a database that does not exist, so that answer at night is harmless.
 - [x] Part 2, kept parts: network, databases (stopped), images, secret boxes, address, certificates. The timers stopped both databases and deleted a throwaway one named `core-us`.
-- [x] Part 2, DNS: at Cloudflare since 2027-01-01, with no interruption. GoDaddy stays the registrar. Google is still making the two certificates.
-- [ ] Part 3, keys: R2, Google sign-in, Grafana Cloud, OpenAI
+- [x] Part 2, DNS: at Cloudflare since 2027-01-01, GoDaddy stays the registrar. Both certificates are active.
+- [ ] Part 3, keys: R2, Google sign-in and Vision are stored and tested. Open: Grafana Cloud, NewsData.io, OpenAI.
 - [ ] Part 4, images: connect GitHub, publish all 12, prepare the first release
 
 ## Decisions made since the plan
