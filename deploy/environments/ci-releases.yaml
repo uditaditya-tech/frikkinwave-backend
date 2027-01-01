@@ -1,0 +1,5 @@
+# On top of ci.yaml: only what a release of the feed and the scaling of Search need, so that
+# one machine is strong enough to measure them.
+services: [auth, feed, profile, search, social]
+gateway:
+  only: [auth, feed-api, profile, search-api, social]

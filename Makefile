@@ -103,11 +103,12 @@ test-stack: ## Test what `make up` started
 
 # Needs 10 GB of memory for Docker, without the local containers (`make down`). The last
 # commit has to be pushed: Argo CD reads it from GitHub.
-cluster: images ## Start everything in a throwaway Kubernetes, as in the cloud
-	uv run python -m scripts.cluster up
+PART ?= everything
+cluster: images ## Start a throwaway Kubernetes, as in the cloud: make cluster PART=releases
+	uv run python -m scripts.cluster up $(PART)
 
-test-cluster: ## Test what `make cluster` started
-	uv run pytest tests/cluster
+test-cluster: ## Test what `make cluster` started: make test-cluster PART=releases
+	uv run pytest tests/cluster/$(PART)
 
 cluster-down: ## Delete the throwaway Kubernetes
 	uv run python -m scripts.cluster down

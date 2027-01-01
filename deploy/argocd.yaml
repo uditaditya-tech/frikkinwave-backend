@@ -43,4 +43,7 @@ values:
   server:
     resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 256Mi } }
   redis:
+    # The image of our own Redis. The registry that the chart asks refuses GitHub's machines
+    # when too many people use them.
+    image: { repository: docker.io/library/redis, tag: "8.12.2@sha256:1a83f8503a70bf0197c8a1dbf96a12ade5954714e9170955cc6e9159431b7a71" }
     resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 128Mi } }

@@ -200,6 +200,7 @@ ENVIRONMENTS = {
     "mumbai": ["small", "mumbai"],
     "staging": ["small", "staging"],
     "ci": ["ci"],
+    "ci-releases": ["ci", "ci-releases"],
 }
 
 

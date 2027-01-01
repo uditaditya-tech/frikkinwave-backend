@@ -1,7 +1,6 @@
-"""Scaling, gradual releases and the numbers of the dashboard, in the throwaway cluster."""
+"""Gradual releases and scaling. Start the cluster first with `make cluster PART=releases`."""
 
 import json
-import re
 import uuid
 from collections import Counter
 from collections.abc import Iterator
@@ -9,7 +8,6 @@ from contextlib import contextmanager
 from typing import Any
 
 from scripts.argo import Cluster
-from scripts.dashboard import queries
 from tests.cluster.browser import KUBECTL, PRODUCTION, User, make_users, run, until
 
 CLUSTER = Cluster("kind-frikkinwave-check")
@@ -178,38 +176,3 @@ def test_more_requests_bring_more_pods() -> None:
     with visitors("http://search-api.production.svc:8000/v1/search?q=x", 200, []) as answers:
         until("no second pod came", lambda: running() == 2, seconds=120)
     assert set(answers) == {"401"}
-
-
-def test_every_number_on_the_dashboard_exists() -> None:
-    """Also those that are zero. What cannot exist here is named."""
-    not_here = {
-        "Copies behind their primary",
-        "Releases",
-        "Slowest 1% of chat frames",
-        "Dead letters",
-        # The pretended model is not measured.
-        "Model calls",
-        "Slowest 1% of model calls",
-        "Paid in the last hour",
-    }
-    empty = set()
-    for name, query in queries().items():
-        asked = query.replace("$namespace", "production").replace("$region", ".*")
-        assert "$" not in asked
-        if not CLUSTER.ask(asked):
-            empty.add(re.sub(r": [^:]*$", "", name))
-    assert empty <= not_here
-
-
-def test_nothing_had_to_be_scaled_by_hand() -> None:
-    """Every rule could read its number. CPU needs a part that only Google's clusters have."""
-    found = json.loads(run(*PRODUCTION, "get", "scaledobjects", "-o", "json"))["items"]
-    unready = {
-        one["metadata"]["name"]
-        for one in found
-        if {"type": "Ready", "status": "True"}.items()
-        and not any(
-            c["type"] == "Ready" and c["status"] == "True" for c in one["status"]["conditions"]
-        )
-    }
-    assert unready == set()

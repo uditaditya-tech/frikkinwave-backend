@@ -1,7 +1,8 @@
 """A throwaway Kubernetes cluster, to try the files in deploy/ before the cloud sees them.
 
-    uv run python -m scripts.cluster up      create it and install everything
-    uv run python -m scripts.cluster down    delete it
+    uv run python -m scripts.cluster up              create it and install everything
+    uv run python -m scripts.cluster up releases     or only what the tests of releases need
+    uv run python -m scripts.cluster down            delete it
 
 It needs kind, helm and kubectl, and the images that `make images` builds. Argo CD reads
 the files from GitHub, as in the cloud, so the last commit has to be pushed.
@@ -15,10 +16,12 @@ import secrets
 import time
 from typing import Any
 
-from scripts.argo import DEPLOY, Cluster, run
+from scripts.argo import DEPLOY, Cluster, read, run
 from scripts.cloud_secrets import FROM_OTHERS, SERVICES, ours
 
 NAME = "frikkinwave-check"
+# What to try, and the files in deploy/environments that say what belongs to it.
+PARTS = {"everything": ["ci"], "releases": ["ci", "ci-releases"]}
 # For Macs with their own chips. The cloud and GitHub have the other kind.
 PLUGIN = "https://github.com/argoproj-labs/rollouts-plugin-trafficrouter-gatewayapi/releases/download/v0.18.0/gatewayapi-plugin-linux-arm64"
 PLUGIN_SHA = "bf1a49a6bc052d4f1ad68b347bd0c365895f3d10cbe95b04f0ec015a558bf44a"
@@ -53,7 +56,7 @@ def own_values() -> dict[str, Any]:
 
 
 def pushed_commit() -> str:
-    # In a pull request GitHub checks out a merge that exists nowhere else.
+    # GitHub fetches only the commit itself, and no branches to look for it in.
     commit = os.environ.get("REVISION") or run("git", "rev-parse", "HEAD").strip()
     if not os.environ.get("REVISION") and not run("git", "branch", "-r", "--contains", commit):
         raise SystemExit("Push the last commit first: Argo CD reads it from GitHub.")
@@ -82,11 +85,13 @@ def wait_for_databases(cluster: Cluster, seconds: float = 180) -> None:
     print(f"{len(need)} programs have reached their database", flush=True)
 
 
-def up() -> None:
+def up(part: str) -> None:
+    environment = [f"environments/{name}.yaml" for name in PARTS[part]]
+    services = read(environment[-1]).get("services", SERVICES)
     commit = pushed_commit()
     if NAME not in run("kind", "get", "clusters").split():
         run("kind", "create", "cluster", "--name", NAME, "--config", str(DEPLOY / "ci/kind.yaml"))
-    images = [f"frikkinwave/{name}:latest" for name in [*SERVICES, "outbox-relay"]]
+    images = [f"frikkinwave/{name}:latest" for name in [*services, "outbox-relay"]]
     run("kind", "load", "docker-image", "--name", NAME, *images)
     print("The cluster has our images", flush=True)
 
@@ -116,7 +121,7 @@ def up() -> None:
     for one in old:
         if one["metadata"]["name"] == "production":
             values["secrets"] = one["spec"]["source"]["helm"]["valuesObject"]["secrets"]
-    files = ["qdrant.yaml", "environments/ci.yaml"]
+    files = ["qdrant.yaml", *environment]
     cluster.give("production", "environment", files, values, revision=commit)
     cluster.wait("production", minutes=10)
     wait_for_databases(cluster)
@@ -125,8 +130,10 @@ def up() -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("what", choices=["up", "down"])
-    if parser.parse_args().what == "up":
-        up()
+    parser.add_argument("part", nargs="?", choices=PARTS, default="everything")
+    asked = parser.parse_args()
+    if asked.what == "up":
+        up(asked.part)
     else:
         run("kind", "delete", "cluster", "--name", NAME)
 

@@ -22,6 +22,8 @@ the files that Kubernetes gets
 
 **PgBouncer gets a list of logins** from a Secret. Locally it looks them up in Postgres, which Cloud SQL does not allow.
 
-**How it is tried:** a pull request that touches `deploy/` or a service starts all of it in `kind`, a Kubernetes inside Docker, and walks through it as a browser would. That replaces kubeconform from the plan: a real Kubernetes refuses more than a schema does. `make cluster` starts the same thing by hand.
+**How it is tried:** every night GitHub starts all of it in `kind`, a Kubernetes inside Docker, and walks through it as a browser would. A second, smaller cluster tries releases and scaling. That replaces kubeconform from the plan: a real Kubernetes refuses more than a schema does. `make cluster` starts the same thing by hand.
+
+**Why not in every pull request** (changed on 2027-01-01): one machine with 4 processors runs Kubernetes and all of our programs. It failed from overload more often than from a fault, and a check like that teaches people to ignore it. A branch that changes `deploy/` is tried by hand before it is merged: `gh workflow run nightly.yml --ref the-branch`.
 
 **What this cannot show:** Google's load balancer, disks, Cloud SQL and more than one machine. Staging does, in step 13.

@@ -427,11 +427,12 @@ If the cluster is switched off, the pipeline publishes the image and skips the d
 | Pull request | Style, types, unit tests | Ruff, mypy, pytest |
 | Pull request | Services with real Postgres, Redis, Kafka and Qdrant | Testcontainers |
 | Pull request | Breaking gRPC and event changes | `buf breaking` |
-| Pull request | Kubernetes files, in a temporary cluster (decision 0037) | kind, Helm |
+| Pull request | Kubernetes files, against the contracts and the plan | Helm |
 | Pull request | Terraform files, with a pretended Google | `terraform validate`, `terraform test` |
 | Pull request | Known vulnerabilities | Trivy |
 | Pull request, frontend | Whole journeys in a real browser | Playwright |
-| Nightly | Whole system starts and talks to itself | Docker Compose; temporary Kubernetes inside CI |
+| Nightly | Whole system starts and talks to itself | Docker Compose |
+| Nightly and by hand | Kubernetes files, releases and scaling, in two temporary clusters (decision 0037) | kind |
 | Staging | Sign up, follow, post, see it in the feed | End-to-end tests |
 | Staging | p99 and error limits | k6 |
 | By hand | Full load, failures, hot keys | k6, failure scripts |
