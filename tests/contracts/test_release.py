@@ -1,5 +1,6 @@
 """What `release.py` writes to the branch that Argo CD follows."""
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -7,6 +8,8 @@ import pytest
 import yaml
 
 from scripts import release
+
+ROOT = Path(__file__).parents[2]
 
 
 def test_a_release_moves_only_what_was_built(tmp_path: Path) -> None:
@@ -56,3 +59,22 @@ def test_the_branch_and_the_way_back(tmp_path: Path, monkeypatch: pytest.MonkeyP
         "Release to production",
         "Release to staging",
     ]
+
+
+def test_public_logs_do_not_name_our_project() -> None:
+    text = (ROOT / ".github/workflows/publish.yml").read_text()
+    assert "vars.GOOGLE" not in text
+    steps = yaml.safe_load(text)["jobs"]["image"]["steps"]
+    hides = steps[0]
+    with_secrets = [step for step in steps if "secrets.GOOGLE" in str(step)]
+    assert "::add-mask::" in hides["run"]
+    assert with_secrets[0] is hides
+    # What the step cuts out: the ID from one address and the number from the other.
+    script = hides["run"].replace("::add-mask::", "")
+    env = {
+        "PATH": os.environ["PATH"],
+        "IMAGES": "us-docker.pkg.dev/a-project/images",
+        "PROVIDER": "projects/1234/locations/global",
+    }
+    done = subprocess.run(["bash", "-ec", script], env=env, capture_output=True, text=True)  # noqa: S603, S607
+    assert done.stdout.split() == ["a-project", "1234"]

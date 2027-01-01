@@ -39,14 +39,18 @@ The project and the billing account are not in Git. They are given as `TF_VAR_pr
 4. Enter the records from `terraform output dns_records` at the DNS provider. They never change.
 5. `uv run python -m scripts.cloud_secrets production`. It asks for the keys of others and makes the rest.
 6. At OpenAI, add Google as an identity provider with the `sub` from `terraform output models_identity`.
-7. At GitHub, the two variables that switch on `.github/workflows/publish.yml`. Neither is a secret:
+7. At GitHub, what `.github/workflows/publish.yml` needs. The first two are no keys, but they name our project, and a secret is hidden in the public logs. The last one switches it on:
 
    ```bash
-   gh variable set GOOGLE_IDENTITY_PROVIDER --body "$(terraform output -raw github_identity_provider)"
+   gh secret set GOOGLE_IDENTITY_PROVIDER --body "$(terraform output -raw github_identity_provider)"
    ```
 
    ```bash
-   gh variable set GOOGLE_IMAGES --body "$(terraform output -raw images)"
+   gh secret set GOOGLE_IMAGES --body "$(terraform output -raw images)"
+   ```
+
+   ```bash
+   gh variable set PUBLISH_IMAGES --body yes
    ```
 
 8. Start the workflow "Publish" once, for every image, and then "Release to production".

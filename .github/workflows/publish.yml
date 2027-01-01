@@ -2,8 +2,9 @@
 #
 #   main --> images --> branch `releases`: staging.yaml --> Argo CD --> staging
 #
-# Does nothing until step 13 gives the repository these two variables. They are no secrets:
-# Google only trusts this workflow, on this branch, of this repository.
+# Does nothing until the variable PUBLISH_IMAGES is `yes` (step 13). Google only trusts this
+# workflow, on this branch, of this repository. The two GOOGLE_ secrets are no keys: they hold
+# the name of our project, and everybody can read the logs of a public repository.
 name: Publish
 
 on:
@@ -20,7 +21,7 @@ concurrency: { group: publish }
 
 jobs:
   changes:
-    if: vars.GOOGLE_IDENTITY_PROVIDER != '' && github.ref == 'refs/heads/main'
+    if: vars.PUBLISH_IMAGES == 'yes' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -47,8 +48,20 @@ jobs:
       matrix:
         service: ${{ fromJson(needs.changes.outputs.services) }}
     env:
-      IMAGE: ${{ vars.GOOGLE_IMAGES }}/${{ matrix.service }}:${{ github.sha }}
+      IMAGE: ${{ secrets.GOOGLE_IMAGES }}/${{ matrix.service }}:${{ github.sha }}
     steps:
+      # GitHub hides a secret only where it stands as a whole. An error may name just the
+      # project: its ID is in the one, its number in the other.
+      - name: Keep the project out of the logs
+        env:
+          IMAGES: ${{ secrets.GOOGLE_IMAGES }}
+          PROVIDER: ${{ secrets.GOOGLE_IDENTITY_PROVIDER }}
+        run: |
+          for address in "$IMAGES" "$PROVIDER"; do
+            part="$(cut -d/ -f2 <<< "$address")"
+            test -n "$part"
+            echo "::add-mask::$part"
+          done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -56,7 +69,7 @@ jobs:
       - run: make image SERVICE=${{ matrix.service }}
       - name: Publish it
         env:
-          PROVIDER: ${{ vars.GOOGLE_IDENTITY_PROVIDER }}
+          PROVIDER: ${{ secrets.GOOGLE_IDENTITY_PROVIDER }}
           SERVICE: ${{ matrix.service }}
         run: python3 scripts/google_token.py | docker login -u oauth2accesstoken --password-stdin "https://${IMAGE%%/*}" && docker tag "frikkinwave/$SERVICE" "$IMAGE" && docker push "$IMAGE"
 
