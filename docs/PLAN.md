@@ -552,7 +552,7 @@ Each step is finished in its final form before the next begins. The cloud is not
 8. **Notification and Chat.** Alerts in the app, SSE and WebSockets.
 9. **Search and News.** Indexing, hybrid search, “posts like this”, news pipeline, and both evaluation sets.
 10. **Frontend.** The complete Next.js app with the profile switcher, in its own repository, and `make demo` to fill a local system (decision 0035).
-11. **Data and traffic tools.** Fake user generator, k6 scenarios, failure scripts.
+11. **Data and traffic tools.** Fake user generator, k6 scenarios, failure scripts. *Skipped for now: Udit put the cloud first on 2026-12-31. The launch does not need them, but the experiments in step 15 do.*
 12. **Infrastructure code.** Terraform for both regions, Helm, Argo CD, scaling rules, dashboards, `make cloud-up` and `make cloud-down`. Tested as far as possible in CI.
 13. **Open the Google Cloud account.** Automatic shutdown and budget alerts first, then the parts that are always kept.
 14. **Launch.** Staging, then production in both regions.

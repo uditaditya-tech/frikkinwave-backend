@@ -1,8 +1,10 @@
 # Status
 
-**Current step:** 10, the frontend, is done. The website is live at https://www.frikkinwave.com, without its API until step 14. Step 11, data and traffic tools, has not started.
+**Current step:** 10, the frontend, is done. The website is live at https://www.frikkinwave.com, without its API until step 14. Step 11, data and traffic tools, is skipped for now. Step 12, infrastructure code, is written and waits for review.
 
-**Next action:** propose step 11, once Udit says so.
+**Next action:** Udit reviews and merges #26, #27, #28 and #29, in this order. Then propose step 13, which creates the first things at Google and needs its own yes.
+
+**To measure in step 13:** a new pod counts as ready before its first database connection, so on a busy machine its first requests can fail. Seen once on GitHub's small machine.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
@@ -60,6 +62,12 @@
 - [x] Part 3: feed, profile and band pages, posts, concerts, auditions, search, news
 - [x] Part 4: live alerts, chat, invites, applications, jam invites, blocking, moderation, deleting the account
 - [x] Vercel connected, by Udit
+
+## Step 12 checklist
+- [x] Part 1, packaging: one chart for all services, tested in a throwaway Kubernetes. Pull request #27, decision 0037.
+- [x] Part 2, Google Cloud as code, in three parts and two sizes. Pull request #28, decision 0038.
+- [x] Part 3, delivery: Argo CD, gradual releases, scaling, dashboard, `make cloud-up` and `make cloud-down`. Pull request #29, decision 0039. Both Kubernetes checks green on 2027-01-01; they run at night and by hand.
+- [ ] Only step 13 can show: limits and permissions at Google, scaling by CPU, Grafana Cloud, publishing images, two regions together.
 
 ## Decisions made since the plan
 All 2026-12-30:
@@ -127,10 +135,14 @@ All 2026-12-30:
 - **A position in Kafka that could not be saved is saved later.** Before, a queue could look unread forever.
 - **The website's address is `https://www.frikkinwave.com`,** and `frikkinwave.com` redirects there. The Vercel project is `frikkinwave-web`. It publishes each change to the frontend's `main`. Its only setting is `NEXT_PUBLIC_API_URL`, `https://api.frikkinwave.com`. That name does not exist before step 14.
 - **DNS is at GoDaddy for now.** The plan has Cloudflare, so moving it belongs to the launch.
-- **Build order unchanged.**
+- **The cloud comes before step 11,** because the credit has an end date and the launch does not need the traffic tools. What step 15 needs from them is built before it.
 
 ## Known gaps
+- The nightly shutdown at Google loses events that are still in Kafka. `make cloud-down` does not.
+- Alerts to a phone are not built. They need Grafana Cloud.
+- Three experiments of the plan have no switch yet: one refresh at a time for a popular cache key, gRPC balancing, and database connections per container.
 - Dead letters can be read but not sent again. No tool does that yet.
 
 ## Waiting for a decision
-- When to propose step 11.
+- Step 13. It costs money, and needs from Udit: a Grafana Cloud account, buckets and keys for production, and the DNS records.
+- Whether to replace the fixed DNS records with Cloudflare at launch. They are entered once and never change, so GoDaddy would do, too.
