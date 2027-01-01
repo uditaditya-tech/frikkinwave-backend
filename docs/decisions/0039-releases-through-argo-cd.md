@@ -3,16 +3,16 @@
 Date: 2026-12-31. Status: accepted.
 
 ```text
-merge --> images --> branch `releases`: staging.yaml ----> Argo CD --> staging
+merge --> images --> branch `releases`: staging/ ----> Argo CD --> staging
                                              |
               "Release to production" copies |
                                              v
-                                       production.yaml --> Argo CD --> production, both regions
+                                       production/ --> Argo CD --> production, both regions
 ```
 
 **The cluster pulls, nobody pushes.** Argo CD in each cluster compares it with this repository and makes it equal. GitHub has no way into a cluster, and a new cluster fills itself.
 
-**Which version runs is on a branch of its own,** `releases`, with one small file for each environment: a commit for the files, and a commit for each image. The plan had it on `main`. There, a robot would need the right to pass the protection of `main`, and every release would start the checks again. Its history is the list of releases, and going back is reverting one commit. Starting the workflow "Release to production" is the approval.
+**Which version runs is on a branch of its own,** `releases`, with one folder for each environment: a copy of `deploy/` as it was at that commit, and `release.yaml`, which names that commit and one for each image. It first held only that small file, and the rest came from `main`. Argo CD refuses that, two branches of one repository in one application, which only the first start at Google showed (2027-01-01). One folder is also safer: a merge can no longer change a setting of production before its release. The plan had it on `main`. There, a robot would need the right to pass the protection of `main`, and every release would start the checks again. Its history is the list of releases, and going back is reverting one commit. Starting the workflow "Release to production" is the approval.
 
 **Everything waits for what it needs:** secrets, then Kafka, Redis and Qdrant, then services and gateway together. Migrations run before the new pods. A broken version is retried, and a fix is taken without waiting for that to end.
 

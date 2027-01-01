@@ -45,12 +45,10 @@ def as_wanted(application: Values) -> bool:
     """Looked at since its last change, equal to Git, and healthy."""
     status = application.get("status", {})
     sync, spec = status.get("sync", {}), application["spec"]
-    return (
+    return bool(
         sync.get("status") == "Synced"
         and status.get("health", {}).get("status") == "Healthy"
-        and all(
-            sync.get("comparedTo", {}).get(key) == spec.get(key) for key in ("source", "sources")
-        )
+        and sync.get("comparedTo", {}).get("source") == spec["source"]
     )
 
 
@@ -92,26 +90,27 @@ class Cluster:
         files: Sequence[str],
         values: Values,
         *,
-        revision: str,
-        releases: bool = False,
+        revision: str = "",
     ) -> None:
-        """The one application that contains the others. files are relative to deploy/."""
+        """The one application that contains the others. files are relative to deploy/.
+
+        Without a revision, it follows its own folder on the branch `releases`, which is a copy
+        of deploy/ and says which version runs (decision 0039). Argo CD refuses to read two
+        branches of one repository for the same application, so everything is in that folder.
+        """
+        folder = "deploy" if revision else name
+        if not revision:
+            files = [*files, "release.yaml"]
         source: dict[str, Any] = {
             "repoURL": REPOSITORY,
-            "targetRevision": revision,
-            "path": f"deploy/charts/{chart}",
+            "targetRevision": revision or "releases",
+            "path": f"{folder}/charts/{chart}",
             "helm": {
                 "releaseName": name,
                 "valueFiles": [f"../../{path}" for path in files],
                 "valuesObject": values,
             },
         }
-        spec: dict[str, Any] = {"source": source}
-        if releases:
-            # Which version runs is on a branch of its own (decision 0039).
-            source["helm"]["valueFiles"].append(f"$releases/{name}.yaml")
-            branch = {"repoURL": REPOSITORY, "targetRevision": "releases", "ref": "releases"}
-            spec = {"sources": [source, branch]}
         self.apply(
             {
                 "apiVersion": "argoproj.io/v1alpha1",
@@ -121,8 +120,8 @@ class Cluster:
                     "namespace": "argocd",
                     "finalizers": ["resources-finalizer.argocd.argoproj.io"],
                 },
-                "spec": spec
-                | {
+                "spec": {
+                    "source": source,
                     "project": "default",
                     "destination": {
                         "server": "https://kubernetes.default.svc",

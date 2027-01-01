@@ -292,8 +292,6 @@ class Cloud:
                 "environment",
                 files(region, size, environment),
                 values,
-                revision="main",
-                releases=True,
             )
             clusters[region].wait(environment, minutes=20)
             if region == HOME:

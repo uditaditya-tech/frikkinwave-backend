@@ -12,13 +12,48 @@ from scripts import release
 ROOT = Path(__file__).parents[2]
 
 
-def test_a_release_moves_only_what_was_built(tmp_path: Path) -> None:
+def test_a_release_moves_only_what_was_built(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    deploy = tmp_path / "deploy"
+    deploy.mkdir()
+    monkeypatch.setattr(release, "DEPLOY", deploy)
+    (deploy / "setting").write_text("old")
+    (deploy / "gone").write_text("")
     release.write(tmp_path, "staging", "one", ["auth", "feed"])
+    release.write(tmp_path, "production", "", [])
+    (deploy / "setting").write_text("new")
+    (deploy / "gone").unlink()
     release.write(tmp_path, "staging", "two", ["feed"])
-    staging = yaml.safe_load((tmp_path / "staging.yaml").read_text())
+    # Production keeps its settings until it is released, too.
+    assert (tmp_path / "production/setting").read_text() == "old"
+    staging = yaml.safe_load((tmp_path / "staging/release.yaml").read_text())
     assert staging == {"revision": "two", "images": {"auth": "one", "feed": "two"}}
     release.write(tmp_path, "production", "", [])
-    assert yaml.safe_load((tmp_path / "production.yaml").read_text()) == staging
+    assert yaml.safe_load((tmp_path / "production/release.yaml").read_text()) == staging
+    assert (tmp_path / "production/setting").read_text() == "new"
+    assert not (tmp_path / "production/gone").exists()
+
+
+@pytest.mark.parametrize("environment", ["staging", "production"])
+def test_the_folder_is_all_that_an_environment_needs(tmp_path: Path, environment: str) -> None:
+    """The same files that scripts/argo.py names, from nothing but the folder."""
+    for name in ("staging", "production"):
+        release.write(tmp_path, name, "abc", ["auth"])
+    chart = tmp_path / environment / "charts/environment"
+    size = ["small", "staging"] if environment == "staging" else ["small"]
+    names = ["qdrant.yaml", *(f"environments/{name}.yaml" for name in size), "release.yaml"]
+    command = ["helm", "template", environment, str(chart)]
+    for name in names:
+        command += ["--values", str(tmp_path / environment / name)]
+    made = subprocess.run(command, capture_output=True, text=True, check=True)  # noqa: S603
+    auth = next(
+        one
+        for one in yaml.safe_load_all(made.stdout)
+        if one and one["metadata"]["name"] == f"{environment}-auth"
+    )
+    assert auth["spec"]["source"]["targetRevision"] == "abc"
+    assert auth["spec"]["source"]["helm"]["valuesObject"]["image"]["tag"] == "abc"
 
 
 def test_the_branch_and_the_way_back(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -52,8 +87,8 @@ def test_the_branch_and_the_way_back(tmp_path: Path, monkeypatch: pytest.MonkeyP
     git("clone", "-b", "main", str(tmp_path / "hub"), ".", inside="second")
     start("second", "production")
     assert git("ls-tree", "--name-only", "releases", inside="hub").split() == [
-        "production.yaml",
-        "staging.yaml",
+        "production",
+        "staging",
     ]
     assert git("log", "--format=%s", "releases", inside="hub").splitlines() == [
         "Release to production",

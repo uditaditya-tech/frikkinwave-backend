@@ -3,17 +3,20 @@
     python3 scripts/release.py staging <commit> '["auth", ...]'   what was just built
     python3 scripts/release.py production                          what staging runs
 
-The branch `releases` holds one small file for each environment and nothing else. Argo CD
-follows it. Its history is the list of all releases.
+The branch `releases` holds one folder for each environment: a copy of deploy/ as it was at
+that commit, and release.yaml, which says what runs. Argo CD follows it. Its history is the
+list of all releases, and a changed setting is a release, too.
 """
 
 import argparse
 import json
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 
 BRANCH = "releases"
+DEPLOY = Path(__file__).parent.parent / "deploy"
 
 
 def git(*command: str, inside: Path | None = None, check: bool = True) -> str:
@@ -30,12 +33,15 @@ def git(*command: str, inside: Path | None = None, check: bool = True) -> str:
 
 
 def write(folder: Path, environment: str, commit: str, built: list[str]) -> None:
-    """JSON is YAML, too, and needs no package here."""
-    file = folder / f"{environment}.yaml"
-    if environment == "production":
-        file.write_text((folder / "staging.yaml").read_text())
-        return
+    whole = folder / environment
+    file = whole / "release.yaml"
+    # JSON is YAML, too, and needs no package here.
     old = json.loads(file.read_text()) if file.exists() else {"images": {}}
+    shutil.rmtree(whole, ignore_errors=True)
+    if environment == "production":
+        shutil.copytree(folder / "staging", whole)
+        return
+    shutil.copytree(DEPLOY, whole)
     images = old["images"] | dict.fromkeys(built, commit)
     release = {"revision": commit, "images": dict(sorted(images.items()))}
     file.write_text(json.dumps(release, indent=2) + "\n")

@@ -138,7 +138,7 @@ def own() -> Any:
 
 
 def values(google: Google, region: str, environment: str) -> dict[str, Any]:
-    found: dict[str, Any] = google.given[region, environment]["sources"][0]["helm"]["valuesObject"]
+    found: dict[str, Any] = google.given[region, environment]["source"]["helm"]["valuesObject"]
     return found
 
 
@@ -162,10 +162,13 @@ def test_small() -> None:
     assert got["data"]["pgbouncer"]["instances"].keys() == {"pgbouncer-core", "pgbouncer-activity"}
     assert got["service"]["settings"]["mediaUrl"] == own()["mediaUrl"]
     assert got["service"]["settings"]["tracesTo"] == ""  # no Grafana, no traces
-    # Which version runs comes from the branch of releases.
-    sources = google.given["us", "production"]["sources"]
-    assert sources[0]["helm"]["valueFiles"][-1] == "$releases/production.yaml"
-    assert sources[1]["targetRevision"] == sources[1]["ref"] == "releases"
+    # Everything about it comes from one folder on the branch of releases, and nothing from
+    # main: Argo CD refuses two branches, and a merge must not change production.
+    spec = google.given["us", "production"]
+    assert "sources" not in spec
+    assert spec["source"]["targetRevision"] == "releases"
+    assert spec["source"]["path"] == "production/charts/environment"
+    assert spec["source"]["helm"]["valueFiles"][-1] == "../../release.yaml"
 
 
 def test_full_with_staging() -> None:

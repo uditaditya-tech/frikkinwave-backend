@@ -1,6 +1,6 @@
 # After every merge: build what changed once, publish it, and let staging run it.
 #
-#   main --> images --> branch `releases`: staging.yaml --> Argo CD --> staging
+#   main --> images --> branch `releases`: staging/ --> Argo CD --> staging
 #
 # Does nothing until the variable PUBLISH_IMAGES is `yes` (step 13). Google only trusts this
 # workflow, on this branch, of this repository. The two GOOGLE_ secrets are no keys: they hold
