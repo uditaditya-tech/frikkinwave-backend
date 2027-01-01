@@ -1,0 +1,21 @@
+# On top of small.yaml: every merged change runs here first, in the cluster of the US. It
+# has its own databases, and pretends everything that costs money.
+secrets:
+  environment: staging
+  databasePrefix: &prefix staging_
+gateway:
+  tokenIssuer: https://api.staging.frikkinwave.com
+  service: { name: api-gateway-staging }
+service:
+  databasePrefix: *prefix
+  autoscale: { least: 1, most: 1 }
+  gradual: { pause: 30s, every: 10s }
+  settings:
+    publicUrl: https://api.staging.frikkinwave.com
+    cookieDomain: staging.frikkinwave.com
+    tokenIssuer: https://api.staging.frikkinwave.com
+    models: pretend
+    newsFrom: pretend
+    contentCheck: stand-in
+data:
+  databasePrefix: *prefix

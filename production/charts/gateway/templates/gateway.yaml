@@ -1,0 +1,118 @@
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: api
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyDeployment:
+        replicas: {{ .Values.replicas }}
+        strategy: { type: RollingUpdate, rollingUpdate: { maxSurge: 1, maxUnavailable: 0 } }
+        container:
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 512Mi }
+      envoyService:
+        name: {{ .Values.service.name }}
+        type: {{ .Values.service.type }}
+        {{- with .Values.service.annotations }}
+        annotations: {{- toYaml . | nindent 10 }}
+        {{- end }}
+  telemetry:
+    # Addresses hold what people search for (decision 0036).
+    accessLog: { disable: true }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: api
+spec:
+  gatewayClassName: envoy
+  infrastructure:
+    parametersRef: { group: gateway.envoyproxy.io, kind: EnvoyProxy, name: api }
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      {{- with .Values.host }}
+      hostname: {{ . }}
+      {{- end }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: api
+spec:
+  targetRefs: [{ group: gateway.networking.k8s.io, kind: Gateway, name: api }]
+  {{- if .Values.trustedHops }}
+  clientIPDetection: { xForwardedFor: { numTrustedHops: {{ .Values.trustedHops }} } }
+  {{- end }}
+  # Google's load balancer asks here (infra/edge). The gateway answers by itself, so a
+  # broken service does not take the whole region away.
+  healthCheck: { path: /healthz }
+  path: { disableMergeSlashes: false, escapedSlashesAction: RejectRequest }
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: api
+spec:
+  targetRefs: [{ group: gateway.networking.k8s.io, kind: Gateway, name: api }]
+  cors:
+    allowOrigins: [{{ .Values.webUrl | quote }}]
+    allowCredentials: true
+    allowMethods: [GET, POST, PUT, PATCH, DELETE]
+    allowHeaders: [Content-Type, X-CSRF-Token, X-Acting-Profile-Id]
+    exposeHeaders: [Retry-After]
+    maxAge: 10m
+  jwt:
+    # Only finds out who is asking, for the limits. Envoy removes an x-person that comes
+    # from outside. Each service checks the token itself,
+    # and answers in a way that the website understands.
+    failOpen: true
+    providers:
+      - name: auth
+        issuer: {{ .Values.tokenIssuer }}
+        audiences: [frikkinwave]
+        extractFrom: { cookies: [access_token] }
+        claimToHeaders: [{ claim: sub, header: x-person }]
+        remoteJWKS:
+          {{- if .Values.keys.host }}
+          uri: http://{{ .Values.keys.host }}:{{ .Values.keys.port }}/.well-known/jwks.json
+          {{- else }}
+          uri: http://auth.{{ .Release.Namespace }}.svc.cluster.local:8000/.well-known/jwks.json
+          backendRefs: [{ name: auth, port: 8000 }]
+          {{- end }}
+          cacheDuration: 5m
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: api
+spec:
+  targetRefs: [{ group: gateway.networking.k8s.io, kind: Gateway, name: api }]
+  timeout: { tcp: { connectTimeout: 2s }, http: { requestTimeout: 15s } }
+  rateLimit:
+    type: Global
+    global:
+      rules:
+        - clientSelectors: [{ headers: [{ name: x-person, type: Distinct }] }]
+          limit: { requests: {{ .Values.limits.person }}, unit: Minute }
+        - clientSelectors: [{ sourceCIDR: { type: Distinct, value: 0.0.0.0/0 } }]
+          limit: { requests: {{ .Values.limits.address }}, unit: Minute }
+  # The website understands our format, not an empty answer. This one replaces the headers
+  # too, and without those of CORS a browser may not read it. The limits start again every
+  # minute, so 60 seconds are always enough.
+  responseOverride:
+    - source: Local
+      match: { statusCodes: [{ value: 429 }] }
+      response:
+        contentType: application/problem+json
+        header:
+          set:
+            - { name: Retry-After, value: "60" }
+            - { name: Access-Control-Allow-Origin, value: {{ .Values.webUrl | quote }} }
+            - { name: Access-Control-Allow-Credentials, value: "true" }
+            - { name: Access-Control-Expose-Headers, value: Retry-After }
+        body: { inline: '{"title": "Too many requests", "status": 429, "code": "rate_limited"}' }

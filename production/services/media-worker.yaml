@@ -1,0 +1,23 @@
+service: media-worker
+workloads:
+  media-worker:
+    interruptible: true
+    scale:
+      least: 1
+      most: 4
+      messages: 200
+      lag:
+        media-worker: [media.uploads]
+        media-deleter: [media.deletions]
+    resources:
+      requests: { cpu: 50m, memory: 192Mi }
+      limits: { memory: 768Mi }
+env:
+  KAFKA_BOOTSTRAP: "{{ .Values.settings.kafka }}"
+  R2_ENDPOINT: "{{ .Values.settings.r2.endpoint }}"
+  R2_PRIVATE_BUCKET: "{{ .Values.settings.r2.privateBucket }}"
+  R2_PUBLIC_BUCKET: "{{ .Values.settings.r2.publicBucket }}"
+  MEDIA_URL: "{{ .Values.settings.mediaUrl }}"
+  # stand-in allows every image. google checks them and needs the key.
+  CONTENT_CHECK: "{{ .Values.settings.contentCheck }}"
+secretEnv: [R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, GOOGLE_VISION_KEY]

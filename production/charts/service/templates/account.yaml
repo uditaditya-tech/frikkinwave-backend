@@ -1,0 +1,9 @@
+{{- if and .Values.googleAccount (tpl .Values.googleAccount .) }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Values.service }}
+  labels: {{- include "labels" (dict "name" .Values.service "root" $) | nindent 4 }}
+  annotations: { iam.gke.io/gcp-service-account: {{ tpl .Values.googleAccount . }} }
+automountServiceAccountToken: false
+{{- end }}

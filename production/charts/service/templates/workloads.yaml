@@ -1,0 +1,200 @@
+{{- $workloads := deepCopy .Values.workloads }}
+{{- if .Values.readOnly }}
+{{- range $name, $w := .Values.workloads }}{{ if not $w.nearby }}{{ $_ := unset $workloads $name }}{{ end }}{{ end }}
+{{- else if .Values.relay }}
+{{- $_ := set $workloads (printf "outbox-relay-%s" .Values.service) (dict "relay" true) }}
+{{- end }}
+{{- range $name, $w := $workloads }}
+{{- $replicas := $w.replicas | default $.Values.replicas }}
+{{- if $w.relay }}{{ $replicas = 1 }}{{ end }}
+{{- $scaled := and $.Values.autoscale.enabled $w.scale }}
+---
+{{- if $w.gradual }}
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+{{- else }}
+apiVersion: apps/v1
+kind: Deployment
+{{- end }}
+metadata:
+  name: {{ $name }}
+  labels: {{- include "labels" (dict "name" $name "root" $) | nindent 4 }}
+spec:
+  {{- if not $scaled }}
+  replicas: {{ $replicas }}
+  {{- end }}
+  selector: { matchLabels: { app.kubernetes.io/name: {{ $name }} } }
+  {{- if $w.gradual }}
+  {{- include "gradual" (dict "name" $name "root" $) | nindent 2 }}
+  {{- else }}
+  # A new pod must be ready before an old one goes, one after the other. For live and
+  # chat this also keeps the wave of reconnecting browsers small.
+  strategy: { rollingUpdate: { maxSurge: 1, maxUnavailable: 0 } }
+  {{- end }}
+  template:
+    metadata:
+      labels: {{- include "labels" (dict "name" $name "root" $) | nindent 8 }}
+    spec:
+      {{- include "account" $ | nindent 6 }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # 5 seconds until nobody sends anything more, and 20 to finish. See runtime.py.
+      terminationGracePeriodSeconds: 40
+      securityContext: {{- include "podSecurity" . | nindent 8 }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }} } }
+      {{- if and $.Values.workerPool $w.interruptible }}
+      # Kafka gives its messages to somebody else when the machine is taken away.
+      tolerations: [{ key: only-for, value: workers, effect: NoSchedule }]
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference: { matchExpressions: [{ key: pool, operator: In, values: [workers] }] }
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ $.Values.image.registry }}/{{ if $w.relay }}outbox-relay:{{ $.Values.image.relayTag }}{{ else }}{{ $.Values.service }}:{{ $.Values.image.tag }}{{ end }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          {{- with $w.command }}
+          args: [{{ . }}]
+          {{- end }}
+          env:
+            {{- if $w.relay }}
+            {{- $own := deepCopy $ }}
+            {{- $_ := set $own.Values "env" (dict "SERVICE_NAME" $.Values.service "KAFKA_BOOTSTRAP" $.Values.env.KAFKA_BOOTSTRAP) }}
+            {{- $_ := set $own.Values "secretEnv" list }}
+            {{- include "env" (dict "root" $own) | nindent 12 }}
+            {{- else }}
+            {{- include "env" (dict "root" $ "env" $w.env) | nindent 12 }}
+            {{- end }}
+          ports:
+            - { name: admin, containerPort: 9000 }
+            {{- if $w.http }}
+            - { name: http, containerPort: 8000 }
+            {{- end }}
+            {{- if $w.grpc }}
+            - { name: grpc, containerPort: 50051 }
+            {{- end }}
+          startupProbe:
+            httpGet: { path: /readyz, port: admin }
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /readyz, port: admin }
+            periodSeconds: 3
+          livenessProbe:
+            httpGet: { path: /livez, port: admin }
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources: {{- toYaml ($w.resources | default $.Values.resources) | nindent 12 }}
+          securityContext: {{- include "containerSecurity" . | nindent 12 }}
+          {{- if not $w.relay }}
+          {{- include "files" $ | nindent 10 }}
+          {{- end }}
+      {{- if not $w.relay }}
+      {{- include "volumes" $ | nindent 6 }}
+      {{- end }}
+{{- if $w.http }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "labels" (dict "name" $name "root" $) | nindent 4 }}
+spec:
+  selector: { app.kubernetes.io/name: {{ $name }} }
+  ports: [{ name: http, port: 8000, targetPort: http }]
+{{- if $w.gradual }}
+---
+# The new version, while it is tried out. Argo Rollouts chooses the pods of both.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-canary
+  labels: {{- include "labels" (dict "name" $name "root" $) | nindent 4 }}
+spec:
+  selector: { app.kubernetes.io/name: {{ $name }} }
+  ports: [{ name: http, port: 8000, targetPort: http }]
+{{- end }}
+{{- if and $.Values.insideAddress $w.givesKeys }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-inside
+  annotations:
+    networking.gke.io/load-balancer-type: Internal
+    networking.gke.io/internal-load-balancer-allow-global-access: "true"
+spec:
+  type: LoadBalancer
+  loadBalancerIP: {{ $.Values.insideAddress }}
+  # Keeps the sender's address, which the network rule below looks at.
+  externalTrafficPolicy: Local
+  selector: { app.kubernetes.io/name: {{ $name }} }
+  ports: [{ name: http, port: 8000, targetPort: http }]
+{{- end }}
+{{- end }}
+{{- if $w.grpc }}
+---
+# Headless: the caller sees every pod and spreads its calls. Behind a normal address,
+# one long connection would send everything to a single pod.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-grpc
+  labels: {{- include "labels" (dict "name" $name "root" $) | nindent 4 }}
+spec:
+  clusterIP: None
+  selector: { app.kubernetes.io/name: {{ $name }} }
+  ports: [{ name: grpc, port: 50051, targetPort: grpc }]
+{{- end }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels: {{- include "labels" (dict "name" $name "root" $) | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector: { matchLabels: { app.kubernetes.io/name: {{ $name }} } }
+{{- if $scaled }}
+{{- include "scaling" (dict "name" $name "w" $w "root" $) }}
+{{- end }}
+---
+# Nobody reaches a pod unless a rule here allows it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  labels: {{- include "labels" (dict "name" $name "root" $) | nindent 4 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: {{ $name }} } }
+  policyTypes: [Ingress]
+  ingress:
+    # Metrics.
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: platform } } }]
+      ports: [{ port: admin }]
+    {{- if $w.http }}
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: envoy-gateway-system } }
+        {{- if $w.givesKeys }}
+        # Every service fetches the keys that prove a token.
+        - podSelector: { matchLabels: { app.kubernetes.io/part-of: frikkinwave } }
+        {{- range $.Values.insideFrom }}
+        - ipBlock: { cidr: {{ . }} }
+        {{- end }}
+        {{- end }}
+      ports: [{ port: http }]
+    {{- end }}
+    {{- if $w.grpc }}
+    - from:
+        {{- range $w.askedBy }}
+        - podSelector: { matchLabels: { app.kubernetes.io/name: {{ . }} } }
+        {{- end }}
+      ports: [{ port: grpc }]
+    {{- end }}
+{{- end }}

@@ -1,0 +1,21 @@
+# The throwaway cluster of the checks: one of everything, made-up models, and pods that
+# scale from 1 to 2.
+selfHeal: false # tests break things on purpose
+service:
+  # A laptop runs all of it at once.
+  resources: { requests: { cpu: 20m, memory: 96Mi }, limits: { memory: 384Mi } }
+  image: { registry: frikkinwave, pullPolicy: Never }
+  autoscale: { enabled: true, least: 1, most: 2 }
+  gradual: { pause: 30s, every: 5s, errors: 0.02, p99Seconds: 5 }
+  settings:
+    webUrl: http://localhost:3000
+    publicUrl: http://localhost:18100
+    tokenIssuer: frikkinwave-ci
+    moderators: 7ed841c0-6203-5864-b4df-2991dde20b3d
+data:
+  kafka: { storage: { size: 2Gi } }
+gateway:
+  webUrl: http://localhost:3000
+  tokenIssuer: frikkinwave-ci
+  # Low enough that a test can reach it.
+  limits: { person: 100, address: 5000 }

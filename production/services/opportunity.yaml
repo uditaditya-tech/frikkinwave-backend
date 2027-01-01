@@ -1,0 +1,19 @@
+service: opportunity
+database: core
+readsCopies: true
+prepare: migrate
+relay: true
+resends: true
+workloads:
+  opportunity: { command: serve, http: true, scale: { least: 1, most: 3, cpu: 60 } }
+env:
+  KAFKA_BOOTSTRAP: "{{ .Values.settings.kafka }}"
+  TOKEN_ISSUER: "{{ .Values.settings.tokenIssuer }}"
+  TOKEN_AUDIENCE: frikkinwave
+  AUTH_KEYS_URL: "{{ .Values.settings.authKeysUrl }}"
+  PROFILE_ADDRESS: dns:///profile-grpc:50051
+  R2_ENDPOINT: "{{ .Values.settings.r2.endpoint }}"
+  R2_PRIVATE_BUCKET: "{{ .Values.settings.r2.privateBucket }}"
+  R2_PUBLIC_BUCKET: "{{ .Values.settings.r2.publicBucket }}"
+  MEDIA_URL: "{{ .Values.settings.mediaUrl }}"
+secretEnv: [R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY]

@@ -1,0 +1,16 @@
+service: concert
+database: core
+readsCopies: true
+prepare: migrate
+relay: true
+resends: true
+workloads:
+  concert: { command: serve, http: true, scale: { least: 1, most: 3, cpu: 60 } }
+jobs:
+  reminder-job: { command: remind, schedule: "*/10 * * * *" }
+env:
+  KAFKA_BOOTSTRAP: "{{ .Values.settings.kafka }}"
+  TOKEN_ISSUER: "{{ .Values.settings.tokenIssuer }}"
+  TOKEN_AUDIENCE: frikkinwave
+  AUTH_KEYS_URL: "{{ .Values.settings.authKeysUrl }}"
+  PROFILE_ADDRESS: dns:///profile-grpc:50051

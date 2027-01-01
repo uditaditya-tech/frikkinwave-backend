@@ -1,0 +1,33 @@
+{{- range $name, $w := .Values.workloads }}
+{{- if and $w.gradual (or (not $.Values.readOnly) $w.nearby) }}
+{{- $new := printf `namespace="%s",workload="%s",version="{{args.version}}"` $.Release.Namespace $name }}
+{{- $g := $.Values.gradual }}
+# Without any request there is no answer, and that is no reason to go back.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: {{ $name }}
+spec:
+  args: [{ name: version }]
+  metrics:
+    - name: errors
+      interval: {{ $g.every }}
+      failureLimit: 1
+      successCondition: len(result) == 0 || isNaN(result[0]) || result[0] < {{ $g.errors }}
+      provider:
+        prometheus:
+          address: http://prometheus-server.platform.svc:80
+          query: |
+            (sum(rate(http_request_seconds_count{ {{- $new }},status=~"5.."}[1m])) or vector(0))
+            / sum(rate(http_request_seconds_count{ {{- $new }}}[1m]))
+    - name: p99
+      interval: {{ $g.every }}
+      failureLimit: 1
+      successCondition: len(result) == 0 || isNaN(result[0]) || result[0] < {{ $g.p99Seconds }}
+      provider:
+        prometheus:
+          address: http://prometheus-server.platform.svc:80
+          query: |
+            histogram_quantile(0.99, sum by (le) (rate(http_request_seconds_bucket{ {{- $new }}}[1m])))
+{{- end }}
+{{- end }}
