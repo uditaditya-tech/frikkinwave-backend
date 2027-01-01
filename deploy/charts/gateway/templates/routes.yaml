@@ -32,6 +32,11 @@ spec:
 {{- end }}
 {{- end }}
 {{- end }}
+{{- $open := list }}
+{{- range $service, $paths := .Values.routes }}
+{{- if and $paths.open (or (not $.Values.only) (has $service $.Values.only)) }}{{ $open = append $open $service }}{{ end }}
+{{- end }}
+{{- if $open }}
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: BackendTrafficPolicy
@@ -39,8 +44,9 @@ metadata:
   name: open
 spec:
   targetRefs:
-    {{- range $service, $paths := .Values.routes }}{{ if and $paths.open (or (not $.Values.only) (has $service $.Values.only)) }}
-    - { group: gateway.networking.k8s.io, kind: HTTPRoute, name: {{ $service }}-open }
-    {{- end }}{{ end }}
+    {{- range $open }}
+    - { group: gateway.networking.k8s.io, kind: HTTPRoute, name: {{ . }}-open }
+    {{- end }}
   mergeType: StrategicMerge
   timeout: { http: { requestTimeout: 0s, streamIdleTimeout: 60s } }
+{{- end }}

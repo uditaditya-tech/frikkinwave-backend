@@ -267,6 +267,18 @@ def test_the_code_of_what_only_reads_can_do_so() -> None:
                 assert "if read_only()" in consumes[0], service
 
 
+def test_every_rule_of_the_gateway_has_something_to_rule(
+    environments: dict[str, dict[str, list[Json]]],
+) -> None:
+    """Kubernetes refuses one that points at nothing."""
+    for name, parts in environments.items():
+        routes = of_kind(parts, "HTTPRoute").keys()
+        for rule in of_kind(parts, "BackendTrafficPolicy", "SecurityPolicy").values():
+            targets = rule["spec"]["targetRefs"]
+            assert targets, (name, rule["metadata"]["name"])
+            assert {one["name"] for one in targets if one["kind"] == "HTTPRoute"} <= routes
+
+
 def test_no_fixed_number_of_pods_where_scaling_is_on(
     environments: dict[str, dict[str, list[Json]]],
 ) -> None:
