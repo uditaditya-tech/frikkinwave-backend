@@ -1,5 +1,6 @@
-# What always stays: about $5 a month for two disks, their backups and some secrets, while
-# nothing runs. Everything that costs money by the hour is in ../session and ../edge.
+# What always stays: about $13 a month for an address, two disks, their backups, images,
+# timers and some secrets, while nothing runs. The rest, paid by the hour, is in ../session
+# and ../edge.
 locals {
   regions = jsondecode(file("${path.module}/../regions.json"))
   home    = one([for name, region in local.regions : region if region.home])

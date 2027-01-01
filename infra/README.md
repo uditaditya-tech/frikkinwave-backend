@@ -23,13 +23,19 @@ The project and the billing account are not in Git. They are given as `TF_VAR_pr
    gcloud --configuration frikkinwave storage buckets update "gs://$TF_VAR_project-terraform" --versioning
    ```
 
+   Terraform reads the project through one service that has to be on before its first plan:
+
+   ```bash
+   gcloud --configuration frikkinwave services enable cloudresourcemanager.googleapis.com
+   ```
+
 2. Terraform uses the login of that `gcloud` configuration, for an hour at a time:
 
    ```bash
    export GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud --configuration frikkinwave auth print-access-token)"
    ```
 
-3. In `foundation`: `terraform init -backend-config="bucket=$TF_VAR_project-terraform"`, then `plan`, read it, `apply`.
+3. In `foundation`: `terraform init -backend-config="bucket=$TF_VAR_project-terraform"`, then `plan`, read it, `apply`. The first time in two goes, so that the off switch is there before anything that costs money: with `-target=google_billing_budget.warn -target=google_cloud_scheduler_job.delete`, and then without. The databases start switched on. Start the timers `nightly-stop-core` and `nightly-stop-activity` by hand once: that proves them, and stops the databases.
 4. Enter the records from `terraform output dns_records` at the DNS provider. They never change.
 5. `uv run python -m scripts.cloud_secrets production`. It asks for the keys of others and makes the rest.
 6. At OpenAI, add Google as an identity provider with the `sub` from `terraform output models_identity`.

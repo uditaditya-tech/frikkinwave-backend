@@ -3,7 +3,7 @@
 Date: 2026-12-31. Status: accepted.
 
 ```text
-infra/foundation   always there, about $5 a month    network, stopped databases, images,
+infra/foundation   always there, about $13 a month   network, stopped databases, images,
                                                      secrets, address, nightly shutdown
 infra/session      only while it is used             clusters, machines, replicas
 infra/edge         after the gateways are running    load balancer
@@ -14,6 +14,8 @@ infra/edge         after the gateways are running    load balancer
 **Two sizes of the same thing.** `small` is the US with one of everything, about $0.45 an hour. `full` adds Mumbai, replicas and machines of their own for Kafka. The free trial allows 24 CPUs, no E2 machines in Mumbai, and cannot be raised, so `full` starts with 18.
 
 **The load balancer separates reading from changing.** It knows the method and the path of a request. Changes, search and chat go to the US, and reading goes to the nearest region. The plan had Mumbai's gateway pass changes on. This way they take one step less, and nothing breaks for writers when Mumbai does.
+
+**Of the $13 a month,** more than half is the fixed address: Google charges $0.01 an hour for one that nothing uses. It is worth it, because the DNS records are then entered once. The rest is for disks, backups, images, timers and secrets. The first estimate of $5 had left out the address.
 
 **Every night at 1 in India** Google's own timer deletes clusters, replicas and the load balancer, and stops the databases. It needs no computer of ours. It cannot delete a primary, because those are protected twice.
 
