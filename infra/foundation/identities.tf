@@ -1,8 +1,8 @@
-# Who may do what, without a single stored key.
+# Who may do what, without a single stored key. What programs inside our clusters may do is
+# in ../session/identities.tf.
 locals {
-  number      = data.google_project.this.number
-  pools       = "principal://iam.googleapis.com/projects/${local.number}/locations/global/workloadIdentityPools"
-  in_clusters = "${local.pools}/${var.project}.svc.id.goog"
+  number = data.google_project.this.number
+  pools  = "principal://iam.googleapis.com/projects/${local.number}/locations/global/workloadIdentityPools"
 }
 
 # GitHub proves with a token of its own which repository and branch is running.
@@ -60,11 +60,4 @@ resource "google_artifact_registry_repository_iam_member" "nodes" {
 resource "google_service_account" "models" {
   account_id = "model-caller"
   depends_on = [google_project_service.needed]
-}
-
-resource "google_service_account_iam_member" "models" {
-  for_each           = toset(["search", "news"])
-  service_account_id = google_service_account.models.name
-  role               = "roles/iam.workloadIdentityUser"
-  member             = "serviceAccount:${var.project}.svc.id.goog[production/${each.key}]"
 }

@@ -76,3 +76,11 @@ run "the_budget_counts_what_the_free_credit_pays" {
     error_message = "Or it is silent until the credit is gone."
   }
 }
+
+run "every_service_has_a_box_for_its_secrets" {
+  command = plan
+  assert {
+    condition     = length(google_secret_manager_secret.service) == 24
+    error_message = "Two shared boxes, and one per service in each environment."
+  }
+}

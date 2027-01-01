@@ -29,6 +29,8 @@ infra/edge         after the gateways are running    load balancer
 
 The last one answers what decision 0030 left open. The statement names a Google account, not a cluster, so a new cluster is recognised at once.
 
+**Rights of programs in our clusters are made with the session,** not with what always stays. Google knows such programs only once the project has had a cluster, and refuses the rights before that.
+
 **Secrets never pass through Terraform,** because its state keeps a copy of everything. Terraform makes empty boxes, and `scripts/cloud_secrets.py` fills them.
 
 **The databases inside are made by a job in the cluster.** Terraform could make logins, but Google gives those the rights of an administrator. The job is the same in the throwaway cluster, where the admin is no superuser either.

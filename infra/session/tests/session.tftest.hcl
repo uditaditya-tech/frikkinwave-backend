@@ -1,5 +1,8 @@
 # Google is pretended, so this needs no account and creates nothing.
 mock_provider "google" {
+  mock_data "google_project" {
+    defaults = { number = "1234" }
+  }
   mock_data "google_compute_network" {
     defaults = { id = "projects/a-project/global/networks/frikkinwave" }
   }
@@ -63,6 +66,25 @@ run "fits_into_the_free_trial" {
   assert {
     condition     = alltrue([for pool in values(local.sizes.full.mumbai) : !startswith(pool.machine, "e2-")])
     error_message = "The trial has no E2 machines in Mumbai."
+  }
+}
+
+run "only_these_programs_get_rights_at_google" {
+  command = plan
+  assert {
+    condition = alltrue([
+      for one in google_secret_manager_secret_iam_member.external_secrets :
+      one.role == "roles/secretmanager.secretAccessor"
+      && one.member == "principal://iam.googleapis.com/projects/1234/locations/global/workloadIdentityPools/a-project.svc.id.goog/subject/ns/platform/sa/external-secrets"
+    ]) && length(google_secret_manager_secret_iam_member.external_secrets) == 24
+    error_message = "Only External Secrets reads secrets, and it reads all of them."
+  }
+  assert {
+    condition = toset([for one in google_service_account_iam_member.models : one.member]) == toset([
+      "serviceAccount:a-project.svc.id.goog[production/search]",
+      "serviceAccount:a-project.svc.id.goog[production/news]",
+    ])
+    error_message = "Only Search and News ask models."
   }
 }
 
