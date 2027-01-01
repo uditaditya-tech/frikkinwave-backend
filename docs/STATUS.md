@@ -1,8 +1,8 @@
 # Status
 
-**Current step:** 10, the frontend, is done. The website is live at https://www.frikkinwave.com, without its API until step 14. Step 11, data and traffic tools, is skipped for now. Step 12, infrastructure code, is merged. Step 13, the parts at Google that always stay, has begun: parts 1 to 3 of 4 are done.
+**Current step:** 10, the frontend, is done. The website is live at https://www.frikkinwave.com, without its API until step 14. Step 11, data and traffic tools, is skipped for now. Step 12, infrastructure code, is merged. Step 13, the parts at Google that always stay, is done.
 
-**Next action:** Step 13, part 4, the images. The logs of a public repository are public, so the names of our project at Google must be masked there.
+**Next action:** Propose step 14, the launch: staging first, then production. It costs money by the hour and needs its own yes.
 
 **To measure in step 14:** a new pod counts as ready before its first database connection, so on a busy machine its first requests can fail. Seen once on GitHub's small machine.
 
@@ -17,6 +17,7 @@
 - 2026-12-31: **step 9, Search and News.** Pull requests #16, #17 and #18, and one for looser filters. Both measured once with the real model.
 - 2026-12-31: **step 10, Frontend.** Pull requests #21 here, and #1, #2 and #3 in `frikkinwave-frontend`. Live on Vercel.
 - 2027-01-01: **step 12, Infrastructure code.** Pull requests #26 to #29. Tried in two throwaway clusters. Nothing exists at Google yet.
+- 2027-01-01: **step 13, the parts at Google that always stay.** Pull request #31. About $13 a month. Both databases are stopped and there is no cluster.
 
 ## Step 4 checklist
 - [x] Migrations, images, and building only changed services
@@ -75,7 +76,8 @@
 - [x] Part 2, kept parts: network, databases (stopped), images, secret boxes, address, certificates. The timers stopped both databases and deleted a throwaway one named `core-us`.
 - [x] Part 2, DNS: at Cloudflare since 2027-01-01, GoDaddy stays the registrar. Both certificates are active.
 - [x] Part 3, keys: R2, Google sign-in, Vision, Grafana Cloud and NewsData.io are stored and tested. OpenAI knows our Google account instead of a key; only a pod in the cluster can prove that, in step 14. Staging has no keys yet.
-- [ ] Part 4, images: connect GitHub, publish all 12, prepare the first release
+- [x] Part 4, images: all 12 are published, 0.7 GB in all. The branch `releases` names them for staging and production. The public logs do not name our project.
+- [ ] Still to confirm by Udit: the last day of the free credit.
 
 ## Decisions made since the plan
 All 2026-12-30:
@@ -84,7 +86,7 @@ All 2026-12-30:
 - **`auth.events` topic added,** because no service could learn that an account was created or deleted.
 - **`media.events` topic added,** because nothing told the owning service that an upload had passed its checks.
 - **`follower_counts` table added to Social,** because counting 1M follows on each call is too slow.
-- **Google Cloud account opened early,** at step 1 instead of step 13. It holds only the sign-in client and, since step 5, one key limited to Google Vision.
+- **Google Cloud account opened early,** at step 1 instead of step 13. Until then it held only the sign-in client and, since step 5, one key limited to Google Vision.
 - **Social, Concert and Opportunity read `profile.events`,** so blocks cancel pending jam requests, and hidden or erased profiles disappear there too.
 - **`account-erasure-job` added to Auth,** the 19th workload. It runs daily, because nothing in the plan erased accounts after 30 days.
 - **`counter-worker` also reads `social.events`,** to keep `follower_counts` in batches.
