@@ -2,7 +2,7 @@
 
 **Current step:** 10, the frontend, is done. The website is live at https://www.frikkinwave.com, without its API until step 14. Step 11, data and traffic tools, is skipped for now. Step 12, infrastructure code, is merged. Step 13, the parts at Google that always stay, is done.
 
-**Next action:** Step 14, part 3: production in the US, about $3 of credit. It needs its own yes. Before it, run "Release to production" once: production has no folder on the branch `releases` yet.
+**Next action:** Opening sign-in to everybody: Udit publishes the app at Google, which needs the website's privacy page (#5 there) and a working `privacy@frikkinwave.com`. Then step 14, part 4: both regions, about $5 of credit, with its own yes.
 
 **To measure in step 14:** a new pod counts as ready before its first database connection, so on a busy machine its first requests can fail. Seen once on GitHub's small machine.
 
@@ -75,11 +75,13 @@
 - [x] Part 1, fixes before anything starts (#33, and #4 in the frontend): storage of its own for staging, staging alone or first, at most 24 CPUs, a first machine that Mumbai accepts, demo people for the live site, and a page for when the API is off
 - [x] Part 2, staging alone in the US, on 2027-01-01 for two hours. Seven flows passed through its real address: uploads, follows, auditions, feed, search, chat, live connections. One release reached all 22 programs in 3 minutes without a failed request. Everything is off again.
 - [x] Four faults found by it and fixed: releases from two branches (#34), the login helper (#34), a second `make cloud-up` that wanted to change the cluster, and Kafka topics that blocked switching off. The nightly check now removes an environment, too.
-- [ ] Still to see: a release that arrives while nobody does anything, and more than one pod by scaling. Staging has one of each.
-- [ ] Part 3, production in the US: sign-in, uploads, search, news, and OpenAI without a key
+- [x] Part 3, production in the US, on 2027-01-01 for under three hours. Everything started in 3.5 minutes from its release. Udit signed in, made a profile and posted a picture. OpenAI works without a key, and 40 news stories arrived. Everything is off again.
+- [x] A release arrived by itself: 3 minutes until Argo CD saw it, 8 until all 22 programs ran it, and 600 of 600 requests answered as expected.
+- [x] Found in production: the first search of each pod waited for OpenAI's pass and fell back to words. Fixed in #36, from 2 seconds to 0.5.
+- [ ] Still to see: more than one pod by scaling, and the moderator page with a real account.
 - [ ] Part 4, both regions
 
-Decided by Udit on 2027-01-01: the site is on only for sessions and demos, only people on Google's test list can sign in, and the live site shows the 36 made-up musicians. Ask before the launch costs more than $25.
+Decided by Udit on 2027-01-01: the site is on only for sessions and demos, everybody with a Google account may sign in (at first only a test list), and the live site shows the 36 made-up musicians. Ask before the launch costs more than $25.
 
 ## Step 13 checklist
 - [x] Part 1, safety: storage for Terraform's record, budget alerts at about $50, $100 and $200, nightly timers that delete clusters, copies and the load balancer. Started by hand on 2027-01-01. Cloud SQL answers "not allowed" for a database that does not exist, so that answer at night is harmless.
@@ -87,7 +89,7 @@ Decided by Udit on 2027-01-01: the site is on only for sessions and demos, only 
 - [x] Part 2, DNS: at Cloudflare since 2027-01-01, GoDaddy stays the registrar. Both certificates are active.
 - [x] Part 3, keys: R2, Google sign-in, Vision, Grafana Cloud and NewsData.io are stored and tested. OpenAI knows our Google account instead of a key; only a pod in the cluster can prove that, in step 14. Staging has no keys yet.
 - [x] Part 4, images: all 12 are published, 0.7 GB in all. The branch `releases` names them for staging and production. The public logs do not name our project.
-- [ ] Still to confirm by Udit: the last day of the free credit.
+- [x] The free credit ends around 2027-03-30: 88 days were left on 2027-01-01.
 
 ## Decisions made since the plan
 All 2026-12-30:
@@ -158,10 +160,12 @@ All 2026-12-30:
 - **The cloud comes before step 11,** because the credit has an end date and the launch does not need the traffic tools. What step 15 needs from them is built before it.
 
 ## Known gaps
+- `make cloud-down` makes a backup each time, and nothing deletes those. Erased people stay in them. The privacy page says so.
+- Google Vision has no spending limit. That matters more once everybody can sign in.
 - The nightly shutdown at Google loses events that are still in Kafka. `make cloud-down` does not.
 - Alerts to a phone are not built. They need Grafana Cloud.
 - Three experiments of the plan have no switch yet: one refresh at a time for a popular cache key, gRPC balancing, and database connections per container.
 - Dead letters can be read but not sent again. No tool does that yet.
 
 ## Waiting for a decision
-- Step 14, part 3. It costs money by the hour.
+- Step 14, part 4. It costs money by the hour.
