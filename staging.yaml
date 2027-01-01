@@ -1,17 +1,17 @@
 {
-  "revision": "47438a1b02b1f87a012179e737471c218a896cf5",
+  "revision": "1d81be9f6de925502112db2e0786862947a24ce3",
   "images": {
-    "auth": "ba1dff76dd3ac0e8fd87bb1e53ef0de46ce4a617",
-    "chat": "ba1dff76dd3ac0e8fd87bb1e53ef0de46ce4a617",
-    "concert": "ba1dff76dd3ac0e8fd87bb1e53ef0de46ce4a617",
-    "feed": "ba1dff76dd3ac0e8fd87bb1e53ef0de46ce4a617",
-    "media-worker": "ba1dff76dd3ac0e8fd87bb1e53ef0de46ce4a617",
-    "news": "ba1dff76dd3ac0e8fd87bb1e53ef0de46ce4a617",
-    "notification": "ba1dff76dd3ac0e8fd87bb1e53ef0de46ce4a617",
-    "opportunity": "ba1dff76dd3ac0e8fd87bb1e53ef0de46ce4a617",
-    "outbox-relay": "ba1dff76dd3ac0e8fd87bb1e53ef0de46ce4a617",
-    "profile": "ba1dff76dd3ac0e8fd87bb1e53ef0de46ce4a617",
-    "search": "ba1dff76dd3ac0e8fd87bb1e53ef0de46ce4a617",
-    "social": "ba1dff76dd3ac0e8fd87bb1e53ef0de46ce4a617"
+    "auth": "1d81be9f6de925502112db2e0786862947a24ce3",
+    "chat": "1d81be9f6de925502112db2e0786862947a24ce3",
+    "concert": "1d81be9f6de925502112db2e0786862947a24ce3",
+    "feed": "1d81be9f6de925502112db2e0786862947a24ce3",
+    "media-worker": "1d81be9f6de925502112db2e0786862947a24ce3",
+    "news": "1d81be9f6de925502112db2e0786862947a24ce3",
+    "notification": "1d81be9f6de925502112db2e0786862947a24ce3",
+    "opportunity": "1d81be9f6de925502112db2e0786862947a24ce3",
+    "outbox-relay": "1d81be9f6de925502112db2e0786862947a24ce3",
+    "profile": "1d81be9f6de925502112db2e0786862947a24ce3",
+    "search": "1d81be9f6de925502112db2e0786862947a24ce3",
+    "social": "1d81be9f6de925502112db2e0786862947a24ce3"
   }
 }
