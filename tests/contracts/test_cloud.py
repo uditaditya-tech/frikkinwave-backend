@@ -85,6 +85,9 @@ class Google:
         assert self.databases == "ALWAYS"
         self.did.append(f"password {instance}")
 
+    def check(self) -> None:
+        assert self.did == []  # before anything costs money
+
     def cluster(self, name: str) -> Cluster:
         return PretendCluster(name, self)
 

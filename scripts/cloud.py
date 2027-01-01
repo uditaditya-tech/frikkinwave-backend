@@ -19,6 +19,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import time
 import urllib.request
@@ -48,6 +49,18 @@ class Google(Protocol):
     def terraform(self, part: str, *command: str) -> str: ...
     def set_admin_password(self, instance: str, password: str) -> None: ...
     def cluster(self, name: str) -> Cluster: ...
+    def check(self) -> None: ...
+
+
+def login_helper() -> dict[str, str]:
+    """For kubectl, which asks a program next to gcloud who we are: where that program is,
+    and that it must not take the login that happens to be active on this Mac.
+    """
+    beside = Path(shutil.which("gcloud") or "gcloud").resolve().parent
+    if not (beside / "gke-gcloud-auth-plugin").exists():
+        raise SystemExit("Missing: gcloud components install gke-gcloud-auth-plugin")
+    path = f"{beside}{os.pathsep}{os.environ['PATH']}"
+    return {"PATH": path, "CLOUDSDK_ACTIVE_CONFIG_NAME": CONFIGURATION}
 
 
 class RealGoogle:
@@ -81,6 +94,11 @@ class RealGoogle:
             raise SystemExit(f"Terraform did not finish {part}. Nothing after it was done.")
         return ""
 
+    def check(self) -> None:
+        """What would otherwise be missed only after the first hour is paid for."""
+        login_helper()
+        run("docker", "version")
+
     def set_admin_password(self, instance: str, password: str) -> None:
         address = f"https://sqladmin.googleapis.com/v1/projects/{self._project}/instances"
         request = urllib.request.Request(  # noqa: S310
@@ -95,7 +113,7 @@ class RealGoogle:
     def cluster(self, name: str) -> Cluster:
         # A file of its own, so that no other tool on this Mac points to the cloud by mistake.
         KEPT.mkdir(mode=0o700, exist_ok=True)
-        env = os.environ | {"KUBECONFIG": str(KEPT / f"kubeconfig-{name}")}
+        env = os.environ | login_helper() | {"KUBECONFIG": str(KEPT / f"kubeconfig-{name}")}
         zone = PLACES[name]["zone"]
         command = ["container", "clusters", "get-credentials", name, "--zone", zone]
         login = ["--configuration", CONFIGURATION, "--project", self._project]
@@ -224,6 +242,7 @@ class Cloud:
 
     def up(self, size: str, own: Values, *, staging: str = "no") -> None:
         environments = ENVIRONMENTS[staging]
+        self._google.check()
         if size == "full" and "production" not in environments:
             raise SystemExit("Staging alone is always small. Nothing was switched on.")
         settings = {name: settings_of(name, own) for name in environments}
