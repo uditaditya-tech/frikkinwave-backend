@@ -1,17 +1,17 @@
 {
-  "revision": "83884cd61cfa73ee28cd0d9b3c8dc0e3a8be1b67",
+  "revision": "7e57927cad2048998185338967ddd784ac5ea374",
   "images": {
-    "auth": "83884cd61cfa73ee28cd0d9b3c8dc0e3a8be1b67",
-    "chat": "83884cd61cfa73ee28cd0d9b3c8dc0e3a8be1b67",
-    "concert": "83884cd61cfa73ee28cd0d9b3c8dc0e3a8be1b67",
-    "feed": "83884cd61cfa73ee28cd0d9b3c8dc0e3a8be1b67",
-    "media-worker": "83884cd61cfa73ee28cd0d9b3c8dc0e3a8be1b67",
-    "news": "83884cd61cfa73ee28cd0d9b3c8dc0e3a8be1b67",
-    "notification": "83884cd61cfa73ee28cd0d9b3c8dc0e3a8be1b67",
-    "opportunity": "83884cd61cfa73ee28cd0d9b3c8dc0e3a8be1b67",
-    "outbox-relay": "83884cd61cfa73ee28cd0d9b3c8dc0e3a8be1b67",
-    "profile": "83884cd61cfa73ee28cd0d9b3c8dc0e3a8be1b67",
-    "search": "83884cd61cfa73ee28cd0d9b3c8dc0e3a8be1b67",
-    "social": "83884cd61cfa73ee28cd0d9b3c8dc0e3a8be1b67"
+    "auth": "7e57927cad2048998185338967ddd784ac5ea374",
+    "chat": "7e57927cad2048998185338967ddd784ac5ea374",
+    "concert": "7e57927cad2048998185338967ddd784ac5ea374",
+    "feed": "7e57927cad2048998185338967ddd784ac5ea374",
+    "media-worker": "7e57927cad2048998185338967ddd784ac5ea374",
+    "news": "7e57927cad2048998185338967ddd784ac5ea374",
+    "notification": "7e57927cad2048998185338967ddd784ac5ea374",
+    "opportunity": "7e57927cad2048998185338967ddd784ac5ea374",
+    "outbox-relay": "7e57927cad2048998185338967ddd784ac5ea374",
+    "profile": "7e57927cad2048998185338967ddd784ac5ea374",
+    "search": "7e57927cad2048998185338967ddd784ac5ea374",
+    "social": "7e57927cad2048998185338967ddd784ac5ea374"
   }
 }
