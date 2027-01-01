@@ -1,8 +1,8 @@
 # Status
 
-**Current step:** 10, the frontend, is done. The website is live at https://www.frikkinwave.com, without its API until step 14. Step 11, data and traffic tools, is skipped for now. Step 12, infrastructure code, is merged. Step 13, the parts at Google that always stay, has begun: parts 1 and 2 of 4 are done.
+**Current step:** 10, the frontend, is done. The website is live at https://www.frikkinwave.com, without its API until step 14. Step 11, data and traffic tools, is skipped for now. Step 12, infrastructure code, is merged. Step 13, the parts at Google that always stay, has begun: parts 1 to 3 of 4 are done.
 
-**Next action:** Step 13, part 3, the keys. `uv run python -m scripts.cloud_secrets production` says which are still empty.
+**Next action:** Step 13, part 4, the images. The logs of a public repository are public, so the names of our project at Google must be masked there.
 
 **To measure in step 14:** a new pod counts as ready before its first database connection, so on a busy machine its first requests can fail. Seen once on GitHub's small machine.
 
@@ -74,7 +74,7 @@
 - [x] Part 1, safety: storage for Terraform's record, budget alerts at about $50, $100 and $200, nightly timers that delete clusters, copies and the load balancer. Started by hand on 2027-01-01. Cloud SQL answers "not allowed" for a database that does not exist, so that answer at night is harmless.
 - [x] Part 2, kept parts: network, databases (stopped), images, secret boxes, address, certificates. The timers stopped both databases and deleted a throwaway one named `core-us`.
 - [x] Part 2, DNS: at Cloudflare since 2027-01-01, GoDaddy stays the registrar. Both certificates are active.
-- [ ] Part 3, keys: R2, Google sign-in, Vision and Grafana Cloud are stored and tested. Open: NewsData.io, OpenAI.
+- [x] Part 3, keys: R2, Google sign-in, Vision, Grafana Cloud and NewsData.io are stored and tested. OpenAI knows our Google account instead of a key; only a pod in the cluster can prove that, in step 14. Staging has no keys yet.
 - [ ] Part 4, images: connect GitHub, publish all 12, prepare the first release
 
 ## Decisions made since the plan
