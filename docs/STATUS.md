@@ -2,7 +2,7 @@
 
 **Current step:** 10, the frontend, is done. The website is live at https://www.frikkinwave.com, without its API until step 14. Step 11, data and traffic tools, is skipped for now. Step 12, infrastructure code, is written and waits for review.
 
-**Next action:** Read the last run of #29 at commit `ad7debf`. If it is green, mark #29 ready for review; it is still a draft. Then Udit reviews and merges #26, #27, #28 and #29, in this order. Then propose step 13, which creates the first things at Google and needs its own yes.
+**Next action:** Udit reviews and merges #26, #27, #28 and #29, in this order. Then propose step 13, which creates the first things at Google and needs its own yes.
 
 **To measure in step 13:** a new pod counts as ready before its first database connection, so on a busy machine its first requests can fail. Seen once on GitHub's small machine.
 
@@ -66,7 +66,7 @@
 ## Step 12 checklist
 - [x] Part 1, packaging: one chart for all services, tested in a throwaway Kubernetes. Pull request #27, decision 0037.
 - [x] Part 2, Google Cloud as code, in three parts and two sizes. Pull request #28, decision 0038.
-- [ ] Part 3, delivery (written, draft until its checks are green): Argo CD, gradual releases, scaling, dashboard, `make cloud-up` and `make cloud-down`. Pull request #29, decision 0039.
+- [x] Part 3, delivery: Argo CD, gradual releases, scaling, dashboard, `make cloud-up` and `make cloud-down`. Pull request #29, decision 0039. Both Kubernetes checks green on 2027-01-01; they run at night and by hand.
 - [ ] Only step 13 can show: limits and permissions at Google, scaling by CPU, Grafana Cloud, publishing images, two regions together.
 
 ## Decisions made since the plan
