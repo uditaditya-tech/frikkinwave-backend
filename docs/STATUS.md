@@ -1,10 +1,10 @@
 # Status
 
-**Current step:** 10, the frontend, is done. The website is live at https://www.frikkinwave.com, without its API until step 14. Step 11, data and traffic tools, is skipped for now. Step 12, infrastructure code, is merged.
+**Current step:** 10, the frontend, is done. The website is live at https://www.frikkinwave.com, without its API until step 14. Step 11, data and traffic tools, is skipped for now. Step 12, infrastructure code, is merged. Step 13, the parts at Google that always stay, has begun: part 1 of 4 is done.
 
-**Next action:** Propose step 13, which creates the first things at Google and needs its own yes.
+**Next action:** Step 13, part 2. Show Udit Terraform's plan for the kept parts first, and create them only after a yes. `infra/README.md` has the order.
 
-**To measure in step 13:** a new pod counts as ready before its first database connection, so on a busy machine its first requests can fail. Seen once on GitHub's small machine.
+**To measure in step 14:** a new pod counts as ready before its first database connection, so on a busy machine its first requests can fail. Seen once on GitHub's small machine.
 
 ## Done
 - 2026-12-30: **step 1, Contracts.** All ten services plus reporting, and decisions 0001 to 0018. Model and message providers are chosen at steps 5, 8 and 9.
@@ -69,6 +69,12 @@
 - [x] Part 2, Google Cloud as code, in three parts and two sizes. Pull request #28, decision 0038.
 - [x] Part 3, delivery: Argo CD, gradual releases, scaling, dashboard, `make cloud-up` and `make cloud-down`. Pull request #29, decision 0039. Both Kubernetes checks green on 2027-01-01; they run at night and by hand.
 - [ ] Only step 13 can show: limits and permissions at Google, scaling by CPU, Grafana Cloud, publishing images, two regions together.
+
+## Step 13 checklist
+- [x] Part 1, safety: storage for Terraform's record, budget alerts at about $50, $100 and $200, nightly timers that delete clusters, copies and the load balancer
+- [ ] Part 2, kept parts: network, databases, images, secret boxes, address, certificates. DNS moves to Cloudflare. Then start the two `nightly-stop` timers by hand.
+- [ ] Part 3, keys: R2, Google sign-in, Grafana Cloud, OpenAI
+- [ ] Part 4, images: connect GitHub, publish all 12, prepare the first release
 
 ## Decisions made since the plan
 All 2026-12-30:
@@ -135,7 +141,7 @@ All 2026-12-30:
 - **`news_sources` holds a domain instead of a feed address,** because publishers are added when their first article arrives.
 - **A position in Kafka that could not be saved is saved later.** Before, a queue could look unread forever.
 - **The website's address is `https://www.frikkinwave.com`,** and `frikkinwave.com` redirects there. The Vercel project is `frikkinwave-web`. It publishes each change to the frontend's `main`. Its only setting is `NEXT_PUBLIC_API_URL`, `https://api.frikkinwave.com`. That name does not exist before step 14.
-- **DNS is at GoDaddy for now.** The plan has Cloudflare, so moving it belongs to the launch.
+- **DNS is at GoDaddy for now.** It moves to Cloudflare in step 13, part 2: R2 serves images from our own address only if Cloudflare has the domain. Udit approved it on 2027-01-01.
 - **The cloud comes before step 11,** because the credit has an end date and the launch does not need the traffic tools. What step 15 needs from them is built before it.
 
 ## Known gaps
@@ -145,5 +151,4 @@ All 2026-12-30:
 - Dead letters can be read but not sent again. No tool does that yet.
 
 ## Waiting for a decision
-- Step 13. It costs money, and needs from Udit: a Grafana Cloud account, buckets and keys for production, and the DNS records.
-- Whether to replace the fixed DNS records with Cloudflare at launch. They are entered once and never change, so GoDaddy would do, too.
+- Step 14, the launch. It costs money by the hour.

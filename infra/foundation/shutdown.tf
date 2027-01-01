@@ -38,6 +38,7 @@ resource "google_project_iam_custom_role" "shutdown" {
     "container.clusters.delete",
     "container.clusters.get",
   ]
+  depends_on = [google_project_service.needed]
 }
 
 resource "google_project_iam_member" "shutdown" {
