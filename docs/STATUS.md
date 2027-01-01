@@ -71,8 +71,8 @@
 - [ ] Only step 13 can show: limits and permissions at Google, scaling by CPU, Grafana Cloud, publishing images, two regions together.
 
 ## Step 13 checklist
-- [x] Part 1, safety: storage for Terraform's record, budget alerts at about $50, $100 and $200, nightly timers that delete clusters, copies and the load balancer
-- [ ] Part 2, kept parts: network, databases, images, secret boxes, address, certificates. DNS moves to Cloudflare. Then start the two `nightly-stop` timers by hand.
+- [x] Part 1, safety: storage for Terraform's record, budget alerts at about $50, $100 and $200, nightly timers that delete clusters, copies and the load balancer. Started by hand: those for clusters and the load balancer may do it. Google answered the four for database copies with "not allowed"; that may only mean that there is no such database, and is **not proven yet**.
+- [ ] Part 2, kept parts: network, databases, images, secret boxes, address, certificates. DNS moves to Cloudflare. Then start the two `nightly-stop` timers by hand, and prove a `nightly-delete-replica` timer on a small throwaway database.
 - [ ] Part 3, keys: R2, Google sign-in, Grafana Cloud, OpenAI
 - [ ] Part 4, images: connect GitHub, publish all 12, prepare the first release
 
