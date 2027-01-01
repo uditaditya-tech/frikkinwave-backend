@@ -2,10 +2,12 @@
 
 import json
 from collections import defaultdict
+from collections.abc import Callable
 
 import pytest
 from frikkinwave_service.models import StoredKey
 
+from scripts import cloud_secrets
 from scripts.cloud_secrets import DATABASES, FROM_OTHERS, GRAFANA, SERVICES, fill
 
 
@@ -64,3 +66,25 @@ def test_it_adds_what_is_missing_and_changes_nothing(capsys: pytest.CaptureFixtu
 
 def test_a_stored_key_is_never_shown() -> None:
     assert "sk-1" not in f"{StoredKey('sk-1')!r}"
+
+
+def test_one_group_can_be_asked_for_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked = []
+
+    def typed(question: str) -> str:
+        asked.append(question)
+        return "typed"
+
+    answers = {}
+
+    def pretended(environment: str, ask: Callable[[str], str], _google: object) -> list[str]:
+        for name in ("GOOGLE_CLIENT_ID", "R2_ACCESS_KEY_ID"):
+            answers[name] = ask(f"{name} ({environment}): ")
+        return []
+
+    monkeypatch.setattr(cloud_secrets, "fill", pretended)
+    monkeypatch.setattr("getpass.getpass", typed)
+    monkeypatch.setattr("sys.argv", ["cloud_secrets", "production", "R2"])
+    cloud_secrets.main()
+    assert asked == ["R2_ACCESS_KEY_ID (production): "]
+    assert answers == {"GOOGLE_CLIENT_ID": "", "R2_ACCESS_KEY_ID": "typed"}

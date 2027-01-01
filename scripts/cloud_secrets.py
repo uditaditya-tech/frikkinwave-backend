@@ -1,6 +1,7 @@
 """Fill Google's Secret Manager. Adds what is missing, changes and shows nothing else.
 
     uv run python -m scripts.cloud_secrets production
+    uv run python -m scripts.cloud_secrets production R2     only what starts with R2
 
 Passwords and keys that only our own services share are made here. Those of others
 (Google sign-in, R2, NewsData.io, ...) are asked for: they are typed or pasted, and not
@@ -115,7 +116,13 @@ def fill(environment: str, ask: Callable[[str], str], google: Gcloud) -> list[st
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("environment", choices=["production", "staging"])
-    for name in fill(parser.parse_args().environment, getpass.getpass, gcloud):
+    parser.add_argument("only", nargs="?", default="", help="ask only for names that start so")
+    args = parser.parse_args()
+
+    def ask(question: str) -> str:
+        return getpass.getpass(question) if question.startswith(args.only) else ""
+
+    for name in fill(args.environment, ask, gcloud):
         print(f"Still empty: {name}")
 
 
