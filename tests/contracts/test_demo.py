@@ -7,7 +7,7 @@ import yaml
 from PIL import Image
 from search_service.understanding import GENRES, INSTRUMENTS
 
-from scripts.demo import handle
+from scripts.demo import API, LABEL, Demo, handle
 from scripts.demo_pictures import draw
 from tests.conftest import CONTRACTS
 
@@ -67,3 +67,23 @@ def test_a_picture_is_always_the_same_and_small_enough_to_upload() -> None:
     assert picture == draw("asha") != draw("ravi")
     assert Image.open(io.BytesIO(picture)).size == (1000, 1000)
     assert len(picture) < 10_485_760
+
+
+def test_every_profile_says_that_it_is_made_up() -> None:
+    demo = Demo.__new__(Demo)  # without accounts, so without a running system
+    demo.story = STORY
+    lists = {"instruments": dict.fromkeys(INSTRUMENTS, "1"), "genres": dict.fromkeys(GENRES, "1")}
+    for one in CAST["people"]:
+        bio = demo._profile(one["id"], one, lists)["bio"]
+        assert bio.startswith(one["bio"])
+        assert bio.endswith(LABEL)
+        assert len(bio) <= 2000
+
+
+def test_the_live_address_is_the_one_the_website_asks() -> None:
+    for where in ("staging", "production"):
+        settings: dict[str, Any] = {}
+        for name in ("small", *(["staging"] if where == "staging" else [])):
+            file = ROOT / f"deploy/environments/{name}.yaml"
+            settings |= yaml.safe_load(file.read_text())["service"]["settings"]
+        assert API[where] == f"{settings['publicUrl']}/v1"

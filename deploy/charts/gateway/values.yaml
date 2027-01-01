@@ -49,5 +49,3 @@ service:
   name: api-gateway
   type: ClusterIP
   annotations: {}
-# One for the whole cluster, so only one environment makes it.
-createClass: true

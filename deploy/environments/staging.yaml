@@ -4,7 +4,6 @@ secrets:
   environment: staging
   databasePrefix: &prefix staging_
 gateway:
-  createClass: false # production's
   tokenIssuer: https://api.staging.frikkinwave.com
   service: { name: api-gateway-staging }
 service:

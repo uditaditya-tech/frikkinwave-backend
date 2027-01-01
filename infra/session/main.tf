@@ -3,8 +3,8 @@ locals {
   places = jsondecode(file("${path.module}/../regions.json"))
 
   # The free trial allows 24 CPUs in all, 8 machines with an address, and in Mumbai none of
-  # the cheaper E2 machines. small takes 8 CPUs and full takes 18, which leaves some to
-  # scale into. A pool that asks for more than the limit simply does not get it.
+  # the cheaper E2 machines. small takes 8 to 12 CPUs, and full takes 18 to 24: nothing can
+  # ask for more than the trial has, or a region could take what the other one needs.
   sizes = {
     small = {
       us = {
@@ -18,10 +18,10 @@ locals {
         stateful = { machine = "e2-standard-2", min = 3, max = 3, only_for = "data" }
         # Kafka's consumers can be interrupted at any time, so they take the machines that
         # Google may take back.
-        workers = { machine = "e2-standard-4", min = 0, max = 1, spot = true, only_for = "workers" }
+        workers = { machine = "e2-standard-2", min = 0, max = 1, spot = true, only_for = "workers" }
       }
       mumbai = {
-        general = { machine = "n2-standard-4", min = 1, max = 2 }
+        general = { machine = "n2-standard-4", min = 1, max = 1 }
       }
     }
   }

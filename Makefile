@@ -88,8 +88,9 @@ quality-search: ## 50 searches by words, meaning and both. Real model: MODEL=ope
 
 # Harmless at any time: Search keeps whatever is newer.
 ME ?=
-demo: ## Fill the local system with made-up people. With ME=your_handle, a band invites you
-	@uv run python -m scripts.demo --me "$(ME)"
+WHERE ?= local
+demo: ## Add made-up people. ME=your_handle: a band invites you. WHERE=production: the live site
+	@uv run python -m scripts.demo --where $(WHERE) --me "$(ME)"
 
 resend: ## Send everything to Search again, to rebuild its index
 	@for service in profile social concert opportunity news; do \
@@ -115,8 +116,10 @@ cluster-down: ## Delete the throwaway Kubernetes
 
 # These two cost money or delete things, so Terraform shows its plan and asks.
 SIZE ?= small
-cloud-up: ## Switch Google Cloud on: make cloud-up SIZE=full
-	uv run python -m scripts.cloud up $(SIZE)
+# STAGING=only: a rehearsal without production. STAGING=too: staging first, then production.
+STAGING ?= no
+cloud-up: ## Switch Google Cloud on: make cloud-up SIZE=small STAGING=only
+	uv run python -m scripts.cloud up $(SIZE) --staging $(STAGING)
 
 cloud-down: ## Switch it off, and list what still costs money
 	uv run python -m scripts.cloud down

@@ -11,7 +11,7 @@ infra/edge         after the gateways are running    load balancer
 
 **Why three:** a session is destroyed with one command, and that command cannot reach the databases. The load balancer is last, because it points to the gateway's pods, and first to go.
 
-**Two sizes of the same thing.** `small` is the US with one of everything, about $0.45 an hour. `full` adds Mumbai, replicas and machines of their own for Kafka. The free trial allows 24 CPUs, no E2 machines in Mumbai, and cannot be raised, so `full` starts with 18.
+**Two sizes of the same thing.** `small` is the US with one of everything, about $0.45 an hour. `full` adds Mumbai, replicas and machines of their own for Kafka. The free trial allows 24 CPUs, no E2 machines in Mumbai, and cannot be raised, so `full` starts with 18 and can grow to exactly 24. A new cluster starts with one machine of its own, which Google would choose as E2. Mumbai would have refused it, so the type is named.
 
 **The load balancer separates reading from changing.** It knows the method and the path of a request. Changes, search and chat go to the US, and reading goes to the nearest region. The plan had Mumbai's gateway pass changes on. This way they take one step less, and nothing breaks for writers when Mumbai does.
 

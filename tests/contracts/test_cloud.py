@@ -40,6 +40,8 @@ class Google:
         self.databases = "NEVER"
         self.clusters: set[str] = set()
         self.lag = [7, 0, 3, 0, 0]
+        self.environments = ["production"]
+        self.edge: tuple[str, ...] = ()
         self.given: dict[tuple[str, str], dict[str, Any]] = {}
 
     def gcloud(self, *command: str) -> str:
@@ -68,6 +70,7 @@ class Google:
         return "[]"
 
     def terraform(self, part: str, *command: str) -> str:
+        self.edge = command if part == "edge" else self.edge
         if command[0] == "output":
             facts = FACTS["foundation" if part == "foundation" else self.size]
             return json.dumps({name: {"value": value} for name, value in facts.items()})
@@ -110,6 +113,8 @@ class PretendCluster(Cluster):
                 f"feed social.events 0 5 {5 + left} {left} x\n"
                 "feed profile.events 1 - 0 - -\n"
             )
+        elif "namespaces" in command:
+            return "\n".join(f"namespace/{name}" for name in self._google.environments)
         elif "--raw" in command:
             return '{"data": {"result": []}}'
         return ""
@@ -136,7 +141,7 @@ def values(google: Google, region: str, environment: str) -> dict[str, Any]:
 
 def test_small() -> None:
     google = Google()
-    machine(google).up("small", own(), staging=False)
+    machine(google).up("small", own())
     did = google.did
     assert set(did[:2]) == {"core ALWAYS", "activity ALWAYS"}
     assert did[2:7] == [
@@ -163,12 +168,12 @@ def test_small() -> None:
 def test_full_with_staging() -> None:
     google = Google()
     google.size = "full"
-    machine(google).up("full", own(), staging=True)
+    machine(google).up("full", own(), staging="too")
     order = [one for one in google.did if one.startswith(("production ready", "staging ready"))]
     assert order == [
+        "staging ready in us",
         "production ready in us",
         "production ready in mumbai",
-        "staging ready in us",
     ]
     us, far = values(google, "us", "production"), values(google, "mumbai", "production")
     bouncers = far["data"]["pgbouncer"]["instances"]
@@ -189,6 +194,50 @@ def test_full_with_staging() -> None:
         "pgbouncer-core",
         "pgbouncer-activity",
     }
+
+
+def test_a_rehearsal_touches_nothing_of_production() -> None:
+    google = Google()
+    machine(google).up("small", own(), staging="only")
+    assert ("us", "production") not in google.given
+    assert google.edge[1:] == ("-var=regions=[]", "-var=staging=true")
+    settings = values(google, "us", "staging")["service"]["settings"]
+    assert settings["r2"] == {
+        "endpoint": own()["r2"]["endpoint"],
+        "privateBucket": "frikkinwave-staging-private",
+        "publicBucket": "frikkinwave-staging-public",
+    }
+    assert settings["mediaUrl"] == own()["staging"]["mediaUrl"]
+    assert "staging" not in settings
+
+    google.environments = ["staging"]
+    google.did.clear()
+    machine(google).down()
+    assert "look at Kafka" not in google.did
+    assert "terraform session destroy" in google.did
+
+
+@pytest.mark.parametrize(
+    "theirs",
+    [
+        None,
+        {"mediaUrl": "https://other.example.com"},  # the buckets would be production's
+        {"r2": {"privateBucket": "a", "publicBucket": "b"}},
+        {"r2": {"privateBucket": "a", "publicBucket": ""}, "mediaUrl": "https://other.example.com"},
+    ],
+)
+def test_staging_without_its_own_storage_never_starts(theirs: dict[str, Any] | None) -> None:
+    google = Google()
+    with pytest.raises(SystemExit, match="Nothing was switched on"):
+        machine(google).up("small", own() | {"staging": theirs}, staging="too")
+    assert google.did == []
+
+
+def test_staging_alone_is_small() -> None:
+    google = Google()
+    with pytest.raises(SystemExit, match="always small"):
+        machine(google).up("full", own(), staging="only")
+    assert google.did == []
 
 
 def test_down_loses_nothing(capsys: pytest.CaptureFixture[str]) -> None:

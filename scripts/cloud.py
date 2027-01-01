@@ -2,6 +2,8 @@
 
     uv run python -m scripts.cloud up small       the US, one of everything
     uv run python -m scripts.cloud up full        both regions, with copies
+    uv run python -m scripts.cloud up small --staging only     a rehearsal, no production
+    uv run python -m scripts.cloud up small --staging too      staging first, then production
     uv run python -m scripts.cloud down
 
 It costs money from the first minute, so Terraform shows what it will create and waits for
@@ -36,6 +38,7 @@ PRIMARIES = ("core", "activity")
 KEPT = ROOT / ".secrets"
 # From the services that Search listens to. The same as `make resend`.
 RESEND = ("profile", "social", "concert", "opportunity", "news")
+ENVIRONMENTS = {"no": ["production"], "only": ["staging"], "too": ["staging", "production"]}
 
 
 class Google(Protocol):
@@ -159,6 +162,26 @@ def environment_values(
     return merge(values, {"service": {"settings": own}})
 
 
+def settings_of(environment: str, own: Values) -> dict[str, Any]:
+    """Our settings for one environment. Staging must not share a place to store files."""
+    common = {name: value for name, value in own.items() if name != "staging"}
+    if environment != "staging":
+        return common
+    mine = merge(common, own.get("staging") or {})
+
+    def places(one: Values) -> list[str | None]:
+        r2 = one.get("r2") or {}
+        return [r2.get("privateBucket"), r2.get("publicBucket"), one.get("mediaUrl")]
+
+    shared = {*places(common)} & {*places(mine)}
+    if shared or not all(places(mine)):
+        raise SystemExit(
+            f"Staging needs its own two buckets and mediaUrl in {KEPT / 'cloud.yaml'}."
+            f" {DEPLOY / 'cloud.example.yaml'} shows how. Nothing was switched on."
+        )
+    return mine
+
+
 def files(region: str, size: str, environment: str) -> list[str]:
     names = ["small"]
     if environment == "staging":
@@ -199,7 +222,11 @@ class Cloud:
 
     # --- up
 
-    def up(self, size: str, own: Values, *, staging: bool) -> None:
+    def up(self, size: str, own: Values, *, staging: str = "no") -> None:
+        environments = ENVIRONMENTS[staging]
+        if size == "full" and "production" not in environments:
+            raise SystemExit("Staging alone is always small. Nothing was switched on.")
+        settings = {name: settings_of(name, own) for name in environments}
         print("The databases start (a few minutes)", flush=True)
         self._primaries("ALWAYS")
         password = json.loads(self._secret("databases-admin"))["PASSWORD"]
@@ -223,15 +250,23 @@ class Cloud:
         with ThreadPoolExecutor() as pool:
             list(pool.map(platform, regions))
 
-        # The US first: Mumbai fetches the keys of Auth from there.
-        wanted = [(name, "production") for name in regions]
-        if staging:
-            wanted.append((HOME, "staging"))
+        # Staging before production, so that a mistake shows there first. Production in the US
+        # before Mumbai, which fetches the keys of Auth from there.
+        wanted = [
+            (name, environment)
+            for environment in environments
+            for name in (regions if environment == "production" else [HOME])
+        ]
         for region, environment in wanted:
             print(f"{environment} in {region}", flush=True)
             clusters[region].namespace(environment)
             values = environment_values(
-                region, environment, facts, own, project=self._project, grafana=grafana
+                region,
+                environment,
+                facts,
+                settings[environment],
+                project=self._project,
+                grafana=grafana,
             )
             clusters[region].give(
                 environment,
@@ -252,7 +287,8 @@ class Cloud:
         print("Terraform: the load balancer", flush=True)
         for region, environment in wanted:
             self._wait_for_group(f"gateway-{environment}", PLACES[region]["zone"])
-        self._google.terraform("edge", "apply", *edge(regions, staging=staging))
+        live = [region for region, environment in wanted if environment == "production"]
+        self._google.terraform("edge", "apply", *edge(live, staging="staging" in environments))
         print("On. Google switches it off at 1am in India, whatever happens.")
 
     # --- down
@@ -265,7 +301,10 @@ class Cloud:
 
         clusters = {name: self._google.cluster(name) for name in on if name in PLACES}
         if HOME in clusters:
-            self._wait_for_events(clusters[HOME])
+            there = set(clusters[HOME].kubectl("get", "namespaces", "-o", "name").split())
+            # Staging's events are made up. They may go.
+            if "namespace/production" in there:
+                self._wait_for_events(clusters[HOME])
             print("Backups of both databases", flush=True)
             with ThreadPoolExecutor() as pool:
                 list(pool.map(self._back_up, PRIMARIES))
@@ -396,7 +435,7 @@ def main() -> None:
     commands = parser.add_subparsers(dest="what", required=True)
     up = commands.add_parser("up")
     up.add_argument("size", choices=["small", "full"])
-    up.add_argument("--staging", action="store_true", help="staging, too")
+    up.add_argument("--staging", choices=ENVIRONMENTS, default="no")
     commands.add_parser("down")
     commands.add_parser("leftovers", help="what still costs money")
     wanted = parser.parse_args()

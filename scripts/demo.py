@@ -1,14 +1,20 @@
-"""Fills the local system with made-up people and what they do. Run `make demo`.
+"""Fills a system with made-up people and what they do. Run `make demo`.
 
     tools/quality/searches.yaml (who) + tools/demo/story.yaml (what happens)
         --> the public APIs, at the one address the website uses
 
 It only adds what is missing, so running it again is harmless. Concerts and auditions that
-are over get new dates. Local only: it needs `docker compose` to make its accounts.
+are over get new dates.
+
+    make demo                      the local system
+    make demo WHERE=production     the live site, while `make cloud-up` has it on
+
+The accounts are made by a command inside Auth, which nobody can reach from the internet.
 """
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -26,10 +32,17 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
+from scripts.cloud import HOME, RealGoogle
 from scripts.demo_pictures import draw
 
 ROOT = Path(__file__).parent.parent
-API = "http://localhost:18000/v1"
+API = {
+    "local": "http://localhost:18000/v1",
+    "staging": "https://api.staging.frikkinwave.com/v1",
+    "production": "https://api.frikkinwave.com/v1",
+}
+# At the end of what every profile says about itself: nobody should write to them in earnest.
+LABEL = "This is a made-up demo profile."
 FIRST_USER = 2_000_000_000_000  # far from the numbers that tests and load tests use
 SPACE = uuid.UUID("3c0a5be5-6c1c-4f0f-9f0c-6a6f0f5a2d11")
 PATIENCE = 60  # seconds. Services hear of each other's changes a moment later
@@ -45,7 +58,8 @@ class Refused(Exception):
 class Person:
     """Somebody signed in, as the browser would be."""
 
-    def __init__(self, tokens: dict[str, str]) -> None:
+    def __init__(self, api: str, tokens: dict[str, str]) -> None:
+        self._api = api
         self._headers = {
             "Content-Type": "application/json",
             "Cookie": f"access_token={tokens['access_token']}",
@@ -54,8 +68,8 @@ class Person:
 
     def ask(self, method: str, path: str, body: object = None, acting: str = "") -> Any:
         extra = {"X-Acting-Profile-Id": acting} if acting else {}
-        request = urllib.request.Request(  # noqa: S310 - always the address above
-            API + path,
+        request = urllib.request.Request(  # noqa: S310 - always one of the addresses above
+            self._api + path,
             None if body is None else json.dumps(body).encode(),
             self._headers | extra,
             method=method,
@@ -102,10 +116,21 @@ def wait_for[T](look: Callable[[], T | None], what: str) -> T:
     return found
 
 
-def make_accounts(count: int) -> list[Person]:
-    command = "docker compose exec -T auth service fake-users --output /dev/stdout"
+def make_accounts(where: str, count: int) -> list[Person]:
+    command = ["service", "fake-users", "--output", "/dev/stdout"]
+    command += ["--first", str(FIRST_USER), "--count", str(count)]
+    return [Person(API[where], json.loads(line)) for line in inside_auth(where, command)]
+
+
+def inside_auth(where: str, command: Sequence[str]) -> list[str]:
+    if where != "local":
+        project = os.environ.get("TF_VAR_project")  # noqa: SIM112 - Terraform's spelling
+        if not project:
+            sys.exit("TF_VAR_project is missing. infra/README.md says how to begin.")
+        cluster = RealGoogle(project).cluster(HOME)
+        return cluster.kubectl("-n", where, "exec", "deploy/auth", "--", *command).splitlines()
     made = subprocess.run(
-        [*command.split(), "--first", str(FIRST_USER), "--count", str(count)],
+        ["docker", "compose", "exec", "-T", "auth", *command],  # noqa: S607
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -113,7 +138,7 @@ def make_accounts(count: int) -> list[Person]:
     )
     if made.returncode:
         sys.exit("The local system is not running. Start it with `make up`.")
-    return [Person(json.loads(line)) for line in made.stdout.splitlines()]
+    return made.stdout.splitlines()
 
 
 def handle(person: dict[str, str]) -> str:
@@ -123,12 +148,12 @@ def handle(person: dict[str, str]) -> str:
 
 
 class Demo:
-    def __init__(self, cast: dict[str, Any], story: dict[str, Any]) -> None:
+    def __init__(self, where: str, cast: dict[str, Any], story: dict[str, Any]) -> None:
         self.people = {one["id"]: one for one in cast["people"]}
         self.things = {one["id"]: one for one in cast["things"]}
         self.story = story
         musicians = [name for name, one in self.people.items() if one["kind"] == "musician"]
-        accounts = make_accounts(len(musicians))
+        accounts = make_accounts(where, len(musicians))
         self.runs = dict(zip(musicians, accounts, strict=True))
         for band, members in story["bands"].items():
             self.runs[band] = self.runs[members[0]]
@@ -170,7 +195,7 @@ class Demo:
             "type": one["kind"],
             "handle": handle(one),
             "display_name": one["name"],
-            "bio": one["bio"],
+            "bio": f"{one['bio']}\n\n{LABEL}",
             "city": one["city"],
             "country": one["country"],
             "genre_ids": [lists["genres"][genre.casefold()] for genre in one.get("genres", [])],
@@ -361,12 +386,14 @@ class Demo:
 def main() -> None:
     options = argparse.ArgumentParser(description=__doc__)
     options.add_argument("--me", default="", help="the handle of your own musician profile")
-    me = options.parse_args().me
+    options.add_argument("--where", choices=API, default="local")
+    wanted = options.parse_args()
+    me = wanted.me
     cast, story = (
         yaml.safe_load((ROOT / file).read_text())
         for file in ("tools/quality/searches.yaml", "tools/demo/story.yaml")
     )
-    demo = Demo(cast, story)
+    demo = Demo(wanted.where, cast, story)
     demo.make_profiles()
     demo.fill_bands()
     print(f"{len(demo.people)} profiles are there.")

@@ -59,14 +59,22 @@ The project and the billing account are not in Git. They are given as `TF_VAR_pr
 ## Every time (step 14)
 
 ```bash
+make cloud-up SIZE=small STAGING=only
+```
+
+```bash
 make cloud-up SIZE=small
+```
+
+```bash
+make demo WHERE=production
 ```
 
 ```bash
 make cloud-down
 ```
 
-Both show Terraform's plan and wait for a "yes". Each can be started again if it stopped halfway. Argo CD's own website, while a cluster is on:
+The first is a rehearsal without production. The third fills the live site with made-up people. `cloud-up` and `cloud-down` show Terraform's plan and wait for a "yes". Each can be started again if it stopped halfway. Argo CD's own website, while a cluster is on:
 
 ```bash
 KUBECONFIG=.secrets/kubeconfig-us kubectl -n argocd port-forward svc/argocd-server 8080:80

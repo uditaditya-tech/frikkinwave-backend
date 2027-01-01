@@ -1,6 +1,7 @@
 # What the cloud needs to know about accounts that are ours alone. None of it is a password,
 # but it does not belong in a public repository. Copy it to .secrets/cloud.yaml.
-# The names are those under `settings` in deploy/charts/service/values.yaml.
+# The names are those under `settings` in deploy/charts/service/values.yaml, except for
+# `staging`: what is different there.
 r2:
   endpoint: https://ACCOUNT.r2.cloudflarestorage.com
   privateBucket: frikkinwave-production-private
@@ -10,3 +11,10 @@ mediaUrl: https://media.example.com
 moderators: ""
 # The identity provider that was added at OpenAI. Empty: the key in Secret Manager is used.
 modelAccess: { provider: "", account: "" }
+# A rehearsal must never write where production keeps its files, so nothing starts if these
+# are missing or the same.
+staging:
+  r2:
+    privateBucket: frikkinwave-staging-private
+    publicBucket: frikkinwave-staging-public
+  mediaUrl: https://media.staging.example.com

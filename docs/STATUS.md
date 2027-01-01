@@ -2,7 +2,7 @@
 
 **Current step:** 10, the frontend, is done. The website is live at https://www.frikkinwave.com, without its API until step 14. Step 11, data and traffic tools, is skipped for now. Step 12, infrastructure code, is merged. Step 13, the parts at Google that always stay, is done.
 
-**Next action:** Propose step 14, the launch: staging first, then production. It costs money by the hour and needs its own yes.
+**Next action:** Step 14, part 2: staging alone in the US, about $4 of credit. It needs its own yes, two buckets with a key at Cloudflare, and the part `staging` in `.secrets/cloud.yaml`.
 
 **To measure in step 14:** a new pod counts as ready before its first database connection, so on a busy machine its first requests can fail. Seen once on GitHub's small machine.
 
@@ -70,6 +70,14 @@
 - [x] Part 2, Google Cloud as code, in three parts and two sizes. Pull request #28, decision 0038.
 - [x] Part 3, delivery: Argo CD, gradual releases, scaling, dashboard, `make cloud-up` and `make cloud-down`. Pull request #29, decision 0039. Both Kubernetes checks green on 2027-01-01; they run at night and by hand.
 - [ ] Only step 13 can show: limits and permissions at Google, scaling by CPU, Grafana Cloud, publishing images, two regions together.
+
+## Step 14 checklist
+- [ ] Part 1, fixes before anything starts: storage of its own for staging, staging alone or first, at most 24 CPUs, a first machine that Mumbai accepts, demo people for the live site, and a page for when the API is off
+- [ ] Part 2, staging alone in the US
+- [ ] Part 3, production in the US: sign-in, uploads, search, news, and OpenAI without a key
+- [ ] Part 4, both regions
+
+Decided by Udit on 2027-01-01: the site is on only for sessions and demos, only people on Google's test list can sign in, and the live site shows the 36 made-up musicians. Ask before the launch costs more than $25.
 
 ## Step 13 checklist
 - [x] Part 1, safety: storage for Terraform's record, budget alerts at about $50, $100 and $200, nightly timers that delete clusters, copies and the load balancer. Started by hand on 2027-01-01. Cloud SQL answers "not allowed" for a database that does not exist, so that answer at night is harmless.
@@ -154,4 +162,4 @@ All 2026-12-30:
 - Dead letters can be read but not sent again. No tool does that yet.
 
 ## Waiting for a decision
-- Step 14, the launch. It costs money by the hour.
+- Step 14, part 2. It costs money by the hour.

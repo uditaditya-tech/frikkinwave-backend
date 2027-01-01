@@ -5,7 +5,7 @@ variable "project" {
 
 variable "regions" {
   type        = set(string)
-  description = "Where a gateway is running."
+  description = "Where production is running. Empty: only staging is."
   default     = ["us"]
 }
 

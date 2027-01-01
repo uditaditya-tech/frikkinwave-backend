@@ -48,7 +48,7 @@ Add build, test and run commands here as they are created.
 - `make image SERVICE=auth`: build and scan one image. New migrations go in `services/<name>/src/*/migrations/versions/`; never edit a merged one.
 - `make test-stack`: test what `make up` started.
 - `make cluster`, `make test-cluster`, `make cluster-down`: the same in a throwaway Kubernetes, from `deploy/`. The last commit has to be pushed. Needs kind, helm, 10 GB of memory for Docker, and `make down` first. This Mac gives Docker 8 GB, so let GitHub do it: `gh workflow run nightly.yml --ref the-branch`, before merging a change to `deploy/`. `PART=releases` is the smaller one, for releases and scaling. Name the cluster in every `kubectl` and `helm` command: `--context kind-frikkinwave-check`.
-- `make cloud-up SIZE=small`, `make cloud-down`: switch Google Cloud on and off. They cost money: only when Udit asks.
+- `make cloud-up SIZE=small`, `make cloud-down`: switch Google Cloud on and off. They cost money: only when Udit asks. `STAGING=only`: a rehearsal without production.
 - `make dashboard`: print the Grafana dashboard. Its numbers come from the rules named `kept:` in `deploy/operators.yaml`.
 - `make load RATES=100,200 SECONDS=30`: measure Profile with k6. Write results worth keeping in `docs/MEASUREMENTS.md`.
 - `make load-likes RATE=500 SECONDS=60`: likes on one post, counted with batches and without.
@@ -58,7 +58,7 @@ Add build, test and run commands here as they are created.
 - `make quality-search`: 50 labelled searches by words, meaning and both. Free with the pretended model. `MODEL=openai YES=1` costs real money: only when Udit asks.
 - `make news`: collect news once, as `news-job` does every 30 minutes. Made-up articles unless `.env` says `NEWS_FROM=newsdata`.
 - `make quality-news`: how well articles are labelled and grouped. Free with the pretended model; real only when Udit asks.
-- `make demo`: fill the local system with 36 made-up people. `ME=your_handle`: a band also invites you. Draws 47 pictures the first time, which Google Vision checks if `.env` says so.
+- `make demo`: fill the local system with 36 made-up people. `WHERE=production`: the live site, only when Udit asks. `ME=your_handle`: a band also invites you. Draws 47 pictures the first time, which Google Vision checks if `.env` says so.
 - `make resend`: send everything to Search again, to rebuild its index.
 - `make format`: format the code and apply safe fixes.
 - `make help`: list all commands.

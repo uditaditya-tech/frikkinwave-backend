@@ -77,6 +77,8 @@ resource "google_container_cluster" "this" {
   remove_default_node_pool = true
   initial_node_count       = 1
   node_config {
+    # Google would take an E2 machine, and the trial has none in Mumbai.
+    machine_type    = var.pools["general"].machine
     disk_size_gb    = 20
     service_account = var.node_account
     shielded_instance_config {
@@ -174,4 +176,9 @@ resource "google_container_node_pool" "this" {
 
 output "subnetwork" {
   value = google_compute_subnetwork.nodes.id
+}
+
+output "first_machine" {
+  description = "What the cluster starts with, until its own pools are there."
+  value       = google_container_cluster.this.node_config[0].machine_type
 }

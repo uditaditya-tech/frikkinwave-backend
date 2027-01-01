@@ -6,10 +6,12 @@
 #
 # Google's own network carries the second kind from Mumbai to the US (decision 0017).
 locals {
-  places  = jsondecode(file("${path.module}/../regions.json"))
-  routes  = yamldecode(file("${path.module}/../../deploy/charts/gateway/values.yaml")).routes
-  home    = one([for name, place in local.places : name if place.home])
-  regions = setunion(var.regions, [local.home])
+  places = jsondecode(file("${path.module}/../regions.json"))
+  routes = yamldecode(file("${path.module}/../../deploy/charts/gateway/values.yaml")).routes
+  home   = one([for name, place in local.places : name if place.home])
+  # Without production, its address answers 503. It never leads to staging.
+  regions = length(var.regions) == 0 ? toset([]) : setunion(var.regions, [local.home])
+  at_home = [for name in local.regions : name if name == local.home]
 
   # Services that also run far from home. tests/contracts/test_deploy.py holds this list to
   # the files of the charts.
@@ -24,8 +26,8 @@ locals {
   # An answer has 30 seconds. Live alerts and chat stay open, and reconnect every hour.
   backends = merge(
     {
-      home        = { groups = [local.home], seconds = 30 }
-      home-open   = { groups = [local.home], seconds = 3600 }
+      home        = { groups = local.at_home, seconds = 30 }
+      home-open   = { groups = local.at_home, seconds = 3600 }
       nearby      = { groups = local.regions, seconds = 30 }
       nearby-open = { groups = local.regions, seconds = 3600 }
     },

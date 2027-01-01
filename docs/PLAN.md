@@ -179,16 +179,16 @@ All backend code lives in one monorepo. The frontend has its own repository, `fr
 
 ## Infrastructure inventory
 
-Everything runs on Google Cloud except media storage, DNS, the frontend, dashboards and code hosting. Sizes are starting points, to be corrected after the first load tests.
+Everything runs on Google Cloud except media storage, DNS, the frontend, dashboards and code hosting. Sizes are starting points, to be corrected after the first load tests. The most of each fits into the 24 CPUs of the free trial.
 
 ### Clusters and servers
 
 | Component | US | Mumbai | Notes |
 | --- | --- | --- | --- |
 | GKE Standard cluster, zonal | 1 | 1 | Standard mode, so node scaling is visible |
-| General nodes, 4 vCPU and 16 GB | 2–6 | 1–3 | Services and gateway |
+| General nodes, 4 vCPU and 16 GB | 2–3 | 1 | Services and gateway |
 | Stateful nodes, 2 vCPU and 8 GB | 3 | – | Kafka, Redis, Qdrant |
-| Spot worker nodes, 4 vCPU | 0–4 | – | Kafka consumers, which can be interrupted |
+| Spot worker nodes, 2 vCPU | 0–1 | – | Kafka consumers, which can be interrupted |
 | Traffic generator VMs, small | 1 | – | Plus one each in Tokyo and Frankfurt |
 
 Each cluster has `production` and `platform` namespaces. The US cluster also has `staging`. Sharing one cluster saves money; companies usually separate these environments further.

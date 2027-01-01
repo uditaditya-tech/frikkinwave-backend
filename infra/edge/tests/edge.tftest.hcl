@@ -55,3 +55,21 @@ run "staging_has_its_own_name" {
     error_message = "Staging is never mixed with production."
   }
 }
+
+run "staging_alone_never_answers_for_production" {
+  command = apply
+  variables {
+    regions = []
+    staging = true
+  }
+  assert {
+    condition = alltrue([
+      for name, one in google_compute_backend_service.gateway : length(one.backend) == (name == "staging" ? 1 : 0)
+    ])
+    error_message = "Only staging has somebody who answers."
+  }
+  assert {
+    condition     = [for rule in google_compute_url_map.api.host_rule : rule.path_matcher if contains(rule.hosts, "*")] == ["production"]
+    error_message = "Every other name stays production's."
+  }
+}

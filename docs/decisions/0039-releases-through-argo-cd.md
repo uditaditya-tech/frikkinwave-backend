@@ -20,6 +20,8 @@ merge --> images --> branch `releases`: staging.yaml ----> Argo CD --> staging
 
 **Pods follow the work, by KEDA:** CPU, messages waiting in Kafka, requests, or open connections. The table in the plan is tested against the files. No file names a number of pods where scaling is on.
 
+**Staging can run alone:** `make cloud-up SIZE=small STAGING=only` is a rehearsal without production. The API's address then answers 503 and never leads to staging. With `STAGING=too`, staging comes first. It has its own databases, Kafka and buckets, and nothing starts if its buckets are production's. The website always talks to production, so staging is tested through its API, with made-up accounts.
+
 **Mumbai runs the same charts with `readOnly`:** Profile, Social, Feed and live alerts, without consumers, jobs, migrations and relays. A test holds that list to the load balancer's.
 
 **Metrics:** each cluster keeps everything for 6 hours, for scaling and going back. About twenty sums, named `kept:`, go to Grafana Cloud through Alloy, with logs and traces. The dashboard is code and uses only those, and a test asks a real Prometheus every query.

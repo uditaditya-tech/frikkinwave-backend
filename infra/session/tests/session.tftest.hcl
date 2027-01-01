@@ -58,14 +58,18 @@ run "fits_into_the_free_trial" {
   assert {
     condition = 24 >= sum(flatten([
       for region in values(local.sizes.full) : [
-        for pool in values(region) : pool.min * tonumber(element(split("-", pool.machine), 2))
+        for pool in values(region) : pool.max * tonumber(element(split("-", pool.machine), 2))
       ]
     ]))
-    error_message = "More than 24 CPUs before anything has scaled."
+    error_message = "More than 24 CPUs when everything has grown as far as it can."
   }
   assert {
     condition     = alltrue([for pool in values(local.sizes.full.mumbai) : !startswith(pool.machine, "e2-")])
     error_message = "The trial has no E2 machines in Mumbai."
+  }
+  assert {
+    condition     = module.region["mumbai"].first_machine == "n2-standard-4"
+    error_message = "Not even for the machine that a new cluster starts with."
   }
 }
 
